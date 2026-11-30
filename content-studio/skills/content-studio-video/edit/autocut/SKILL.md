@@ -5,7 +5,9 @@ description: Create a reviewable, non-destructive rough cut from a folder of vid
 
 # Content Studio AutoCut
 
-AutoCut is experimental and explicit-request-only. A raw camera folder defaults to individual clip preprocessing and manual editing; do not start this skill from that request alone.
+The Story rough cut is experimental and explicit-request-only. A raw camera folder defaults to individual clip preprocessing and manual editing; do not start this skill from that request alone.
+
+The [vlog form](../../../../prompts/full-vlog.md) offers two AutoCut picture modes. This skill implements **Story rough cut**, which selects a shorter edit. If the editor chooses **Long Cut** to keep every usable source span in order after reviewed technical removals, route to the separate [Long Cut skill](../long-cut/SKILL.md); this script does not implement that mode.
 
 Before changing the draft, complete the mandatory human-reviewed precheck in `content-studio-workflow` and follow its approved step checklist.
 

@@ -3,23 +3,27 @@
 Fill the brackets and change **No** to **Yes** for the options you want.
 
 - **Footage** — [raw folder or manual export path]
-- **Stage** — [source prep | long cut from raw folder | continue from manual edit | final review]
+- **Stage** — [source prep | AutoCut from raw folder | continue from manual edit | final review]
 - **Channel or draft** — [optional]
 - **Keep or avoid** — [shots, dialogue, HDR/Dolby Vision, other notes]
+- **AutoCut mode, when selected** — [Long Cut: keep all usable footage in order | Story rough cut: select a shorter edit]
+- **Clip order** — [capture order | supplied order with notes]
+- **Protect** — [important shots, speech, ambience, intentional pans or camera angles]
+- **Output** — [landscape or portrait, resolution, frame rate; recommend if unsure]
 
 ## Workflow in order
 
 1. **Precheck** — Hash and inspect footage, all streams, rotation, frame timing, color, machine capacity, and selected FFmpeg methods. Show the selected operations, exact commands, estimates, outputs, fallbacks, issue baselines, and review criteria. **Human review** — Approve the current plan before edits.
-2. **Raw folder route** — Preserve originals. Order clips, check duplicates, and deliver `.content-studio/_timeline.csv` plus `.content-studio/analysis/source-review/`. Run selected diagnostics in parallel where supported. For **source prep**, review findings and stop for my manual edit. For **long cut**, use the [Long Cut form](long-cut.md) and [subskill](../skills/content-studio-video/edit/long-cut/SKILL.md): review blur, fast-pan, and tilt candidates and exact cut bounds, then assemble all retained footage in capture order. Recheck any raw-clip recorder sync estimate against the supplied manual edit before using it there.
+2. **Raw folder route** — Preserve originals. Confirm clip order and duplicates; deliver `.content-studio/_timeline.csv` plus `.content-studio/analysis/source-review/`. Inspect HDR/Dolby Vision, variable frame timing, rotation, and source compatibility before promising an export. For **source prep**, review findings and stop for my manual edit. For **AutoCut · Long Cut**, use the [Long Cut subskill](../skills/content-studio-video/edit/long-cut/SKILL.md): scan every ordered clip for blur, fast pans, and tilt. Show source-linked frames and bounded joins with sound; record a human `cut` or `keep` decision, reason, and exact source-frame bounds for every candidate. Keep every retained span in order with synchronized camera audio. For **AutoCut · Story rough cut**, use the [experimental AutoCut subskill](../skills/content-studio-video/edit/autocut/SKILL.md) to select a shorter reviewable edit from prepared clips. Long Cut never removes footage from detector scores alone; Story rough cut remains a proposal until I review its picture and sound. Recheck any raw-clip recorder sync estimate against the supplied edit before using it there.
 
-3. **Create and approve the picture edit** — For a manual export, settle cuts, intro, and transition overlaps; the options below apply to that route. For long cut, use the reviewed ordered-source spans from step 2. Apply any requested picture correction or upscale before locking the picture. Render a playable picture edit with source sound and inspect the exact joins. **Human review · Video** — Watch and approve that video before narration work starts. A changed picture edit needs renewed video review and retimed narration.
+3. **Create and approve the picture edit** — For a manual export, settle cuts, intro, and transition overlaps. For AutoCut, render the selected Story rough cut or the ordered Long Cut from step 2. Apply any requested picture correction or upscale before locking the picture. Preview within-clip cuts, clip joins, and audio boundaries; approve the exact timeline revision where required. Render a playable picture video with source sound and inspect the exact joins. **Human review · Video** — Watch and approve that video before narration work starts. A changed picture edit needs renewed video review and retimed narration.
 
    - **Trims or joins** — No. [Ranges or clip order]
-   - **Blur fix · cut blurry spans** — No. [Ranges to keep or inspect]
-   - **Fast pan cuts** — No
-   - **Tilt cuts** — No
+   - **Remove blurry spans** — [Yes for Long Cut | No otherwise]. [Candidates to keep or inspect]
+   - **Remove fast pans** — [Yes for Long Cut | No otherwise]. [Intentional follow shots or whip transitions to protect]
+   - **Remove camera tilt** — [Yes for Long Cut | No otherwise]. [Intentional angles or slanted scenery to protect]
+   - **Other basic removals** — No. [Exact issue and source range; add a supported reviewed method to the plan]
    - **Filler cuts · picture and audio** — No
-   - **AutoCut** — No
    - **[Retime](../skills/content-studio-video/edit/retime/SKILL.md) · speed, freeze, reverse, or loop** — No. [Exact range, factor/hold/count, and source-audio treatment; review shifted later cues]
    - **[Smart-cut comparison](../skills/content-studio-video/edit/clip-edit/references/smart-cut.md)** — No. [Cuts-only compatible SDR H.264 source and ranges; compare with accurate cuts before deciding. Candidate evidence only, not a delivery-timeline operation.]
    - **Intro video** — No. [File path | channel intro | show me candidates]
