@@ -2,6 +2,12 @@
   "schema_version": 1,
   "methods": [
     {
+      "id": "audit-cadence",
+      "script": "scripts/audit_cadence.py",
+      "status": "supported",
+      "review": "Reject inserted silence, long internal pauses, scene overruns and audible cue gaps outside the approved range"
+    },
+    {
       "id": "mix-into-video",
       "script": "scripts/mix_into_video.py",
       "status": "supported",

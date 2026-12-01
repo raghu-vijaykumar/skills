@@ -1,0 +1,68 @@
+"""Cadence regression: a legal cue span cannot conceal inserted dead air."""
+
+import importlib.util
+import math
+from pathlib import Path
+import shutil
+import struct
+import tempfile
+import unittest
+import wave
+
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "audit_cadence.py"
+SPEC = importlib.util.spec_from_file_location("audit_cadence", SCRIPT)
+MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MODULE)
+
+
+def wav(path: Path, sections: list[tuple[float, bool]]) -> None:
+    with wave.open(str(path), "wb") as target:
+        target.setnchannels(1)
+        target.setsampwidth(2)
+        target.setframerate(16000)
+        for duration, voiced in sections:
+            frames = [int(10000 * math.sin(2 * math.pi * 440 * i / 16000)) if voiced else 0
+                      for i in range(round(duration * 16000))]
+            target.writeframes(struct.pack(f"<{len(frames)}h", *frames))
+
+
+@unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg required")
+class CadenceAuditTests(unittest.TestCase):
+    def test_rejects_silence_inserted_inside_a_fitting_cue(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            raw = root / "raw.wav"
+            padded = root / "padded.wav"
+            second = root / "second.wav"
+            wav(raw, [(.5, True), (.1, False), (.5, True)])
+            wav(padded, [(.5, True), (1.6, False), (.5, True)])
+            wav(second, [(1, True)])
+            report = MODULE.audit({"cues": [
+                {"id": "a", "start": 0, "visual_end": 3, "raw_wav": str(raw),
+                 "placed_wav": str(padded)},
+                {"id": "b", "start": 4, "visual_end": 5.5, "raw_wav": str(second),
+                 "placed_wav": str(second)},
+            ]})
+            self.assertEqual(report["status"], "fail")
+            self.assertIn("added_internal_silence", report["cues"][0]["flags"])
+            self.assertIn("long_internal_pause", report["cues"][0]["flags"])
+            self.assertNotIn("intercue_gap", report["cues"][1]["flags"])
+
+    def test_accepts_natural_takes_with_scene_fit_and_audible_gap(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            take = root / "take.wav"
+            wav(take, [(.5, True), (.2, False), (.5, True)])
+            report = MODULE.audit({"cues": [
+                {"id": "a", "start": 0, "visual_end": 1.5,
+                 "raw_wav": str(take), "placed_wav": str(take)},
+                {"id": "b", "start": 3, "visual_end": 4.5,
+                 "raw_wav": str(take), "placed_wav": str(take)},
+            ]})
+            self.assertEqual(report["status"], "pass")
+            self.assertEqual(report["failures"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()
