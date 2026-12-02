@@ -53,4 +53,34 @@ class AutoCutTests(unittest.TestCase):
             path.write_text('{"segments":[]}')
             self.assertEqual(module.read_segments(path,{"clip.mp4":10},True),[])
 
+    def test_complete_action_beat_is_reserved_before_high_scoring_filler(self):
+        sources={"show.mp4":100}
+        beats=[{"id":"air","source":"show.mp4","start":30.0,"end":42.0,
+                "evidence":"source frame strip", "required":True}]
+        clips=[{"source":"show.mp4","start":0.0,"end":20.0,"score":.99,
+                "reason":"pretty stage","text":""},
+               {"source":"show.mp4","start":32.0,"end":35.0,"score":1.0,
+                "reason":"aerial highlight frame","text":""}]
+        selected,used=module.select_segments(clips,sources,25,beats)
+        self.assertEqual(selected[1]["action_beat_id"],"air")
+        self.assertEqual((selected[1]["start"],selected[1]["end"]),(30.0,42.0))
+        self.assertEqual(used,25)
+        self.assertEqual(module.action_coverage(beats,selected)["status"],"pass")
+        with self.assertRaisesRegex(ValueError,"cannot hold"):
+            module.select_segments(clips,sources,10,beats)
+
+    def test_action_inventory_requires_evidence_and_complete_coverage(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            path=Path(scratch)/"beats.json"
+            path.write_text(json.dumps({"beats":[{"id":"drift","source":"show.mp4",
+                "start":20,"end":40,"evidence":"three timecoded source frames"}]}))
+            beats=module.read_action_beats(path,{"show.mp4":100})
+            partial=module.action_coverage(beats,[{"source":"show.mp4","start":25,"end":35}])
+            self.assertEqual(partial["status"],"review")
+            self.assertEqual(partial["beats"][0]["coverage_fraction"],.5)
+            path.write_text(json.dumps({"beats":[{"id":"drift","source":"show.mp4",
+                "start":20,"end":40,"evidence":""}]}))
+            with self.assertRaisesRegex(ValueError,"evidence"):
+                module.read_action_beats(path,{"show.mp4":100})
+
 if __name__=="__main__": unittest.main()

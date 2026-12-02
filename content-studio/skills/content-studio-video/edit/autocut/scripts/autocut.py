@@ -98,6 +98,90 @@ def read_segments(path, sources, annotations):
                        "text":s.get("text","")})
     return result
 
+def read_action_beats(path, sources):
+    """Read externally evidenced complete action events, including setup and landing."""
+    if not path:
+        return []
+    data=json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(data,dict) or not isinstance(data.get("beats"),list):
+        raise ValueError("Action-beat inventory needs a beats array")
+    result=[]
+    for beat in data["beats"]:
+        if not isinstance(beat,dict):
+            raise ValueError("Action beat must be an object")
+        name=beat.get("source")
+        if not isinstance(name,str) or name not in sources or name!=Path(name).name:
+            raise ValueError(f"Unknown or unsafe action source: {name}")
+        identifier=beat.get("id")
+        evidence=beat.get("evidence")
+        if not isinstance(identifier,str) or not identifier.strip() or not isinstance(evidence,str) or not evidence.strip():
+            raise ValueError("Each action beat needs a stable id and frame/video evidence")
+        start=float(beat["start"]);end=float(beat["end"])
+        if not (math.isfinite(start) and math.isfinite(end) and 0<=start<end<=sources[name]):
+            raise ValueError(f"Action beat {identifier} is outside its source")
+        result.append({"id":identifier,"source":name,"start":start,"end":end,
+                       "evidence":evidence,"required":beat.get("required",True) is True,
+                       "description":str(beat.get("description",""))})
+    if len({beat["id"] for beat in result})!=len(result):
+        raise ValueError("Action beat IDs must be unique")
+    mandatory=sorted((beat for beat in result if beat["required"]),
+                     key=lambda item:(item["source"],item["start"]))
+    for left,right in zip(mandatory,mandatory[1:]):
+        if left["source"]==right["source"] and right["start"]<left["end"]:
+            raise ValueError("Required action beats overlap; merge them into one full event")
+    return result
+
+def select_segments(clips, sources, target, action_beats=()):
+    """Reserve full required events before ranking optional technical candidates."""
+    ranked=sorted(clips,key=lambda c:(-c["score"],list(sources).index(c["source"]),c["start"]))
+    selected=[];used=0.0
+    for beat in action_beats:
+        if not beat["required"]:
+            continue
+        length=beat["end"]-beat["start"]
+        if used+length>target+1e-6:
+            raise ValueError("Target duration cannot hold all required complete action beats")
+        selected.append({"source":beat["source"],"start":beat["start"],"end":beat["end"],
+                         "score":1.0,"reason":"required complete action beat: "+beat["id"],
+                         "text":"","action_beat_id":beat["id"]})
+        used+=length
+    for candidate in ranked:
+        if used>=target:
+            break
+        if any(item["source"]==candidate["source"] and
+               max(item["start"],candidate["start"])<min(item["end"],candidate["end"])
+               for item in selected):
+            continue
+        length=min(candidate["end"]-candidate["start"],target-used)
+        if length<0.5:
+            continue
+        selected.append({**candidate,"end":round(candidate["start"]+length,3)})
+        used+=length
+    selected.sort(key=lambda item:(list(sources).index(item["source"]),item["start"]))
+    return selected,used
+
+def action_coverage(action_beats, selected):
+    """Measure source-time overlap; a highlight frame cannot stand in for a full stunt."""
+    rows=[]
+    for beat in action_beats:
+        ranges=sorted((max(beat["start"],clip["start"]),min(beat["end"],clip["end"]))
+                      for clip in selected if clip["source"]==beat["source"] and
+                      max(beat["start"],clip["start"])<min(beat["end"],clip["end"]))
+        merged=[]
+        for start,end in ranges:
+            if merged and start<=merged[-1][1]:
+                merged[-1]=(merged[-1][0],max(end,merged[-1][1]))
+            else:
+                merged.append((start,end))
+        covered=sum(end-start for start,end in merged)
+        fraction=covered/(beat["end"]-beat["start"])
+        rows.append({**beat,"covered_seconds":round(covered,3),
+                     "coverage_fraction":round(fraction,4),
+                     "complete":fraction>=.999})
+    return {"status":"pass" if all(row["complete"] for row in rows if row["required"]) else "review",
+            "note":"The inventory must be made from real temporal footage review; this gate measures retention, not semantic detection.",
+            "beats":rows}
+
 def analyze_scenes(sources, folder):
     candidates = []
     for name, duration in sources.items():
@@ -268,18 +352,11 @@ def build(args):
                 end=min(d,start+12)
                 if end-start>=2: clips.append({"source":name,"start":float(start),"end":end,"score":0.4,
                     "reason":"unreviewed evenly sampled footage; no semantic analysis","text":""})
-    # Prefer annotated relevance, then speech; preserve chronological capture order for narrative coherence.
+    # Full action beats outrank isolated high-scoring frames. The inventory is
+    # externally reviewed because a single frame cannot establish a stunt.
     target=seconds(args.duration)
-    ranked=sorted(clips,key=lambda c:(-c["score"],list(sources).index(c["source"]),c["start"]))
-    selected=[]; used=0
-    for c in ranked:
-        if used>=target: break
-        if any(x["source"]==c["source"] and max(x["start"],c["start"])<min(x["end"],c["end"]) for x in selected): continue
-        length=min(c["end"]-c["start"],target-used)
-        if length<0.5: continue
-        selected.append({**c,"end":round(c["start"]+length,3)})
-        used+=length
-    selected.sort(key=lambda c:(list(sources).index(c["source"]),c["start"]))
+    beats=read_action_beats(args.action_beats,sources)
+    selected,used=select_segments(clips,sources,target,beats)
     if not selected: raise ValueError("No eligible segments")
     reframe_records=[]
     if args.fit=="reframe":
@@ -294,6 +371,11 @@ def build(args):
             preview=reframe.write_preview(folder/clip["source"],record,preview_dir)
             if preview: record["preview"]=str(preview.relative_to(out))
     out.mkdir(parents=True,exist_ok=True)
+    coverage=action_coverage(beats,selected)
+    if args.action_beats:
+        (out/"action-coverage.json").write_text(json.dumps(coverage,indent=2),encoding="utf-8")
+        if coverage["status"]!="pass":
+            raise ValueError("Required complete action beats are missing from the proposed rough cut")
     decisions={"memory_preferences_applied":applied_preferences,"style":args.style,"target_seconds":target,"actual_seconds":round(used,3),
                "orientation":target_orientation,"size":f"{width}x{height}","fit":args.fit,
                "skipped_sources":skipped,
@@ -348,6 +430,8 @@ def main():
                    help="copy the rendered rough-cut.mp4 to this path (for example draft/rough-cut.mp4)")
     p.add_argument("--transcripts",type=Path)
     p.add_argument("--annotations",type=Path)
+    p.add_argument("--action-beats",type=Path,
+                   help="evidenced complete action intervals to keep before ranking highlights")
     p.add_argument("--force",action="store_true")
     p.add_argument("--auto-transcribe",action="store_true")
     p.add_argument("--whisper-model",default="small")

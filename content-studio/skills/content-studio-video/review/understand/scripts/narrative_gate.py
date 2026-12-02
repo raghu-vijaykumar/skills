@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Surface creator-stance conflicts and repetitive vlog narration before voice synthesis."""
+
+from __future__ import annotations
+
+import argparse
+from collections import Counter, defaultdict
+import json
+from pathlib import Path
+import re
+
+
+LITERAL_FILLER = [
+    ("footage_meta", re.compile(r"\b(?:in this (?:footage|video)|as you can see|now you see)\b", re.I)),
+    ("literal_action", re.compile(r"\b(?:we are walking|you see us walking|i am holding|we are looking at|now i am seeing)\b", re.I)),
+]
+NEGATIVE_REACTION = re.compile(
+    r"\b(?:did(?:n['’]t| not) enjoy|was(?:n['’]t| not) (?:our |my )?favou?rite|"
+    r"disappoint(?:ing|ed)|wrong stop|attention drifted|did not match (?:our|my) expectations|"
+    r"would choose differently)\b", re.I)
+STOPWORDS = set("a an and are as at be been but by can did do for from had has have i in is it its me my of on or our so that the their them there these this those to us was we were what when where which while with would you your".split())
+
+
+def words(text: str) -> list[str]:
+    return [word.lower() for word in re.findall(r"[A-Za-z']+", text)]
+
+
+def audit(script: dict, context: dict) -> dict:
+    """Mechanical findings require editorial review; a clean report is not a listening score."""
+    cues = script.get("segments", [])
+    if not isinstance(cues, list) or not cues:
+        raise ValueError("Narration script needs nonempty segments")
+    stances = context.get("creator_stances", [])
+    allowed = set(map(str.lower, context.get("allowed_repeated_terms", [])))
+    findings = []
+    for cue in cues:
+        identifier = cue.get("id", "?")
+        text = cue.get("text", "")
+        for label, pattern in LITERAL_FILLER:
+            if pattern.search(text):
+                findings.append({"cue": identifier, "kind": label,
+                                 "detail": "Literal or footage-meta phrase needs a story-value rewrite"})
+        for stance in stances:
+            if stance.get("stance") != "liked":
+                continue
+            aliases = stance.get("aliases") or [stance.get("subject", "")]
+            if any(alias and re.search(r"\b" + re.escape(alias) + r"\b", text, re.I) for alias in aliases):
+                if NEGATIVE_REACTION.search(text):
+                    findings.append({"cue": identifier, "kind": "creator_stance_conflict",
+                                     "subject": stance.get("subject"),
+                                     "detail": "Negative reaction conflicts with the creator's stated enjoyment"})
+    by_chapter = defaultdict(list)
+    for cue in cues:
+        by_chapter[cue.get("chapter", "unassigned")].append(cue)
+    for chapter, rows in by_chapter.items():
+        if len(rows) < 5:
+            continue
+        counts = Counter()
+        for row in rows:
+            counts.update(set(word for word in words(row.get("text", ""))
+                              if len(word) >= 4 and word not in STOPWORDS and word not in allowed))
+        for term, count in counts.items():
+            if count / len(rows) >= .45:
+                findings.append({"chapter": chapter, "kind": "repeated_chapter_term",
+                                 "term": term, "cues": count, "total_cues": len(rows),
+                                 "detail": "Check whether these lines repeat one idea rather than progress the story"})
+    return {"status": "review" if findings else "pass",
+            "cue_count": len(cues), "findings": findings,
+            "editorial_review_required": [
+                "Does each chapter build a viewer question, discovery, experience and payoff?",
+                "Do the creator's first-person feelings match their latest account?",
+                "Does every line add context beyond a literal description of the frame?",
+                "Do adjacent cues repeat a claim, shopping decision or sentence shape?",
+                "Do the first and last audible words remain in the reviewed visual scene?",
+            ],
+            "limitation": "Keyword checks cannot establish meaning, truth, scene sync, natural voice, or full action coverage."}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--script", required=True, type=Path)
+    parser.add_argument("--creator-context", required=True, type=Path)
+    parser.add_argument("--out", required=True, type=Path)
+    args = parser.parse_args()
+    report = audit(json.loads(args.script.read_text(encoding="utf-8")),
+                   json.loads(args.creator_context.read_text(encoding="utf-8")))
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({"status": report["status"], "findings": len(report["findings"])}))
+    if report["findings"]:
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

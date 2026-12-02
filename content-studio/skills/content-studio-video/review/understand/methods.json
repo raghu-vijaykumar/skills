@@ -18,6 +18,12 @@
       "script": "scripts/scene_review.py",
       "status": "supported",
       "review": "Review every cue against boundary and middle frames, then validate exact picture and script hashes"
+    },
+    {
+      "id": "narrative-gate",
+      "script": "scripts/narrative_gate.py",
+      "status": "supported",
+      "review": "Resolve creator-stance, literal-description, and repeated-term flags before narration synthesis"
     }
   ]
 }

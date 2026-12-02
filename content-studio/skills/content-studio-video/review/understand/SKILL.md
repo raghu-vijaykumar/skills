@@ -53,6 +53,8 @@ Open **every** cue sheet, inspect individual frames around ambiguous transitions
 
 Before rendering listening proof, audit each location across adjacent cues. Replace repeated descriptions of the same movement, displays, or shopping with a distinct creator moment or a useful, verified fact about the place, craft, history, transport, or visit. Source facts outside the footage and creator context from a reliable primary source; record the URL in the cue's `notes`. A place fact must not imply the travelers saw, bought, or did something unsupported by the edit. When no relevant fact improves a long shot, shorten the narration and leave room for its original sound. Record changed cues and any open fact checks in the internal review notes; resolve factual flags before synthesis.
 
+For personal vlogs, record corrected creator reactions in a stance ledger and run `scripts/narrative_gate.py --script <voiceover.json> --creator-context <context.json> --out <narrative-gate.json>` before synthesis. The gate flags direct stance conflicts, literal footage narration and overused chapter terms. Resolve those flags and score the chapter against the strongest section of the same video for curiosity, distinct discoveries, experience and payoff. A clean keyword report still needs an editor's scene and story judgment.
+
 ```bash
 python content-studio/skills/content-studio-video/review/understand/scripts/voiceover.py \
   --input /path/to/understanding/voiceover.json \

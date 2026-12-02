@@ -49,6 +49,19 @@
   invented first-person reactions, source accuracy, natural language, and
   conversational timing. Record replaced cues and remaining review flags in
   the internal evidence; resolve factual flags before synthesis.
+- Record the creator's latest explicit likes/dislikes as a dated stance ledger;
+  later corrections supersede older context. For a vlog, run
+  `python scripts/narrative_gate.py --script <voiceover.json> --creator-context <context.json> --out <narrative-gate.json>`
+  before voice synthesis. In `creator-context`, list `creator_stances` with a
+  subject, aliases, `liked`/`disliked` stance and creator evidence, plus
+  `allowed_repeated_terms` for venue names. Resolve every flagged contradiction,
+  footage-meta phrase and overused chapter term. The gate is a screening aid:
+  read neighboring cues and inspect the frames because keywords cannot prove
+  whether a line is interesting, true or scene-matched.
+- Compare the revised chapter with the strongest chapter in the same video.
+  Write its viewer question, discovery and payoff in the review. Reject lines
+  that only restate a visible action or repeat a shopping/time choice without
+  changing the viewer's understanding of the visit.
 
 ## Spoken rhythm pass
 
