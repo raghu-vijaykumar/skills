@@ -63,6 +63,18 @@ class CadenceAuditTests(unittest.TestCase):
             self.assertEqual(report["status"], "pass")
             self.assertEqual(report["failures"], [])
 
+    def test_rejects_natural_take_with_delayed_final_word(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            take = Path(scratch) / "late-word.wav"
+            wav(take, [(2.0, True), (.82, False), (.25, True)])
+            report = MODULE.audit({"cues": [
+                {"id": "late", "start": 0, "visual_end": 4,
+                 "raw_wav": str(take), "placed_wav": str(take)},
+            ]})
+            self.assertEqual(report["status"], "fail")
+            self.assertIn("late_word_pause", report["cues"][0]["flags"])
+            self.assertNotIn("added_internal_silence", report["cues"][0]["flags"])
+
 
 if __name__ == "__main__":
     unittest.main()

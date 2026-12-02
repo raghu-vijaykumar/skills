@@ -50,16 +50,24 @@ def audible_regions(samples: list[float]) -> dict:
     first, last = active[0], active[-1] + 1
     quiet = [index for index in range(first, last) if levels[index] <= threshold]
     longest = 0
+    late_pause = 0
     run = 0
+    late_start = first + int((last - first) * .65)
     for index in range(first, last):
         run = run + 1 if levels[index] <= threshold else 0
         longest = max(longest, run)
+        # A long quiet run immediately before a closing word can sound as if
+        # synthesis stalled, even when no silence was added during assembly.
+        if run and index - run + 1 >= late_start and index < last - 1:
+            late_pause = max(late_pause, run)
     return {"first": first / 100, "last": last / 100,
-            "internal_quiet": len(quiet) / 100, "longest_quiet": longest / 100}
+            "internal_quiet": len(quiet) / 100, "longest_quiet": longest / 100,
+            "late_pause": late_pause / 100}
 
 
 def audit(manifest: dict, *, max_added_silence: float = .35,
-          max_internal_pause: float = .9, min_gap: float = 1.0,
+          max_internal_pause: float = .9, max_late_pause: float = .75,
+          min_gap: float = 1.0,
           max_gap: float = 5.0) -> dict:
     cues = manifest.get("cues")
     if not isinstance(cues, list) or not cues:
@@ -80,6 +88,8 @@ def audit(manifest: dict, *, max_added_silence: float = .35,
             flags.append("added_internal_silence")
         if placed["longest_quiet"] > max_internal_pause + .01:
             flags.append("long_internal_pause")
+        if placed["late_pause"] > max_late_pause + .01:
+            flags.append("late_word_pause")
         if last > visual_end + .02:
             flags.append("scene_overrun")
         if previous is not None:
@@ -92,6 +102,7 @@ def audit(manifest: dict, *, max_added_silence: float = .35,
                "last_audible": round(last, 3),
                "added_internal_silence": round(added, 3),
                "longest_internal_pause": round(placed["longest_quiet"], 3),
+               "late_pause": round(placed["late_pause"], 3),
                "flags": flags}
         result["cues"].append(row)
         if flags:
@@ -108,12 +119,14 @@ def main() -> int:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--max-added-silence", type=float, default=.35)
     parser.add_argument("--max-internal-pause", type=float, default=.9)
+    parser.add_argument("--max-late-pause", type=float, default=.75)
     parser.add_argument("--min-gap", type=float, default=1.0)
     parser.add_argument("--max-gap", type=float, default=5.0)
     args = parser.parse_args()
     report = audit(json.loads(args.manifest.read_text(encoding="utf-8")),
                    max_added_silence=args.max_added_silence,
                    max_internal_pause=args.max_internal_pause,
+                   max_late_pause=args.max_late_pause,
                    min_gap=args.min_gap, max_gap=args.max_gap)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
