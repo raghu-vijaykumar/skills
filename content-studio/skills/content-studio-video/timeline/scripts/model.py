@@ -12,7 +12,8 @@ from pathlib import Path
 
 SCHEMA = "content-studio.delivery-timeline.v1"
 # Delivery modes are capabilities even though they are not timed operations.
-DELIVERY_METHODS = {"timeline-delivery", "hdr-audio-only", "external-sync",
+DELIVERY_METHODS = {"timeline-delivery", "picture-copy-audio-replace",
+                    "hdr-audio-only", "external-sync",
                     "retime-speed", "retime-freeze", "retime-reverse", "retime-loop"}
 PICTURE_METHODS = {
     "crop", "lens-correction",
@@ -650,11 +651,11 @@ def validate(timeline: dict, *, require_review: bool = True) -> dict:
                 if value > min(length / 2, 10):
                     raise ValueError(f"{cue_id}.{fade} exceeds the music span")
     if video_policy == "copy_source":
-        # An audio-only HDR/Dolby Vision route must never reconstruct picture frames.
+        # Audio revisions may mute the finished source's old mix while every
+        # coded picture packet still bypasses the video filter graph.
         if (len(resolved) != 1 or resolved[0]["source_in"] != 0 or
                 by_after or any(item["method"] not in AUDIO_METHODS
-                                for item in operations) or audio_policy != "mix" or
-                float(resolved[0].get("audio_gain", 1)) != 1):
+                                for item in operations) or audio_policy != "mix"):
             raise ValueError("copy_source video needs one uncut picture and audio-only changes")
     if audio_policy == "copy_source":
         # Stream copy is valid only when the picture edit cannot shift source audio.

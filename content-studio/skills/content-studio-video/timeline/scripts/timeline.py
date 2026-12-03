@@ -45,7 +45,7 @@ def main(argv: list[str] | None = None) -> int:
     init.add_argument("--width", type=int, default=1920)
     init.add_argument("--height", type=int, default=1080)
     init.add_argument("--preserve-picture", action="store_true",
-                      help="Copy a supplied HDR/Dolby Vision picture while mixing audio")
+                      help="Copy a finished SDR or HDR picture while mixing reviewed audio")
     hash_asset = commands.add_parser("hash", help="Hash an input asset for a timeline")
     hash_asset.add_argument("--file", type=Path, required=True)
     for name in ("validate", "fingerprint", "preview", "render"):

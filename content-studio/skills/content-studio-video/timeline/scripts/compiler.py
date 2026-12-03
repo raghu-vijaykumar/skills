@@ -191,6 +191,7 @@ def _compile_copy_video(resolved: dict, loudnorm_mode: str = "dynamic",
     inputs = ["-i", str(clip["path"])]
     length = _fmt(resolved["duration"])
     graph = [f"[0:a:0]aresample=48000,aformat=channel_layouts=stereo,"
+             f"volume={float(clip.get('audio_gain', 1)):g},"
              f"atrim=duration={length}[abase]"]
     labels = ["abase"]
     for index, cue in enumerate(resolved["audio"], start=1):

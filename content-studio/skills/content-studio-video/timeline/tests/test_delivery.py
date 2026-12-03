@@ -153,6 +153,47 @@ Dialogue: 0,0:00:00.20,0:00:00.60,Default,,0,0,0,,Reviewed graphic
                                     self.root / "loop-preview.mp4", 0, 2.2)
         self.assertAlmostEqual(rendered["duration"], 2.2, delta=.15)
 
+    def test_picture_copy_can_replace_old_audio_without_reencoding_video(self):
+        # The prior finished master may contain obsolete narration. Muting its
+        # audio must remove that mix while retaining every coded video packet.
+        self.timeline["picture"] = [{
+            "id": "finished-master", "source": self.source.name,
+            "sha256": model.sha256_file(self.source),
+            "source_in": 0, "source_out": 3, "audio_gain": 0,
+        }]
+        self.timeline["transitions"] = []
+        self.timeline["operations"] = []
+        self.timeline["audio"] = [{
+            "id": "replacement-voice", "kind": "voice", "source": self.voice.name,
+            "sha256": model.sha256_file(self.voice), "start": .8,
+            "gain": .5, "review_status": "approved",
+        }]
+        self.timeline.update({"video_policy": "copy_source",
+                              "color_policy": "preserve", "width": 160,
+                              "height": 90, "fps": 10})
+        resolved = model.validate(self.timeline)
+        _, graph = compiler.compile_graph(self.timeline, resolved)
+        self.assertIn("[0:a:0]aresample=48000,aformat=channel_layouts=stereo,volume=0,", graph)
+        record = compiler.render(self.timeline, resolved)
+        self.assertEqual(record["video_encoder_invocations"], 0)
+        self.assertEqual(record["audio_encoder_invocations"], 1)
+        self.assertTrue(compiler.verify_picture_copy(self.source, self.output)["video_packet_sha256"])
+
+        def mean_db(path, at):
+            result = subprocess.run([
+                "ffmpeg", "-hide_banner", "-nostats", "-ss", str(at),
+                "-t", "0.2", "-i", str(path), "-vn",
+                "-af", "volumedetect", "-f", "null", "NUL",
+            ], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr[-500:])
+            import re
+            return float(re.search(r"mean_volume:\s*(-?\d+(?:\.\d+)?) dB",
+                                   result.stderr).group(1))
+
+        self.assertGreater(mean_db(self.source, .2), -35)
+        self.assertLess(mean_db(self.output, .2), -70)
+        self.assertGreater(mean_db(self.output, .9), -35)
+
     def test_short_voice_tail_is_trimmed_but_long_overrun_is_rejected(self):
         self.timeline["operations"] = []
         self.timeline["transitions"] = []

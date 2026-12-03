@@ -2,6 +2,7 @@
   "schema_version": 1,
   "methods": [
     {"id": "timeline-delivery", "script": "scripts/timeline.py", "status": "supported", "review": "Exact human-approved revision required"},
+    {"id": "picture-copy-audio-replace", "script": "scripts/timeline.py", "status": "supported", "review": "One finished uncut picture, muted old source mix, reviewed replacement audio, and exact video-packet identity verification"},
     {"id": "hdr-audio-only", "script": "scripts/timeline.py", "status": "supported", "review": "Audio-only supplied edit; verify copied video packets and HDR/Dolby Vision metadata on exact output"},
     {"id": "external-sync", "script": "scripts/timeline.py", "status": "supported", "review": "One uncut SDR manual edit with muted camera audio; bind external recorder, analysis report, offset/drift and human approval"},
     {"id": "retime-speed", "script": "scripts/timeline.py", "status": "supported", "review": "Review cadence, effective speed, source audio tempo or mute, and shifted cues"},
