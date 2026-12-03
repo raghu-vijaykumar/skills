@@ -63,6 +63,23 @@ class CadenceAuditTests(unittest.TestCase):
             self.assertEqual(report["status"], "pass")
             self.assertEqual(report["failures"], [])
 
+    def test_long_intercue_pause_is_allowed_unless_the_brief_sets_a_limit(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            take = Path(scratch) / "take.wav"
+            wav(take, [(1, True)])
+            manifest = {"cues": [
+                {"id": "a", "start": 0, "visual_end": 2,
+                 "raw_wav": str(take), "placed_wav": str(take)},
+                {"id": "b", "start": 12, "visual_end": 14,
+                 "raw_wav": str(take), "placed_wav": str(take)},
+            ]}
+            open_pause = MODULE.audit(manifest)
+            self.assertEqual(open_pause["status"], "pass")
+            self.assertAlmostEqual(open_pause["gaps"][0]["seconds"], 11, places=1)
+            capped_pause = MODULE.audit(manifest, max_gap=5)
+            self.assertEqual(capped_pause["status"], "fail")
+            self.assertIn("intercue_gap", capped_pause["cues"][1]["flags"])
+
     def test_rejects_natural_take_with_delayed_final_word(self):
         with tempfile.TemporaryDirectory() as scratch:
             take = Path(scratch) / "late-word.wav"

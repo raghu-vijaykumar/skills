@@ -37,7 +37,7 @@ def count_words(text):
     )
 
 
-def validate(script, evidence=None, max_wps=3.4, min_wps=0.4, max_gap=30.0,
+def validate(script, evidence=None, max_wps=3.4, min_wps=0.4, max_gap=None,
              reviewed_scenes=None, script_sha256=None, picture_sha256=None,
              review_root=None):
     """Return a review report; never mutates the source script."""
@@ -173,7 +173,9 @@ def validate(script, evidence=None, max_wps=3.4, min_wps=0.4, max_gap=30.0,
             }
         )
 
-    if details:
+    # A visual action can be intentionally open. Only the current brief may
+    # impose an upper bound between spoken cues.
+    if details and max_gap is not None:
         if details[0]["start"] > max_gap:
             warnings.append(
                 f"{details[0]['start']:.1f}s of silence before the first line"
@@ -362,7 +364,8 @@ def main():
     parser.add_argument("--title")
     parser.add_argument("--max-wps", type=float, default=3.4)
     parser.add_argument("--min-wps", type=float, default=0.4)
-    parser.add_argument("--max-gap", type=float, default=30.0)
+    parser.add_argument("--max-gap", type=float, default=None,
+                        help="Optional project-specific maximum between cues")
     parser.add_argument(
         "--allow-errors",
         action="store_true",

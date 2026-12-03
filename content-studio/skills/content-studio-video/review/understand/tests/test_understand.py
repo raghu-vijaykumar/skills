@@ -190,6 +190,15 @@ class VoiceoverTests(unittest.TestCase):
         self.assertEqual(report["segment_count"], 2)
         self.assertAlmostEqual(report["coverage_ratio"], 1.0)
 
+    def test_open_action_beat_has_no_default_gap_warning(self):
+        script = self.script()
+        script["segments"][1]["start"] = 55
+        script["segments"][1]["end"] = 65
+        open_beat = voiceover.validate(script, self.evidence(duration=65))
+        self.assertFalse(any("gap between" in item for item in open_beat["warnings"]))
+        limited = voiceover.validate(script, self.evidence(duration=65), max_gap=30)
+        self.assertTrue(any("gap between" in item for item in limited["warnings"]))
+
     def test_overlap_and_fast_pace_fail(self):
         script = self.script()
         script["segments"][1]["start"] = 9

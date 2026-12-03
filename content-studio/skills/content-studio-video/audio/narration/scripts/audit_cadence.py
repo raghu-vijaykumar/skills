@@ -68,7 +68,7 @@ def audible_regions(samples: list[float]) -> dict:
 def audit(manifest: dict, *, max_added_silence: float = .35,
           max_internal_pause: float = .9, max_late_pause: float = .75,
           min_gap: float = 1.0,
-          max_gap: float = 5.0) -> dict:
+          max_gap: float | None = None) -> dict:
     cues = manifest.get("cues")
     if not isinstance(cues, list) or not cues:
         raise ValueError("Manifest needs a nonempty cues array")
@@ -96,7 +96,9 @@ def audit(manifest: dict, *, max_added_silence: float = .35,
             gap = first - previous["last_audible"]
             result["gaps"].append({"after": previous["id"], "before": identifier,
                                    "seconds": round(gap, 3)})
-            if gap < min_gap - .01 or gap > max_gap + .01:
+            # A long pause between complete thoughts may carry music or the
+            # source action. Enforce an upper bound only for a specific brief.
+            if gap < min_gap - .01 or (max_gap is not None and gap > max_gap + .01):
                 flags.append("intercue_gap")
         row = {"id": identifier, "first_audible": round(first, 3),
                "last_audible": round(last, 3),
@@ -121,7 +123,8 @@ def main() -> int:
     parser.add_argument("--max-internal-pause", type=float, default=.9)
     parser.add_argument("--max-late-pause", type=float, default=.75)
     parser.add_argument("--min-gap", type=float, default=1.0)
-    parser.add_argument("--max-gap", type=float, default=5.0)
+    parser.add_argument("--max-gap", type=float, default=None,
+                        help="Optional project-specific maximum between audible cues")
     args = parser.parse_args()
     report = audit(json.loads(args.manifest.read_text(encoding="utf-8")),
                    max_added_silence=args.max_added_silence,

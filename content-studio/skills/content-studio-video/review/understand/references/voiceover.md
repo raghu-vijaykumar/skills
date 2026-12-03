@@ -11,11 +11,18 @@
   visible or ask the creator.
 - Do not invent history, statistics, dialogue, or an event that happened between
   two samples.
-- Research place and product facts that would improve a long scene. Prefer the
-  venue, transport operator, public authority, or another primary source. Put
-  the source URL in the segment `notes`; date-sensitive facts need a current
-  check. Distinguish a general fact about a place from something the travelers
-  personally saw, bought, said, or did.
+- Always try internet research for each named place, attraction, performance,
+  activity or product before scripting its chapter. Prefer the venue/operator,
+  programme, public authority or another primary source. Record the attempted
+  search, direct URL, supported claim, and season/edition/date in the chapter
+  scorecard; put a source URL in each factual segment's `notes`. Distinguish a
+  general fact from something the travelers personally saw, bought or did.
+- A promotional overview may establish the show's premise and advertised acts,
+  but it is not a transcript or a scene-by-scene script. Match its edition to
+  the filmed sign and visit. Listen to original show audio for any narrative
+  detail; do not borrow a sequel's plot or invent a link between filmed stunts.
+  If the source adds no reliable story detail, record that result and leave the
+  action or natural sound uncovered instead of narrating the visible moves.
 
 ## Script-generation prompt inputs
 
@@ -141,10 +148,11 @@ frames cannot prove:
   scene land.
 - If a line does not fit, split it across two segments or cut detail. Do not
   speed up the read.
-- For continuous narrated vlogs, plan 1–5 seconds between **audible** cue
-  boundaries by default. Record exceptions for deliberate dialogue, action or
-  ambience. Measure raw and placed takes; do not insert silence before a final
-  word or fill every picture window with generic narration.
+- There is no default maximum between **audible** cues. Choose a gap that lets
+  the scene, dialogue, show sound or music carry the intended beat; record that
+  choice in the cue notes and listen to it in the picture mix. Apply a maximum
+  only when the creator's current brief sets one. Measure raw and placed takes;
+  do not insert silence before a final word or fill picture with generic lines.
 - Treat frame-reviewed visual start/end as hard cue bounds. The approved
   speaking speed is 1.0x; a generated take that overruns those bounds needs
   shorter wording and a fresh take, not `atempo`.

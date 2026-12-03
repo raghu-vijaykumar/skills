@@ -54,7 +54,15 @@ class ScriptReviewTests(unittest.TestCase):
                            new_information="A verified craft fact advances the visit.",
                            experience_or_mechanism="The creator's observed experience.",
                            payoff="The visit answers the opening curiosity.",
-                           evidence="Boundary, middle and ending frames reviewed.")
+                           evidence="Boundary, middle and ending frames reviewed.",
+                           research_attempt="Searched the named place on its official site.",
+                           research_outcome="sourced",
+                           research_sources=[{
+                               "url": "https://example.org/official-place",
+                               "supports": "General place context, not a personal action.",
+                               "version_or_date": "Visit edition checked",
+                               "cue_ids": [chapter["cue_ids"][0]],
+                           }])
             if chapter["id"] != "opening":
                 chapter["comparison_to_strongest"] = "Adds a distinct discovery after the opening."
         for rating in card["ratings"].values():
@@ -86,6 +94,32 @@ class ScriptReviewTests(unittest.TestCase):
         self.assertEqual(report["status"], "fail")
         self.assertTrue(any("axis floor" in item for item in report["errors"]))
         self.assertTrue(any("resolve all" in item for item in report["errors"]))
+
+    def test_missing_research_attempt_or_version_stops_review(self):
+        card = self.reviewed()
+        card["chapters"][1]["research_attempt"] = ""
+        card["chapters"][1]["research_sources"][0]["version_or_date"] = ""
+        report = self.audit(card)
+        self.assertEqual(report["status"], "fail")
+        self.assertTrue(any("internet research attempt" in item for item in report["errors"]))
+        self.assertTrue(any("version_or_date" in item for item in report["errors"]))
+
+    def test_no_relevant_source_can_pass_with_reason_and_no_claim(self):
+        card = self.reviewed()
+        chapter = card["chapters"][1]
+        chapter["research_outcome"] = "no_relevant_source"
+        chapter["research_sources"] = []
+        chapter["research_note"] = "No reliable source explains this filmed act; leave it to the show's sound."
+        self.assertEqual(self.audit(card)["status"], "pass")
+
+    def test_source_must_link_to_a_claim_and_chapter_cue(self):
+        card = self.reviewed()
+        card["chapters"][1]["research_sources"][0].update(
+            url="search results", cue_ids=["a"])
+        report = self.audit(card)
+        self.assertEqual(report["status"], "fail")
+        self.assertTrue(any("direct URL" in item for item in report["errors"]))
+        self.assertTrue(any("chapter cue IDs" in item for item in report["errors"]))
 
     def test_stale_review_and_missing_chapter_cue_fail(self):
         card = self.reviewed()

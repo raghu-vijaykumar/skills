@@ -29,7 +29,7 @@
       "id": "script-review",
       "script": "scripts/script_review.py",
       "status": "supported",
-      "review": "Bind complete chapter and cue evidence to the exact script, scene review, narrative screen and 4.5/5 editorial threshold before synthesis"
+      "review": "Bind researched source attempts, complete chapter and cue evidence to the exact script, scene review, narrative screen and 4.5/5 editorial threshold before synthesis"
     }
   ]
 }

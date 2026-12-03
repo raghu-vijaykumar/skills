@@ -471,9 +471,10 @@ def cmd_assemble(workspace, args):
         # The planned 0.4 s voice-only tail is silence, not narration. Bound a
         # picture-backed WAV to its video so the native timeline never discards speech.
         summary["mix_seconds"] = narration.picture_mix_seconds(placed, video_seconds)
-    # Continuous narration is checked from measured WAVs, not authored slots.
-    # A short rewrite can create a long silent gap even when every cue fits.
-    if summary["max_narration_gap_seconds"] > args.max_narration_gap + 0.05:
+    # Measure every gap, but a complete action beat may intentionally remain
+    # unvoiced. Enforce a maximum only when the current brief supplies one.
+    if (args.max_narration_gap is not None and
+            summary["max_narration_gap_seconds"] > args.max_narration_gap + 0.05):
         _fail(
             f"Actual narration gap {summary['max_narration_gap_seconds']:.3f}s exceeds "
             f"{args.max_narration_gap:.3f}s; revise cue text/timing at 1.0x"
@@ -644,8 +645,8 @@ def main():
     target.add_argument("--video")
     target.add_argument("--duration", type=float)
     assemble.add_argument("--gap", type=float, default=0.3)
-    assemble.add_argument("--max-narration-gap", type=float, default=5.0,
-                          help="Reject longer actual opening, intercue, or ending silence")
+    assemble.add_argument("--max-narration-gap", type=float, default=None,
+                          help="Optional project-specific maximum between audible cues")
     assemble.add_argument("--lufs", type=float, default=-16.0)
     assemble.add_argument("--preview", action="store_true")
     assemble.add_argument("--preview-height", type=int, default=1080)

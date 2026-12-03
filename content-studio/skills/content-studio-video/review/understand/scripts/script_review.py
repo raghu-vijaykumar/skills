@@ -13,6 +13,7 @@ import hashlib
 import json
 from pathlib import Path
 import sys
+from urllib.parse import urlsplit
 
 # Direct CLI calls and importlib-based tests both resolve the sibling checker.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -51,7 +52,11 @@ def prepare(script: dict, script_hash: str, scene_hash: str,
     chapters = []
     for group in chapter_groups(script["segments"]):
         chapters.append({**group, **{field: "" for field in CHAPTER_FIELDS},
-                         "comparison_to_strongest": ""})
+                         "comparison_to_strongest": "",
+                         "research_attempt": "",
+                         "research_outcome": "pending",
+                         "research_sources": [],
+                         "research_note": ""})
     return {
         "script_sha256": script_hash,
         "scene_review_sha256": scene_hash,
@@ -127,6 +132,37 @@ def audit(script: dict, scene: dict, screen: dict, review: dict, *,
         for field in CHAPTER_FIELDS:
             if not str(chapter.get(field) or "").strip():
                 errors.append(f"{name}: missing {field}")
+        # Require inspectable research even when the best editorial choice is
+        # no narration. URL syntax cannot prove that a source supports a claim.
+        if not str(chapter.get("research_attempt") or "").strip():
+            errors.append(f"{name}: record the internet research attempt")
+        outcome = chapter.get("research_outcome")
+        if outcome not in ("sourced", "no_relevant_source", "not_applicable"):
+            errors.append(f"{name}: research outcome is pending or invalid")
+        sources = chapter.get("research_sources")
+        if not isinstance(sources, list):
+            errors.append(f"{name}: research sources must be an array")
+            sources = []
+        if outcome == "sourced" and not sources:
+            errors.append(f"{name}: sourced research needs a supporting URL")
+        if outcome in ("no_relevant_source", "not_applicable") and not str(
+                chapter.get("research_note") or "").strip():
+            errors.append(f"{name}: explain why no source claim is used")
+        for source in sources:
+            if not isinstance(source, dict):
+                errors.append(f"{name}: each research source must be an object")
+                continue
+            url = str(source.get("url") or "").strip()
+            parsed = urlsplit(url)
+            if parsed.scheme not in ("http", "https") or not parsed.netloc:
+                errors.append(f"{name}: research source needs a direct URL")
+            for field in ("supports", "version_or_date"):
+                if not str(source.get(field) or "").strip():
+                    errors.append(f"{name}: research source needs {field}")
+            linked_cues = source.get("cue_ids")
+            if not isinstance(linked_cues, list) or not linked_cues or any(
+                    cue_id not in ids for cue_id in linked_cues):
+                errors.append(f"{name}: research source must cite chapter cue IDs")
     if flattened != cue_ids:
         errors.append("chapters must cover every cue once in script order")
     if len(names) != len(set(names)):
