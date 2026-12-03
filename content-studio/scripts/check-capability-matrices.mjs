@@ -19,8 +19,10 @@ const expectedUnsupported = new Set([
 // Captions, recorder sync, and retime add canonical leaves; clip-edit and the
 // timeline now expose their reviewed candidate/delivery methods explicitly.
 // The long-cut leaf contributes two reviewed methods; published Video Insights adds three.
-const expectedMethodCount = 170;
-const expectedMatrixCount = 55;
+// The documentary route adds four independently callable setup, scaffold,
+// narration and render methods with a reviewed capability matrix.
+const expectedMethodCount = 178;
+const expectedMatrixCount = 56;
 
 const skills = discoverSkills(path.join(root, 'content-studio', 'skills'))
   .filter(({folder}) => folder === videoRoot || folder.startsWith(videoRoot + path.sep));

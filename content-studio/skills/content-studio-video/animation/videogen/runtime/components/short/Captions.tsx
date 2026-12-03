@@ -6,13 +6,14 @@ import {BAND} from '../../design/surfaces.ts';
 
 // Shared caption bar, shown below the title in the reserved caption band so it
 // never collides with the visual. Displays the current narration phrase
-// word-by-word, driven by generated cue timing.
+// word-by-word, driven by word boundaries from the same synthesized audio.
 export function Captions({
   cues,
   y = BAND.captionY,
   fontSize = TYPE.caption,
 }: {
-  cues: readonly {id: string; text: string; startSeconds: number; endSeconds: number}[];
+  cues: readonly {id: string; text: string; startSeconds: number; endSeconds: number;
+    words?: readonly {text: string; startSeconds: number; endSeconds: number}[]}[];
   y?: number;
   fontSize?: number;
 }) {
@@ -25,7 +26,16 @@ export function Captions({
 
   const progress = Math.max(0, Math.min(1, (t - active.startSeconds) / Math.max(0.001, active.endSeconds - active.startSeconds)));
   const words = active.text.split(/\s+/);
-  const spoken = Math.floor(progress * words.length);
+  // Legacy phrase-only caches retain proportional highlighting. A word clock
+  // from the current TTS take takes precedence when token counts agree.
+  // The provider can emit a short phrase such as "in 1993" as one boundary.
+  // Highlight all tokens in that measured group together, preserving its
+  // actual onset instead of spreading them evenly across the phrase.
+  const boundaryTokens = active.words?.reduce((count, word) => count + word.text.split(/\s+/).filter(Boolean).length, 0);
+  const spoken = boundaryTokens === words.length
+    ? active.words!.filter((word) => t >= word.startSeconds)
+      .reduce((count, word) => count + word.text.split(/\s+/).filter(Boolean).length, 0)
+    : Math.floor(progress * words.length);
 
   return (
     <div

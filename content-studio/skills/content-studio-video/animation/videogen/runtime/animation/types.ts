@@ -49,6 +49,7 @@ export type NarrationCue = {
   text: string;
   startSeconds: number;
   endSeconds: number;
+  words?: readonly {text: string; startSeconds: number; endSeconds: number}[];
 };
 
 export type ResolvedAction = MotionAction & {

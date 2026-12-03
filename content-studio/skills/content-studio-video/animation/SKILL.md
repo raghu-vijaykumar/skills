@@ -5,6 +5,8 @@ description: Route code-driven video authoring, rendering, validation, and appro
 
 # content-studio-video-animation
 
+For evidence-led STEM stories with a continuous camera world, use the [cinematic documentary](cinematic-documentary/SKILL.md) route. Its new projects generate measured word cues; use those onsets for visual changes and review the full rendered film.
+
 The [Blender director guide](blender/director.md) turns a brief into a reviewable shot proposal inside this existing animation route.
 
 For narrated animation, validate and produce the complete narration audio first. Give the editor the playable track for listening approval before authoring visual scenes. Build the storyboard and cue clock from that approved voice, then animate, preview, score, fix, and rescore hero elements and their narrated shots. Review the full rendered video, apply requested edits, and review the revised exact master. A changed voice requires renewed listening approval and visual retiming.

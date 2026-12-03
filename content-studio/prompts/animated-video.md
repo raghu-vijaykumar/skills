@@ -21,7 +21,7 @@ Fill the brackets and change **No** to **Yes** for the options you want.
    - **Sound effects (SFX)** — No. [Cue, desired sound, cleared or original source]
    - **Captions** — No. [Language and treatment]
 
-3. **Storyboard and assets on the approved voice clock** — Choose a clear representation for each narrated beat. Collect real-world references for objects and people, including stylized characters. Make original assets or use cleared ones. In the storyboard, list each hero, independently moving part, and action with a stable ID, narration cue, and visible result.
+3. **Storyboard and assets on the approved voice clock** — Choose a clear representation for each narrated beat. Collect real-world references for objects and people, including stylized characters. Make original assets or use cleared ones. In the storyboard, list each hero, independently moving part, and action with a stable ID, narration cue, measured word onset where available, and visible result. Make every meaningful chart, label, number, diagram state, and animation action follow the spoken word or teaching beat that explains it. If narration changes, regenerate its timing, retime affected visuals, rerender, and review the new exact master.
 
    - **Promotion or CTA** — No. [Offer or action, destination, placement]
    - **New hero assets** — No. [Objects, people, photos, model, or CAD references]
@@ -31,7 +31,7 @@ Fill the brackets and change **No** to **Yes** for the options you want.
    For Blender, use the [code-first 3D workflow](../skills/content-studio-video/animation/engineering-3d/references/code-first-explainer.md). Give each beat a planned time, narration cue, part or pivot, move, camera, and visible end state.
 
    **Human review · Visual plan** — Review the storyboard and hero references against the approved audio before scene authoring.
-4. **Animate, improve, and score** — For Rapid Take, give each spoken word a visible action or state change. Preview each hero and moving part alone, then in the narrated shot at delivery size. Run the [object checkpoint](../skills/content-studio-video/review/critique/references/object-scoring.md#production-checkpoints) for 2D, 2.5D, and 3D. Fix the weakest form, motion, timing, or teaching scores; rerender the affected range and rescore against the same evidence. **Human review · Scene proof** — Review the previews, scores, before/after evidence, and open fixes before full rendering.
+4. **Animate, improve, and score** — Tie visible actions to meaningful spoken words or teaching beats in every narrated style; Rapid Take uses a visible change on nearly every spoken word. Preview each hero and moving part alone, then in the narrated shot at delivery size. Run the [object checkpoint](../skills/content-studio-video/review/critique/references/object-scoring.md#production-checkpoints) for 2D, 2.5D, and 3D. Fix the weakest form, motion, timing, or teaching scores; rerender the affected range and rescore against the same evidence. **Human review · Scene proof** — Review the previews, scores, before/after evidence, and open fixes before full rendering.
 
    - **Scene transitions** — No. [Scene joins and preferred effect]
    - **Timed graphics** — No. [Labels, pointers, or diagrams and their cues]

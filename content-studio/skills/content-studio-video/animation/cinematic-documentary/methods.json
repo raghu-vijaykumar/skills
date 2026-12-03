@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "methods": [
+    {"id": "cinematic-setup", "script": "upstream/check_setup.py", "status": "supported", "review": "Confirm required local renderer dependencies and FFmpeg"},
+    {"id": "cinematic-scaffold", "script": "upstream/new_project.py", "status": "supported", "review": "Inspect source and draft layout before authoring"},
+    {"id": "cinematic-narration", "script": "scripts/narrate.py", "status": "supported", "review": "Listen to complete audio and verify measured word cues"},
+    {"id": "cinematic-render", "script": "upstream/render.py", "status": "supported", "review": "Inspect probe, bounded motion and exact full master"}
+  ]
+}

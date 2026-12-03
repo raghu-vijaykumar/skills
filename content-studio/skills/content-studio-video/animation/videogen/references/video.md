@@ -1,5 +1,7 @@
 # Video workflow
 
+Current Edge TTS takes carry measured word boundaries from the same synthesis stream as the audio. Drive meaningful visual actions, chart states, number and label reveals, and captions from those onsets. A voice change regenerates the clock and requires visual retiming, rerender, and exact-master review. Legacy phrase-only caches retain approximate proportional captions until narration is regenerated.
+
 Start a new draft with `videogen scaffold <id> --title "Working title"`. It creates a per-video Remotion entry, metadata and title scene without replacing an existing idea brief. Add `--width 1920 --height 1080 --duration 300` for a landscape long-form starter; the composition remains native 16:9 through rendering.
 
 The project `videogen.config.ts` names the Remotion entry point and video directory. It may provide `entryPointForVideo(id)` so each draft bundles alone. Each `<videosDir>/<id>/content/video.yaml` declares `video.compositionId`; music-only work also declares `video.durationSeconds`. Remotion is authoritative for width, height, frame rate, and duration.

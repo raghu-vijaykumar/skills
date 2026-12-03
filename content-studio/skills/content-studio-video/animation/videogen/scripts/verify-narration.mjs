@@ -41,6 +41,18 @@ for (const [index, cue] of cues.entries()) {
   if (cue.id !== phrase.id || cue.text !== words.join(' ') || words.length > maxWords) fail(`phrase ${index + 1} differs from its generated cue`);
   if (!Number.isFinite(cue.startSeconds) || !Number.isFinite(cue.endSeconds) || cue.endSeconds <= cue.startSeconds) fail(`invalid cue timing at phrase ${index + 1}`);
   if (index > 0 && cue.startSeconds < cues[index - 1].endSeconds - 0.01) fail(`overlapping cue timing at phrase ${index + 1}`);
+  if (cue.words !== undefined) {
+    if (!Array.isArray(cue.words) || cue.words.length === 0) fail(`invalid word timing at phrase ${index + 1}`);
+    for (const [wordIndex, word] of cue.words.entries()) {
+      if (typeof word.text !== 'string' || !word.text.trim()
+        || !Number.isFinite(word.startSeconds) || !Number.isFinite(word.endSeconds)
+        || word.startSeconds < cue.startSeconds - 0.02 || word.endSeconds > cue.endSeconds + 0.12
+        || word.endSeconds <= word.startSeconds
+        || (wordIndex > 0 && word.startSeconds < cue.words[wordIndex - 1].startSeconds)) {
+        fail(`invalid word timing at phrase ${index + 1}, word ${wordIndex + 1}`);
+      }
+    }
+  }
 }
 const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=sample_rate:format=duration', '-of', 'json', audioFile], {encoding: 'utf8'});
 if (probe.error || probe.status !== 0) fail(`cannot probe narration audio: ${probe.stderr ?? probe.error?.message}`);

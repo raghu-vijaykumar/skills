@@ -5,6 +5,9 @@ description: Create and review code-driven Remotion videos, including the Hairli
 
 # Content Studio Animate
 
+Current Edge TTS narration provides measured word onsets. Use them for meaningful visual actions, chart values, labels, and caption highlights. A changed voice requires new timing, affected animation retiming, and review of the exact new render.
+The pure `runtime/animation/wordClock` `cueStart` and `wordStart` helpers resolve these events from `narrationCues`. A grouped provider event such as “in 1993” must be requested as that complete measured group; do not invent a within-group timestamp.
+
 Before authoring or rendering a draft, complete the mandatory human-reviewed precheck in `content-studio-workflow` and follow its approved step checklist.
 
 For a narrated animation, fact-check and generate or record the complete narration before scene authoring. Listen to the whole track at normal speed and obtain human audio approval; written script review is optional for the editor. Lock the approved cue clock, then storyboard and animate to it. Iterate on bounded narrated previews with recorded scores, render and review the full video, apply requested edits, and rerender and rescore affected scenes before exact-master review. Regenerate audio approval and retime visuals if the voice changes.

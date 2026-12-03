@@ -248,6 +248,10 @@ def mix_music(video: Path, track: Path, output: Path, *, volume: float = 0.18,
               duck: bool | None = None, fade: float = 1.0) -> dict:
     duration, _ = probe_media(video)
     probe_media(track)
+    channels = json.loads(subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries",
+         "stream=channels", "-of", "json", str(video)], capture_output=True,
+        text=True, check=True).stdout)["streams"][0]["channels"]
     if output.exists():
         raise SystemExit(f"output already exists: {output}")
     if duck is None:
@@ -262,13 +266,17 @@ def mix_music(video: Path, track: Path, output: Path, *, volume: float = 0.18,
         filters += [f"afade=t=in:st=0:d={fade:.3f}",
                     f"afade=t=out:st={max(0.0, duration - fade):.3f}:d={fade:.3f}"]
     music = "[1:a]" + ",".join(filters) + "[music]"
+    # FFmpeg's default mono-to-stereo upmix applies a 3 dB pan-law reduction.
+    # Duplicate mono narration explicitly before mixing so its gain survives.
+    lead = "[0:a]pan=stereo|c0=c0|c1=c0[lead];" if channels == 1 else "[0:a]anull[lead];"
     if duck:
-        graph = ("[0:a]asplit=2[voice][key];" + music
+        graph = (lead + "[lead]asplit=2[voice][key];" + music
                  + ";[music][key]sidechaincompress=threshold=0.05:ratio=4:"
                    "attack=20:release=300[ducked]"
-                   ";[voice][ducked]amix=inputs=2:duration=first:dropout_transition=2[a]")
+                   # Preserve narration gain; amix's default normalization halves it.
+                   ";[voice][ducked]amix=inputs=2:duration=first:dropout_transition=2:normalize=0[a]")
     else:
-        graph = music + ";[0:a][music]amix=inputs=2:duration=first:dropout_transition=2[a]"
+        graph = lead + music + ";[lead][music]amix=inputs=2:duration=first:dropout_transition=2:normalize=0[a]"
     output.parent.mkdir(parents=True, exist_ok=True)
     result = subprocess.run(
         ["ffmpeg", "-nostdin", "-y", "-hide_banner", "-loglevel", "error",

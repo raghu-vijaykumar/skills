@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -168,6 +169,17 @@ class MusicSelectionTest(unittest.TestCase):
             self.assertAlmostEqual(duration, 2.0, delta=0.2)
             self.assertTrue(audio)
             self.assertTrue(result["duck"])
+
+            # A zero-gain music bed should leave the voice near its input
+            # loudness; FFmpeg's default amix normalization used to drop 6 dB.
+            quiet = root / "quiet.mp4"
+            music.mix_music(video, track, quiet, volume=0, duck=False, fade=0)
+            def mean_volume(media):
+                check = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(media),
+                                        "-vn", "-af", "volumedetect", "-f", "null", "-"],
+                                       capture_output=True, text=True, check=True)
+                return float(re.search(r"mean_volume:\s*(-?[\d.]+) dB", check.stderr).group(1))
+            self.assertAlmostEqual(mean_volume(quiet), mean_volume(video), delta=0.8)
 
 
 if __name__ == "__main__":

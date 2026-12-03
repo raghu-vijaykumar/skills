@@ -98,6 +98,8 @@ python <this-skill>/scripts/music.py mix `
 
 It writes `<id>-final-with-music.mp4` and `music-mix.json` without changing the approved master. Music is looped or trimmed to the master duration, faded at the edges, and ducked under speech only when an optional transcript contains speech. Review the mixed master, then replace `<id>-final.mp4` only after approval and repeat package approval because the master hash changed.
 
+The mixer sets `amix normalize=0` to preserve narration gain. Compare source and mixed loudness, true peak, and exact output after every mix; reject a candidate that weakens speech or clips.
+
 ## Handoff
 
 Give `music-selection.json`, `music-mix.json`, and `<id>-final-with-music.mp4` to `content-studio-video-clip-edit` when assembling the final master. When publishing, copy `music-credits.txt` into the video description if the track requires attribution. Publishing still needs the user's explicit request.

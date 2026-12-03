@@ -1,5 +1,7 @@
 # Content Studio bundle
 
+For a repeatable, end-to-end Revise Labs channel run, use the [autonomous YouTube channel management goal prompt](prompts/revise-labs-autonomous-youtube-channel-management.md). It preserves the separate upload authorization and ties visual actions to narration cues. For a sourced STEM story in one continuous camera world, use the [cinematic documentary route](skills/content-studio-video/animation/cinematic-documentary/SKILL.md).
+
 [Content Studio Social](skills/content-studio-social/SKILL.md) organizes YouTube, LinkedIn and Instagram publishing and analytics. Its platform leaves are independently callable and route to the existing implementations. Personal LinkedIn opinions use [LinkedIn Author](skills/content-studio-social/linkedin/author/SKILL.md); its file-backed draft can resume in another chat, and the `content-studio linkedin` CLI enforces angle, draft, final package and publication gates for text, image, animated GIF, document carousel or video. Project presets and per-post production methods keep visual choices flexible.
 
 The [video skill tree](skills/content-studio-video/SKILL.md) holds the working video sources and independently callable operation skills. [The folder map](PROPOSED_FOLDER_STRUCTURE.md) gives the full layout and method status. Only canonical skill entrypoints are exposed; backend scripts remain available where existing commands use them.

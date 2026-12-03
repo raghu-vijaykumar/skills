@@ -5,6 +5,11 @@ export declare function Captions({ cues, y, fontSize, }: {
         text: string;
         startSeconds: number;
         endSeconds: number;
+        words?: readonly {
+            text: string;
+            startSeconds: number;
+            endSeconds: number;
+        }[];
     }[];
     y?: number;
     fontSize?: number;

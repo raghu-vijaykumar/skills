@@ -11,7 +11,7 @@ clip; it is not a private voice.
 | Capability | Status | Input → Output | Delivery timeline | Evidence | Limits |
 | --- | --- | --- | --- | --- | --- |
 | `mix-into-video` | Supported | Edited master + approved narration WAV → separate voiced master | Specialist only | [Voiced excerpt](previews/voiced-preview.mp3) | Narration must fit the edit; script authoring and synthesis are separate skills; timing and mix require human listening. |
-| `audit-cadence` | Supported | Raw and placed cue WAVs + scene bounds → JSON pass/fail report | Pre-placement gate | `scripts/audit_cadence.py` | Stops when silence was inserted inside a cue, an internal pause is long, a scene is overrun, or audible cue gaps miss the approved range. It does not replace listening. |
+| `audit-cadence` | Supported | Raw and placed cue WAVs + scene bounds → JSON pass/fail report | Pre-placement gate | [Cadence audit script](scripts/audit_cadence.py) | Stops when silence was inserted inside a cue, an internal pause is long, a scene is overrun, or audible cue gaps miss the approved range. It does not replace listening. |
 
 The cadence manifest has a `cues` array in timeline order. Each item supplies `id`, `start`, `visual_end`, `raw_wav`, and `placed_wav`. Run `python scripts/audit_cadence.py --manifest cues.json --out cadence-review.json` before approving a narration timeline. Default gates are at most 0.35 seconds of added internal silence, at most 0.9 seconds for one internal pause, and 1–5 seconds between audible cues. A failed report is a production stop; revise words or timing and generate a natural-speed take instead of filling the window with silence.
 

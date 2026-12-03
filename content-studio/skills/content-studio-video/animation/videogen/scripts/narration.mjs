@@ -22,6 +22,7 @@ const MAX_WORDS_PER_PHRASE = 10;
 const CACHE_VERSION = 4;
 const python = process.platform === 'win32' ? 'python' : 'python3';
 const rhythmScript = fileURLToPath(new URL('../../../review/understand/scripts/script_rhythm.py', import.meta.url));
+const wordSynthesisScript = fileURLToPath(new URL('./edge_tts_words.py', import.meta.url));
 
 if (!fs.existsSync(yamlFile)) {
   console.error(`Video YAML not found: ${yamlFile}`);
@@ -203,7 +204,8 @@ const cacheHit = cache?.version === CACHE_VERSION
   && fs.existsSync(out)
   && Array.isArray(cache?.timedPhrases)
   && cache.timedPhrases.length === phrases.length
-  && cache.timedPhrases.every((phrase) => Number.isFinite(phrase.startSeconds) && Number.isFinite(phrase.endSeconds));
+  && cache.timedPhrases.every((phrase) => Number.isFinite(phrase.startSeconds) && Number.isFinite(phrase.endSeconds)
+    && Array.isArray(phrase.words) && phrase.words.length > 0);
 
 if (cacheHit) {
   fs.writeFileSync(generatedNarration, `// GENERATED FILE. DO NOT EDIT.\nexport const narrationCues = ${JSON.stringify(cache.timedPhrases, null, 2)} as const;\n`);
@@ -216,16 +218,19 @@ fs.mkdirSync(tempDir, {recursive: true});
 
 const generated = [];
 const phraseFile = (i) => path.join(tempDir, `${String(i).padStart(4, '0')}.mp3`);
+const phraseWordsFile = (i) => path.join(tempDir, `${String(i).padStart(4, '0')}-words.json`);
 
 function synthesize(rateArg) {
   for (let i = 0; i < phrases.length; i += 1) {
-    const ttsArgs = ['-m', 'edge_tts', '--voice', voice, '--text', phrases[i].text, '--write-media', phraseFile(i)];
-    const rate = phrases[i].rate || rateArg;
-    if (rate) ttsArgs.push(`--rate=${rate}`);
+    const ttsArgs = [wordSynthesisScript, '--voice', voice, '--text', phrases[i].text,
+      '--output-media', phraseFile(i), '--output-words', phraseWordsFile(i),
+      '--rate', phrases[i].rate || rateArg || '+0%'];
     // The remote voice service occasionally drops one phrase mid-build; retry
     // that phrase so a transient socket failure does not discard the full film.
     for (let attempt = 1; attempt <= 3; attempt += 1) {
       try {
+        fs.rmSync(phraseFile(i), {force: true});
+        fs.rmSync(phraseWordsFile(i), {force: true});
         execFileSync(python, ttsArgs, {stdio: ['ignore', 'ignore', 'pipe']});
         break;
       } catch (error) {
@@ -295,6 +300,13 @@ let cursor = 0;
 const timedPhrases = phrases.map((phrase, index) => {
   const startSeconds = cursor;
   const endSeconds = startSeconds + audioDurations[index];
+  const localWords = JSON.parse(fs.readFileSync(phraseWordsFile(index), 'utf8'));
+  if (!Array.isArray(localWords) || localWords.length === 0
+      || localWords.some((word) => !word.text || !Number.isFinite(word.startSeconds)
+        || !Number.isFinite(word.endSeconds) || word.endSeconds <= word.startSeconds
+        || word.endSeconds > audioDurations[index] + 0.12)) {
+    throw new Error(`Invalid TTS word boundaries for phrase ${phrase.id}`);
+  }
   cursor = endSeconds;
   return {
     id: phrase.id,
@@ -303,6 +315,11 @@ const timedPhrases = phrases.map((phrase, index) => {
     endSeconds,
     audioDurationSeconds: audioDurations[index],
     wordCount: phrase.wordCount,
+    words: localWords.map((word) => ({
+      text: word.text,
+      startSeconds: startSeconds + word.startSeconds,
+      endSeconds: startSeconds + word.endSeconds,
+    })),
   };
 });
 
