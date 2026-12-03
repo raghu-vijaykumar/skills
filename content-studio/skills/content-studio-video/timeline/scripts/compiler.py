@@ -126,7 +126,9 @@ def _normalization_filter(operations: list[dict], mode: str,
                           measured: dict | None) -> str | None:
     if not any(item["method"] == "loudnorm" for item in operations) or mode == "omit":
         return None
-    base = "loudnorm=I=-16:TP=-1.5:LRA=11"
+    # AAC encoding can raise true peaks after the PCM loudnorm pass. Reserve
+    # 1 dB of codec headroom so the delivered file still meets -1.5 dBTP.
+    base = "loudnorm=I=-16:TP=-2.5:LRA=11"
     if mode == "dynamic":
         return base
     if mode != "measured" or measured is None:
@@ -641,7 +643,7 @@ def _measure_final_mix(timeline: dict, resolved: dict, scratch: Path) -> dict:
     audio_graph = _audio_only_graph(full_graph)
     graph_path = scratch / "audio-analysis.graph"
     graph_path.write_text(audio_graph + ";[afinal]"
-                          "loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json[measured]",
+                          "loudnorm=I=-16:TP=-2.5:LRA=11:print_format=json[measured]",
                           encoding="utf-8")
     # This pass decodes only the resolved audio branches and writes no master.
     result = subprocess.run([
@@ -660,14 +662,15 @@ def _measure_final_mix(timeline: dict, resolved: dict, scratch: Path) -> dict:
     if not all(math.isfinite(value) for value in values):
         decision = "REVIEW"
         reason = "Silent or unmeasurable final mix"
-    elif abs(values[0] + 16) <= 1 and values[1] <= -1.5:
+    elif abs(values[0] + 16) <= 1 and values[1] <= -2.5:
         decision = "SKIP"
-        reason = "Resolved final mix already meets loudness and true-peak targets"
+        reason = "Resolved final mix already meets loudness target with AAC true-peak headroom"
     else:
         decision = "FIX"
         reason = "Resolved final mix needs measured normalization"
     return {"decision": decision, "reason": reason,
             "target_lufs": -16, "target_true_peak_dbtp": -1.5,
+            "filter_true_peak_dbtp": -2.5,
             "measurement": measured, "audio_encoder_invocations": 0}
 
 
