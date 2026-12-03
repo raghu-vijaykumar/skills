@@ -1,0 +1,230 @@
+#!/usr/bin/env python3
+"""Bind a scored narration story review to the exact script and picture review.
+
+The scores are editorial judgments. This gate checks that every cue was placed
+in a chapter, the judgments have evidence, and weak or stale reviews stop before
+voice synthesis. It cannot judge whether the words are true or interesting.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import sys
+
+# Direct CLI calls and importlib-based tests both resolve the sibling checker.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import scene_review
+
+
+AXES = ("creator_truth", "story_progress", "added_value", "variety",
+        "scene_fit", "natural_language")
+CHAPTER_FIELDS = ("viewer_question", "new_information",
+                  "experience_or_mechanism", "payoff", "evidence")
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def chapter_groups(segments: list[dict]) -> list[dict]:
+    """Keep each contiguous chapter together without inventing story claims."""
+    groups = []
+    seen_labels = {}
+    current_label = None
+    for segment in segments:
+        label = str(segment.get("chapter") or "story").strip() or "story"
+        if label != current_label:
+            current_label = label
+            seen_labels[label] = seen_labels.get(label, 0) + 1
+            identifier = label if seen_labels[label] == 1 else f"{label}-{seen_labels[label]}"
+            groups.append({"id": identifier, "cue_ids": []})
+        groups[-1]["cue_ids"].append(str(segment["id"]))
+    return groups
+
+
+def prepare(script: dict, script_hash: str, scene_hash: str,
+            screen_hash: str, context_hash: str, picture_hash: str) -> dict:
+    """Create an unscored review with exact input bindings and all cue IDs."""
+    chapters = []
+    for group in chapter_groups(script["segments"]):
+        chapters.append({**group, **{field: "" for field in CHAPTER_FIELDS},
+                         "comparison_to_strongest": ""})
+    return {
+        "script_sha256": script_hash,
+        "scene_review_sha256": scene_hash,
+        "narrative_screen_sha256": screen_hash,
+        "creator_context_sha256": context_hash,
+        "picture_sha256": picture_hash,
+        "creator_context": "",
+        "language_plan": "",
+        "strongest_chapter": "",
+        "chapters": chapters,
+        "ratings": {axis: {"score": None, "evidence": "", "cue_ids": []}
+                    for axis in AXES},
+        "unresolved": [],
+    }
+
+
+def audit(script: dict, scene: dict, screen: dict, review: dict, *,
+          script_hash: str, scene_hash: str, screen_hash: str,
+          context_hash: str, review_root: Path | None = None,
+          min_average: float = 4.5) -> dict:
+    """Fail incomplete, stale, low-scoring or unresolved script reviews."""
+    errors = []
+    if not isinstance(review, dict):
+        return {"status": "fail", "average": None,
+                "errors": ["scorecard must be a JSON object"], "scores": {}}
+    segments = script.get("segments")
+    if not isinstance(segments, list) or not segments:
+        return {"status": "fail", "average": None,
+                "errors": ["script needs nonempty segments"], "scores": {}}
+    cue_ids = [str(item.get("id") or "") for item in segments]
+    if not all(cue_ids) or len(set(cue_ids)) != len(cue_ids):
+        errors.append("script cue IDs must be nonempty and unique")
+    picture_hash = str(script.get("source_sha256") or scene.get("picture_sha256") or "")
+    if review.get("script_sha256") != script_hash:
+        errors.append("scorecard does not match the exact script")
+    if review.get("scene_review_sha256") != scene_hash:
+        errors.append("scorecard does not match the exact scene review")
+    if review.get("narrative_screen_sha256") != screen_hash:
+        errors.append("scorecard does not match the exact narrative screen")
+    if review.get("creator_context_sha256") != context_hash:
+        errors.append("scorecard does not match the latest creator context")
+    if review.get("picture_sha256") != picture_hash:
+        errors.append("scorecard does not match the reviewed picture")
+    if (screen.get("status") != "pass" or screen.get("findings") != []
+            or screen.get("cue_count") != len(cue_ids)
+            or screen.get("script_sha256") != script_hash
+            or screen.get("creator_context_sha256") != context_hash):
+        errors.append("narrative screen is failed, incomplete or stale")
+    errors.extend(scene_review.validate(scene, script, script_hash,
+                                        picture_hash, review_root))
+    for field in ("creator_context", "language_plan"):
+        if not str(review.get(field) or "").strip():
+            errors.append(f"scorecard needs {field}")
+
+    chapters = review.get("chapters")
+    if not isinstance(chapters, list) or not chapters:
+        errors.append("scorecard needs chapter reviews")
+        chapters = []
+    flattened = []
+    names = []
+    for index, chapter in enumerate(chapters):
+        if not isinstance(chapter, dict):
+            errors.append(f"chapter {index + 1} must be an object")
+            names.append("")
+            continue
+        name = str(chapter.get("id") or "").strip()
+        names.append(name)
+        ids = chapter.get("cue_ids")
+        if not name or not isinstance(ids, list) or not ids:
+            errors.append(f"chapter {index + 1} needs an ID and cue IDs")
+            continue
+        flattened.extend(ids)
+        for field in CHAPTER_FIELDS:
+            if not str(chapter.get(field) or "").strip():
+                errors.append(f"{name}: missing {field}")
+    if flattened != cue_ids:
+        errors.append("chapters must cover every cue once in script order")
+    if len(names) != len(set(names)):
+        errors.append("chapter IDs must be unique")
+    if len(chapters) > 1:
+        strongest = str(review.get("strongest_chapter") or "").strip()
+        if strongest not in names:
+            errors.append("name the strongest chapter for comparison")
+        for chapter in chapters:
+            if not isinstance(chapter, dict):
+                continue
+            if chapter.get("id") != strongest and not str(
+                    chapter.get("comparison_to_strongest") or "").strip():
+                errors.append(f"{chapter.get('id')}: compare with the strongest chapter")
+
+    ratings = review.get("ratings")
+    if not isinstance(ratings, dict):
+        ratings = {}
+    scores = {}
+    for axis in AXES:
+        item = ratings.get(axis)
+        if not isinstance(item, dict):
+            errors.append(f"missing {axis} rating")
+            continue
+        score = item.get("score")
+        if isinstance(score, bool) or not isinstance(score, (int, float)) or not 1 <= score <= 5:
+            errors.append(f"{axis}: score must be 1–5")
+            continue
+        scores[axis] = float(score)
+        if score < 4:
+            errors.append(f"{axis}: score below the 4.0 axis floor")
+        if not str(item.get("evidence") or "").strip():
+            errors.append(f"{axis}: evidence is missing")
+        examples = item.get("cue_ids")
+        if not isinstance(examples, list) or not examples or any(
+                cue_id not in cue_ids for cue_id in examples):
+            errors.append(f"{axis}: cite reviewed cue IDs")
+    average = round(sum(scores.values()) / len(AXES), 3) if len(scores) == len(AXES) else None
+    if average is not None and average < min_average:
+        errors.append(f"overall {average:.3f}/5 is below {min_average:.2f}/5")
+    unresolved = review.get("unresolved")
+    if not isinstance(unresolved, list):
+        errors.append("unresolved must be an array")
+    elif unresolved:
+        errors.append("resolve all factual, scene and editorial findings before synthesis")
+    return {
+        "status": "fail" if errors else "pass",
+        "average": average,
+        "scores": scores,
+        "cue_count": len(cue_ids),
+        "chapter_count": len(chapters),
+        "errors": errors,
+        "limitation": "A complete scorecard cannot prove creative quality or spoken delivery; listen to pilot, full voice and encoded video.",
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="action", required=True)
+    for name in ("prepare", "check"):
+        command = sub.add_parser(name)
+        command.add_argument("--script", required=True, type=Path)
+        command.add_argument("--scene-review", required=True, type=Path)
+        command.add_argument("--narrative-screen", required=True, type=Path)
+        command.add_argument("--creator-context", required=True, type=Path)
+        command.add_argument("--out", required=True, type=Path)
+        if name == "check":
+            command.add_argument("--review", required=True, type=Path)
+            command.add_argument("--min-average", type=float, default=4.5)
+    args = parser.parse_args()
+    script = json.loads(args.script.read_text(encoding="utf-8-sig"))
+    scene = json.loads(args.scene_review.read_text(encoding="utf-8"))
+    screen = json.loads(args.narrative_screen.read_text(encoding="utf-8"))
+    script_hash, scene_hash = sha256(args.script), sha256(args.scene_review)
+    screen_hash = sha256(args.narrative_screen)
+    context_hash = sha256(args.creator_context)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    if args.action == "prepare":
+        if args.out.exists():
+            parser.error("refusing to overwrite an existing editorial review")
+        report = prepare(script, script_hash, scene_hash, screen_hash, context_hash,
+                         str(scene.get("picture_sha256") or ""))
+        args.out.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n",
+                            encoding="utf-8")
+        print(f"pending editorial review: {args.out}")
+        return 0
+    review = json.loads(args.review.read_text(encoding="utf-8"))
+    report = audit(script, scene, screen, review, script_hash=script_hash,
+                   scene_hash=scene_hash, screen_hash=screen_hash,
+                   context_hash=context_hash,
+                   review_root=args.scene_review.parent,
+                   min_average=args.min_average)
+    args.out.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n",
+                        encoding="utf-8")
+    print(f"narration script {report['status']}: {report['average']}/5; "
+          f"{len(report['errors'])} findings; {args.out}")
+    return 0 if report["status"] == "pass" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

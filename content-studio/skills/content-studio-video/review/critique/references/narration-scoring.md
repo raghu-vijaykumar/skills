@@ -1,5 +1,26 @@
 # Score, fix and rescore narration
 
+## Default narration quality standard
+
+Apply this to **every new narrated video** before asking the creator to judge a full take. The story form changes with the format: a vlog follows a real visit and the creator's experience; an explainer follows a question, evidence and answer. In both, each chapter must give the viewer a reason to continue and a payoff. The latest creator correction wins over older notes. Match each claim to the reviewed picture, creator context or a reliable cited source; a true venue fact must not be phrased as something the creator personally did. Preserve complete source actions that the narration promises to discuss.
+
+Score the written script on six axes, each 1–5 with cue-linked evidence:
+
+| Axis | Passing evidence |
+| --- | --- |
+| Creator truth and factual integrity | Current stated reactions, itinerary and sourced facts are consistent; unknown specifics are omitted or unresolved. |
+| Story progress | Opening question, distinct discoveries or explanations, meaningful chapter turns and earned payoff are visible in the cue order. |
+| Added value | Lines add context, insight, genuine experience or a useful takeaway beyond naming what is on screen. |
+| Variety | Adjacent and distant cues do not recycle the same action, shopping choice, moral, setup or sentence shape. |
+| Scene fit | Every cue has reviewed start/middle/end frames; its first and last audible words stay in the matching scene. |
+| Natural language | Phrasing and requested language mix sound conversational when read aloud; no forced code switching, footage-meta wording or unsupported first-person claims. |
+
+Require **at least 4.5/5 overall**, **at least 4/5 on every axis**, complete cue/chapter coverage and no unresolved factual or scene flags before the full voice batch. Scores are the reviewer's evidenced judgment; the script checker verifies completeness, hashes and thresholds, not the truth of a rating. A machine `pass` without a real frame and editorial review is not a 4.5/5 creative result. For the vlog route, use `review/understand/scripts/narrative_gate.py` followed by `script_review.py prepare` and `check`; the latter binds the scorecard to exact script and picture-review hashes. For code-driven narration, keep an equivalent chapter and cue scorecard even when its scene workflow differs.
+
+After recording or synthesis, score performance separately for intelligibility, pronunciation, emphasis, natural pacing, pause shape and picture sync. Require 4.5/5 overall and no axis below 4/5 before placing the full voice; mark an unlistened section `pending`, never award it a proxy score. Listen to representative opening, transition, dense and ending cues before a long batch, then to the assembled **entire** voice and the exact encoded mix. Measure raw and placed takes at 1.0×; for continuous narrated vlogs, default to 1–5 seconds between audible cues unless the brief or a deliberate natural-sound beat calls for another range. Reject added within-cue silence, a stalled final word, a cue overrun and a line sped up to fit. Shorten or rewrite, regenerate the affected take, and rescore. An ASR match, word count or waveform timing pass cannot establish pronunciation or expressive quality.
+
+Resolve the avoidable defects internally and present one consolidated listening review with timecoded evidence. Keep unresolved subjective voice judgments `pending` until the creator hears them; do not present an automated written score as approval of the voice or the finished video.
+
 1. **Internal script analysis.** List stable windows for the opening, chapter transitions, dense stretches and payoff. Give each window a viewer question or an intended change in understanding. Score the full script for accuracy, hook, rehooks, clarity, variety and payoff. Score each planned window for clarity, story progress and spoken cadence. Compare adjacent windows to catch repeated setups, information and sentence patterns. Resolve factual and timing issues internally, then present the complete playable narration for the editor's listening review. Share the written script if requested.
 
    For a personal vlog, reconcile the creator's latest stated reaction with every first-person claim, including bridge lines. A correction such as "we enjoyed the show" supersedes an older account. Run the deterministic `review/understand/scripts/narrative_gate.py` screen, then inspect its editorial questions: each chapter should move from a goal or curiosity through discoveries to an experience or payoff. Compare against the strongest chapter of the same video. A literal action description, an unnamed-object guess, or the same shopping/time moral in successive cues fails the written review even if it fits the frame. Record the current creator-stance ledger and changed cue IDs in the score evidence.

@@ -32,6 +32,8 @@
 
 ## Scene variety pass
 
+Use this as the default for every new narrated vlog. State the viewer's question for each location, what the visit revealed, how the creator actually experienced it, and what changed by the end. Compare a weak chapter with the strongest chapter in that same video; carry over its curiosity and payoff, not its exact wording. A line must advance the visit, add a verified insight or offer a genuine creator reaction. A shot being visible does not by itself earn a literal description. Do not narrate routine walking, holding, looking, repeated stall changes or generic morals such as an unsupported lesson about money or time. Do not say "in this video," "in this footage," or "now you see" in an immersive vlog. Keep a visible object unnamed when the frames cannot identify it; find a relevant sourced fact only if it adds value. Otherwise let the scene's original sound or music breathe.
+
 - Map the edited master into locations and meaningful beats before drafting.
   Inspect closer frames or audio when a long stretch has too little evidence.
 - For each multi-cue location, read adjacent cues together. Keep one clear
@@ -49,8 +51,8 @@
   invented first-person reactions, source accuracy, natural language, and
   conversational timing. Record replaced cues and remaining review flags in
   the internal evidence; resolve factual flags before synthesis.
-- Record the creator's latest explicit likes/dislikes as a dated stance ledger;
-  later corrections supersede older context. For a vlog, run
+- Record explicit likes/dislikes as a dated stance ledger in oldest-to-newest
+  order; the latest entry for a subject supersedes older context. For a vlog, run
   `python scripts/narrative_gate.py --script <voiceover.json> --creator-context <context.json> --out <narrative-gate.json>`
   before voice synthesis. In `creator-context`, list `creator_stances` with a
   subject, aliases, `liked`/`disliked` stance and creator evidence, plus
@@ -58,6 +60,12 @@
   footage-meta phrase and overused chapter term. The gate is a screening aid:
   read neighboring cues and inspect the frames because keywords cannot prove
   whether a line is interesting, true or scene-matched.
+- Before a full voice batch, complete the internal `script_review.py` scorecard
+  tied to the exact script, cue-scene review and narrative screen. Cover every
+  cue in a chapter, cite representative cue evidence on each axis, resolve all
+  findings, and reach at least 4.5/5 overall with each axis at least 4/5.
+  The editor hears the polished audio; do not make them discover preventable
+  story or timing problems in a series of pilot reviews.
 - Compare the revised chapter with the strongest chapter in the same video.
   Write its viewer question, discovery and payoff in the review. Reject lines
   that only restate a visible action or repeat a shopping/time choice without
@@ -102,6 +110,11 @@ frames cannot prove:
 
 ## Language mix
 
+- Choose language and code-switching from the creator's current brief and
+  natural speech. A stated percentage is a project target, not a universal
+  default. Review representative sentences aloud; do not force a translation
+  or switch languages merely to meet a word count.
+
 - Write Kannada in Latin script by default (`namaskara`, `naavu`, `hogtiddvi`)
   unless the creator asks for Kannada script. It is easier to read on a
   teleprompter and avoids font problems in editing tools.
@@ -119,14 +132,19 @@ frames cannot prove:
 
 ## Timing
 
-- A comfortable conversational pace is 2.4–3.2 words per second. The validator
-  defaults to a hard maximum of 3.4 words per second.
+- Calibrate the desired natural pace from the creator's brief and a voiced
+  pilot. The validator's 3.4 words/second is only a hard screen for crowded
+  writing, not a target or permission to speed up a take.
 - Leave 0.2–0.4 seconds between paragraphs for a breath. Do not fill every
   second; music and ambient sound need space.
 - Start a line about half a second before the relevant visual, then let the
   scene land.
 - If a line does not fit, split it across two segments or cut detail. Do not
   speed up the read.
+- For continuous narrated vlogs, plan 1–5 seconds between **audible** cue
+  boundaries by default. Record exceptions for deliberate dialogue, action or
+  ambience. Measure raw and placed takes; do not insert silence before a final
+  word or fill every picture window with generic narration.
 - Treat frame-reviewed visual start/end as hard cue bounds. The approved
   speaking speed is 1.0x; a generated take that overruns those bounds needs
   shorter wording and a fresh take, not `atempo`.

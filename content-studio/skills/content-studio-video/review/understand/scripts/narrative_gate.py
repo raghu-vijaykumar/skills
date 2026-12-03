@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, defaultdict
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -18,6 +19,9 @@ NEGATIVE_REACTION = re.compile(
     r"\b(?:did(?:n['’]t| not) enjoy|was(?:n['’]t| not) (?:our |my )?favou?rite|"
     r"disappoint(?:ing|ed)|wrong stop|attention drifted|did not match (?:our|my) expectations|"
     r"would choose differently)\b", re.I)
+POSITIVE_REACTION = re.compile(
+    r"\b(?:enjoyed|loved|liked|glad we|one of (?:our|my) favou?rite|"
+    r"worth the stop|would happily return)\b", re.I)
 STOPWORDS = set("a an and are as at be been but by can did do for from had has have i in is it its me my of on or our so that the their them there these this those to us was we were what when where which while with would you your".split())
 
 
@@ -25,12 +29,22 @@ def words(text: str) -> list[str]:
     return [word.lower() for word in re.findall(r"[A-Za-z']+", text)]
 
 
+def latest_stances(entries: list[dict]) -> list[dict]:
+    """A later ledger entry for one subject supersedes its older reaction."""
+    selected = {}
+    for entry in entries:
+        subject = str(entry.get("subject") or "").strip().casefold()
+        if subject:
+            selected[subject] = entry
+    return list(selected.values())
+
+
 def audit(script: dict, context: dict) -> dict:
     """Mechanical findings require editorial review; a clean report is not a listening score."""
     cues = script.get("segments", [])
     if not isinstance(cues, list) or not cues:
         raise ValueError("Narration script needs nonempty segments")
-    stances = context.get("creator_stances", [])
+    stances = latest_stances(context.get("creator_stances", []))
     allowed = set(map(str.lower, context.get("allowed_repeated_terms", [])))
     findings = []
     for cue in cues:
@@ -41,14 +55,15 @@ def audit(script: dict, context: dict) -> dict:
                 findings.append({"cue": identifier, "kind": label,
                                  "detail": "Literal or footage-meta phrase needs a story-value rewrite"})
         for stance in stances:
-            if stance.get("stance") != "liked":
-                continue
             aliases = stance.get("aliases") or [stance.get("subject", "")]
             if any(alias and re.search(r"\b" + re.escape(alias) + r"\b", text, re.I) for alias in aliases):
-                if NEGATIVE_REACTION.search(text):
+                stated = stance.get("stance")
+                conflict = (stated == "liked" and NEGATIVE_REACTION.search(text)) or (
+                    stated == "disliked" and POSITIVE_REACTION.search(text))
+                if conflict:
                     findings.append({"cue": identifier, "kind": "creator_stance_conflict",
                                      "subject": stance.get("subject"),
-                                     "detail": "Negative reaction conflicts with the creator's stated enjoyment"})
+                                     "detail": "Narrated reaction conflicts with the creator's latest stated reaction"})
     by_chapter = defaultdict(list)
     for cue in cues:
         by_chapter[cue.get("chapter", "unassigned")].append(cue)
@@ -66,6 +81,9 @@ def audit(script: dict, context: dict) -> dict:
                                  "detail": "Check whether these lines repeat one idea rather than progress the story"})
     return {"status": "review" if findings else "pass",
             "cue_count": len(cues), "findings": findings,
+            "creator_stances_used": [{"subject": row.get("subject"),
+                                      "stance": row.get("stance")}
+                                     for row in stances],
             "editorial_review_required": [
                 "Does each chapter build a viewer question, discovery, experience and payoff?",
                 "Do the creator's first-person feelings match their latest account?",
@@ -84,6 +102,11 @@ def main() -> None:
     args = parser.parse_args()
     report = audit(json.loads(args.script.read_text(encoding="utf-8")),
                    json.loads(args.creator_context.read_text(encoding="utf-8")))
+    # Bind the screening decision to the authored words and latest creator
+    # context so a later correction cannot silently reuse an older pass.
+    report["script_sha256"] = hashlib.sha256(args.script.read_bytes()).hexdigest()
+    report["creator_context_sha256"] = hashlib.sha256(
+        args.creator_context.read_bytes()).hexdigest()
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"status": report["status"], "findings": len(report["findings"])}))

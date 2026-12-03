@@ -6,6 +6,8 @@ description: Use consented voice profiles for local English Chatterbox Turbo or 
 
 Before changing production material, complete the mandatory human-reviewed precheck in `content-studio-workflow` and follow its approved step checklist.
 
+For every new narration, finish the [default story and scene review](../../review/critique/references/narration-scoring.md#default-narration-quality-standard) before a full synthesis batch. Use the most recent creator-approved voice settings as a candidate only when the speaker, language, consent and backend match the new plan; verify the saved configuration and audition varied cues first. A liked pilot is evidence for that cue, not approval of every generated line. If the preferred backend is unavailable, record the limitation and compare a bounded alternative before production.
+
 This skill uses a consented profile's declared backend: Chatterbox Turbo for the bundled English-only `en-raghu` and `en-rakshitha` profiles, or IndicF5 for existing Indian-language profiles. It does not write scripts; use `content-studio-video-understand` for evidence-linked narration and internal factual, scene, and timing validation before synthesis. Assemble the complete candidate audio and obtain the editor's listening approval before placing it on a video; the editor need not review written text. Weights, virtual environments, workspace reference audio, and production renders stay outside Git. Bundled profile references enter Git only after the requester records the speaker's cloning consent and authorizes the repository addition. Backend setup and quality gates are in [Chatterbox Turbo](references/chatterbox-turbo.md) and [IndicF5](references/indicf5.md).
 
 ## Enroll (after the user supplies samples)

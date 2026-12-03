@@ -24,6 +24,12 @@
       "script": "scripts/narrative_gate.py",
       "status": "supported",
       "review": "Resolve creator-stance, literal-description, and repeated-term flags before narration synthesis"
+    },
+    {
+      "id": "script-review",
+      "script": "scripts/script_review.py",
+      "status": "supported",
+      "review": "Bind complete chapter and cue evidence to the exact script, scene review, narrative screen and 4.5/5 editorial threshold before synthesis"
     }
   ]
 }

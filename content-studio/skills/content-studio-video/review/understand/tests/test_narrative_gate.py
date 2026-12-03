@@ -1,6 +1,11 @@
 """Check the reusable vlog narration stance and repetition screening."""
 
 import importlib.util
+import hashlib
+import json
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -31,6 +36,26 @@ class NarrativeGateTests(unittest.TestCase):
         report = gate.audit({"segments": cues}, {"allowed_repeated_terms": ["market"]})
         self.assertTrue(any(item.get("term") == "time" for item in report["findings"]))
 
+    def test_disliked_stop_flags_positive_narration(self):
+        script = {"segments": [
+            {"id": "s1", "chapter": "show", "text": "We enjoyed the stunt show."},
+        ]}
+        context = {"creator_stances": [
+            {"subject": "stunt show", "aliases": ["stunt show"], "stance": "disliked"}]}
+        report = gate.audit(script, context)
+        self.assertIn("creator_stance_conflict", {item["kind"] for item in report["findings"]})
+
+    def test_later_creator_correction_supersedes_older_stance(self):
+        context = {"creator_stances": [
+            {"subject": "stunt show", "stance": "disliked"},
+            {"subject": "stunt show", "stance": "liked"},
+        ]}
+        script = {"segments": [{"id": "s1", "text": "We enjoyed the stunt show."}]}
+        report = gate.audit(script, context)
+        self.assertEqual(report["status"], "pass")
+        self.assertEqual(report["creator_stances_used"], [
+            {"subject": "stunt show", "stance": "liked"}])
+
     def test_distinct_scene_led_script_passes_mechanical_checks(self):
         script = {"segments": [
             {"id": "a", "chapter": "market", "text": "The entrance opens into a long street of stalls."},
@@ -40,6 +65,24 @@ class NarrativeGateTests(unittest.TestCase):
             {"id": "e", "chapter": "market", "text": "The final gate brings the journey to a close."},
         ]}
         self.assertEqual(gate.audit(script, {})["status"], "pass")
+
+    def test_cli_binds_pass_to_exact_script_and_creator_context(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            script = root / "voiceover.json"
+            context = root / "context.json"
+            output = root / "screen.json"
+            script.write_text(json.dumps({"segments": [
+                {"id": "a", "text": "A new place gave us a question."}]}),
+                encoding="utf-8")
+            context.write_text(json.dumps({"creator_stances": []}), encoding="utf-8")
+            subprocess.run([sys.executable, str(SOURCE), "--script", str(script),
+                            "--creator-context", str(context), "--out", str(output)],
+                           check=True, capture_output=True)
+            report = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual(report["script_sha256"], hashlib.sha256(script.read_bytes()).hexdigest())
+            self.assertEqual(report["creator_context_sha256"],
+                             hashlib.sha256(context.read_bytes()).hexdigest())
 
 
 if __name__ == "__main__":
