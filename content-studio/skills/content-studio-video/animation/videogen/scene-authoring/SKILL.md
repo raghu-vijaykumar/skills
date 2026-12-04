@@ -17,6 +17,13 @@ For word-level motion, start from the [full reconstruction checklist](../../../r
 
 When the number of items teaches the idea, build the repeated units separately and hold the wide view long enough to see their organization. Bring one node, group or path forward when its role changes and carry the same identifying cues into the detail shot. Animate the same state used for its label or count. Check the foreground edges in the wide view, the smallest legible label at phone size and the single action that should remain visible when many units move at once.
 
+## Setting, detail and camera
+
+- Establish a recognizable setting when it matters to the story. Use the wide shot to locate the main object and the parts the viewer will inspect.
+- Give each important mechanism a readable close shot at the spoken beat. Use an appropriate angle, an exposed layer, or a cutaway to reveal the part and the action that explains how it works.
+- Give each move an explanatory job. Push in to reveal a small connection, track a moving part or flow, arc to reveal depth or an obscured surface, and pull back to show the larger consequence. Use a matching cut when it explains the relationship more clearly. Carry a recognizable part, landmark, or flow path through the move and settle on the detail long enough to read it.
+- Keep narration captions and labels readable through camera changes. Review the wide, detail and return views at delivery size and normal speed, including what is visible before, during and after a move.
+
 When an object crosses a cut, preserve its identifying geometry, label, and current state through the cut. Use separate controls for the camera and the object's state. Compare the adjacent pictures with the [seam sheet](../../../review/critique/references/frame-tracing.md) and inspect the full motion on both sides before scoring continuity. For a staged reveal or branching route, map named landmarks for the movements that explain the transition.
 
 Run the [object review loop](../../../review/critique/references/object-scoring.md#production-checkpoints) on narrated proofs and the exact master, using motion footage, real photos or a reviewed design as applicable. Compare the onset, impact, and settle of each important action. Repair missing retries, handoffs, and state changes before polishing the frame. Verify improvements using the same actor IDs and mapped beats.

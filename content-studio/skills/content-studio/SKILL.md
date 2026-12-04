@@ -21,6 +21,8 @@ Every narration has [one clear goal](../content-studio-video/review/critique/ref
 
 For general-audience explainers, research a question people outside the specialty can recognize. Open with that question in plain language and show its subject immediately. Introduce technical terms after the viewer sees the object or effect they describe. Use the measured narration to drive meaningful visual actions.
 
+When setting or a physical process matters, [establish the world and show the mechanism in detail](../content-studio-video/animation/videogen/scene-authoring/SKILL.md#setting-detail-and-camera). Choose a wide view, a close view, and a camera move or matching cut that reveals how they relate. Give the viewer time to see the action that answers the narration.
+
 For repeatable autonomous Revise Labs runs, use the [saved channel goal prompt](../../prompts/revise-labs-autonomous-youtube-channel-management.md). It preserves the separate authorization for platform upload.
 
 For a channel with a published archive, use [Video Insights](../content-studio-video/planning/video-insights/SKILL.md) to review channel and per-video findings before planning a new video or revising an edit. The insight history stays with published videos; the new production follows the normal precheck and review gates.

@@ -19,6 +19,8 @@ For a general-audience explainer, verify that the rendered opening presents a re
 
 Use [teaching scoring](references/teaching-scoring.md) for educational beats. Verify the mechanism and its visible cause and effect, then track actual learner results separately from the reviewer’s score.
 
+Check [setting, detail and camera](../../animation/videogen/scene-authoring/SKILL.md#setting-detail-and-camera) on the exact master. Record what the wide shot establishes, what each close-up explains, and what a move reveals. Sample both sides of the move and verify a shared landmark or causal path, readable framing at the end, and timing near the relevant narration.
+
 Use [artifact scoring](references/artifact-scoring.md) to cover the selected script, storyboard, models, animation, narration, mix, accessories, and exact master. Score hook, rehooks, variety and payoff alongside the technical and teaching evidence.
 
 Use the [narration review loop](references/narration-scoring.md) for script and voice revisions. Check that the hook sets up the actual subject, each beat advances one clear goal, and the ending answers the opening question in the delivered cut. Fix weak windows and compare the actual delivery audio before closing a retest.
