@@ -224,7 +224,8 @@ function synthesize(rateArg) {
   for (let i = 0; i < phrases.length; i += 1) {
     const ttsArgs = [wordSynthesisScript, '--voice', voice, '--text', phrases[i].text,
       '--output-media', phraseFile(i), '--output-words', phraseWordsFile(i),
-      '--rate', phrases[i].rate || rateArg || '+0%'];
+      // Keep signed percentage values attached so argparse does not read a slower rate as an option.
+      `--rate=${phrases[i].rate || rateArg || '+0%'}`];
     // The remote voice service occasionally drops one phrase mid-build; retry
     // that phrase so a transient socket failure does not discard the full film.
     for (let attempt = 1; attempt <= 3; attempt += 1) {
