@@ -19,6 +19,16 @@ Reusable authored clips, CTA variants, memes, GIFs, and stickers route to the [s
 
 Before production editing, run the top-level [workflow precheck](../content-studio-workflow/SKILL.md) and obtain approval of the current plan, including exact operation, method script, output, estimate, fallback, and review criterion. Every child skill can be invoked directly and must follow that gate. Preserve originals and verify the exact output.
 
+## Default portrait video layout
+
+Use the same layout for every portrait video authored in Content Studio, including 9:16 Shorts and Reels. Pin one short title at the top of the safe area. The title may change at chapter boundaries while its anchor stays fixed. Put timed captions immediately below it in a fixed band. On a 1080×1920 canvas the default top anchors are 96 px for the title and about 202 px for the captions. Scale the anchors with the canvas and check destination overlays at phone size.
+
+Frame the rest of the view around the animation or filmed action. Keep the important objects and detail shots clear of both text bands throughout camera moves. Use short, readable caption groups and allow room for two lines without shifting the picture or heading.
+
+Give each extra word on screen a job. Keep a term, value, unit, object label, or scale caveat only where it changes how the viewer reads the shot. Omit generic labels such as “illustration,” “illustrative,” format badges, and state headings that repeat the picture or narration. “Not to scale” belongs on a shot only when the depicted proportions could materially mislead. Put routine sources in the description or source notes and show any required credit as agreed for the asset.
+
+Check the actual portrait render at the opening, chapter changes, longest captions, closest camera moves, and any measurement or qualification. Verify the fixed anchors, readable captions, clear focal action, and purpose of every extra label.
+
 ## Timeline-first delivery pilot
 
 The [delivery timeline](timeline/SKILL.md) is the new approved plan -> timeline

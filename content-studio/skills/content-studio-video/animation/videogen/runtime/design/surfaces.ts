@@ -24,10 +24,16 @@ export const OPACITY = {
   glow: 0.85,
 } as const;
 
-// Reserved composition bands (fractions of the 9:16 canvas unless noted).
+// Keep portrait titles and captions anchored as chapters and caption lengths change.
 export const BAND = {
-  captionY: 0.115,
-  titleTop: 56,
-  titleSide: 72,
+  captionY: 0.105,
+  titleTop: 96,
+  titleSide: 88,
   contentPadding: 48,
 } as const;
+
+export const portraitVideoBands = (width: number, height: number) => ({
+  titleTop: height * BAND.titleTop / 1920,
+  captionTop: height * BAND.captionY,
+  side: width * BAND.titleSide / 1080,
+});

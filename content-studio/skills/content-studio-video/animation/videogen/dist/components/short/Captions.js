@@ -2,13 +2,18 @@ import { jsx as _jsx } from "react/jsx-runtime";
 import { useCurrentFrame, useVideoConfig } from 'remotion';
 import { MUTED, TEXT } from '../../design/color.js';
 import { FONT_SANS, LINE_HEIGHT, TYPE, WEIGHT } from '../../design/typography.js';
-import { BAND } from '../../design/surfaces.js';
+import { portraitVideoBands } from '../../design/surfaces.js';
 // Shared caption bar, shown below the title in the reserved caption band so it
 // never collides with the visual. Displays the current narration phrase
 // word-by-word, driven by word boundaries from the same synthesized audio.
-export function Captions({ cues, y = BAND.captionY, fontSize = TYPE.caption, }) {
+export function Captions({ cues, y, fontSize = TYPE.caption, }) {
     const frame = useCurrentFrame();
-    const { fps, height } = useVideoConfig();
+    const { fps, width, height } = useVideoConfig();
+    const portrait = width < height;
+    const { captionTop, side } = portraitVideoBands(width, height);
+    const placement = portrait
+        ? { left: side, right: side, top: y === undefined ? captionTop : y * height }
+        : { left: '50%', top: (y ?? 0.115) * height, width: '86%', transform: 'translateX(-50%)' };
     const t = frame / fps;
     const active = cues.find((c) => t >= c.startSeconds && t < c.endSeconds);
     if (!active)
@@ -27,16 +32,13 @@ export function Captions({ cues, y = BAND.captionY, fontSize = TYPE.caption, }) 
         : Math.floor(progress * words.length);
     return (_jsx("div", { "data-captions": true, style: {
             position: 'absolute',
-            left: '50%',
-            top: y * height,
-            transform: 'translateX(-50%)',
-            width: '86%',
+            ...placement,
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'center',
+            justifyContent: portrait ? 'flex-start' : 'center',
             flexWrap: 'wrap',
             gap: '0 8px',
-            textAlign: 'center',
+            textAlign: portrait ? 'left' : 'center',
             lineHeight: LINE_HEIGHT.caption,
             pointerEvents: 'none',
             fontFamily: FONT_SANS,
@@ -49,7 +51,8 @@ export function Captions({ cues, y = BAND.captionY, fontSize = TYPE.caption, }) 
                     color: isCurrent ? TEXT : done ? TEXT : MUTED,
                     opacity: isCurrent ? 1 : done ? 0.92 : 0.55,
                     background: isCurrent ? 'rgba(13,17,23,0.9)' : 'transparent',
-                    padding: isCurrent ? '2px 6px' : 0,
+                    // Keep the portrait line breaks unchanged as the highlight moves.
+                    padding: portrait ? '2px 0' : isCurrent ? '2px 6px' : 0,
                     borderRadius: 6,
                 }, children: word }, i));
         }) }));

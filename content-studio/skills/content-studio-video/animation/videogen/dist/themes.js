@@ -1,4 +1,5 @@
 import { defineTheme } from './project.js';
+import { BAND } from './design/surfaces.js';
 // Neutral is the default for new projects. Channel branding is an explicit choice.
 export const neutralTheme = defineTheme({
     id: 'neutral',
@@ -10,7 +11,7 @@ export const neutralTheme = defineTheme({
     },
     fonts: { sans: 'Arial, sans-serif', mono: 'Consolas, monospace' },
     typography: { title: 52, kicker: 26, caption: 40, minimumContent: 24 },
-    bands: { captionY: 0.115, titleTop: 56, titleSide: 72, contentPadding: 48 },
+    bands: BAND,
 });
 // This preset matches the source tokens in the current Revise Labs films.
 export const reviseLabsTheme = defineTheme({
@@ -26,5 +27,5 @@ export const reviseLabsTheme = defineTheme({
         mono: "'JetBrains Mono', 'Cascadia Mono', Consolas, monospace",
     },
     typography: { title: 52, kicker: 26, caption: 40, minimumContent: 24 },
-    bands: { captionY: 0.115, titleTop: 56, titleSide: 72, contentPadding: 48 },
+    bands: BAND,
 });

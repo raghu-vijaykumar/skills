@@ -30,6 +30,8 @@ Fill the brackets and change **No** to **Yes** for the options you want.
 
    For Blender, use the [code-first 3D workflow](../skills/content-studio-video/animation/engineering-3d/references/code-first-explainer.md). Give each beat a planned time, narration cue, part or pivot, move, camera, and visible end state.
 
+   For portrait delivery, storyboard within the [default portrait layout](../skills/content-studio-video/SKILL.md#default-portrait-video-layout) and reserve both top text bands before composing the shot.
+
    **Human review · Visual plan** — Review the storyboard and hero references against the approved audio before scene authoring.
 4. **Animate, improve, and score** — Tie visible actions to meaningful spoken words or teaching beats in every narrated style; Rapid Take uses a visible change on nearly every spoken word. Preview each hero and moving part alone, then in the narrated shot at delivery size. Run the [object checkpoint](../skills/content-studio-video/review/critique/references/object-scoring.md#production-checkpoints) for 2D, 2.5D, and 3D. Fix the weakest form, motion, timing, or teaching scores; rerender the affected range and rescore against the same evidence. **Human review · Scene proof** — Review the previews, scores, before/after evidence, and open fixes before full rendering.
 

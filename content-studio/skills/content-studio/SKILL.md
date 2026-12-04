@@ -25,6 +25,8 @@ When setting or a physical process matters, [establish the world and show the me
 
 Apply the [object quality minimum](../content-studio-video/review/critique/references/object-scoring.md#production-minimum) to authored visual objects and actions in every production. Require at least 4/5 per applicable axis at proof and master review. Use the timecoded findings to improve each weak part before rescoring.
 
+Use the [default portrait layout](../content-studio-video/SKILL.md#default-portrait-video-layout) for Shorts, Reels and other authored vertical videos. Keep chapter titles and timed captions at fixed top anchors, reserve the view below for the action, and use only meaningful on-screen labels.
+
 For repeatable autonomous Revise Labs runs, use the [saved channel goal prompt](../../prompts/revise-labs-autonomous-youtube-channel-management.md). It preserves the separate authorization for platform upload.
 
 For a channel with a published archive, use [Video Insights](../content-studio-video/planning/video-insights/SKILL.md) to review channel and per-video findings before planning a new video or revising an edit. The insight history stays with published videos; the new production follows the normal precheck and review gates.

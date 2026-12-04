@@ -20,10 +20,15 @@ export const OPACITY = {
     watermark: 0.55,
     glow: 0.85,
 };
-// Reserved composition bands (fractions of the 9:16 canvas unless noted).
+// Keep portrait titles and captions anchored as chapters and caption lengths change.
 export const BAND = {
-    captionY: 0.115,
-    titleTop: 56,
-    titleSide: 72,
+    captionY: 0.105,
+    titleTop: 96,
+    titleSide: 88,
     contentPadding: 48,
 };
+export const portraitVideoBands = (width, height) => ({
+    titleTop: height * BAND.titleTop / 1920,
+    captionTop: height * BAND.captionY,
+    side: width * BAND.titleSide / 1080,
+});

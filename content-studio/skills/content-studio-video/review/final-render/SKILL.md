@@ -20,6 +20,8 @@ The inspector records container, video/audio codec, dimensions, frame-rate and c
 
 `timeline.py verify` invokes the same inspector after checking its approved revision and exact output hash. It writes the technical report into `review-manifest.json` when an evidence directory is supplied. Compare format and color metadata with the approved delivery intent; inspect the exact output visually and listen to it before package approval. Detector thresholds are candidate finders, not quality scores. A content decision, including an intentional black or silent beat, must be recorded by a human.
 
+For authored portrait masters, review the [default portrait layout](../../SKILL.md#default-portrait-video-layout) at phone size. Sample chapter boundaries, long captions, close-ups and labels. Confirm the title and captions stay at their top anchors and each additional label contributes information.
+
 Close each finding as an issue-specific feedback loop: record the affected
 time, baseline signal and acceptance criterion; mark intentional content
 `SKIP`, or make one bounded timeline fix and preview it. Review side effects,

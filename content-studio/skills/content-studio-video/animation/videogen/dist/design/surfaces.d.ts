@@ -19,8 +19,13 @@ export declare const OPACITY: {
     readonly glow: 0.85;
 };
 export declare const BAND: {
-    readonly captionY: 0.115;
-    readonly titleTop: 56;
-    readonly titleSide: 72;
+    readonly captionY: 0.105;
+    readonly titleTop: 96;
+    readonly titleSide: 88;
     readonly contentPadding: 48;
+};
+export declare const portraitVideoBands: (width: number, height: number) => {
+    titleTop: number;
+    captionTop: number;
+    side: number;
 };

@@ -19,6 +19,7 @@ When the number of items teaches the idea, build the repeated units separately a
 
 ## Setting, detail and camera
 
+- Apply the [default portrait layout](../../../SKILL.md#default-portrait-video-layout) while framing each portrait shot. Use the shared `Title` and `Captions` defaults or match their top anchors in a custom scene. Inspect the longest cue and closest framing together before a full render.
 - Establish a recognizable setting when it matters to the story. Use the wide shot to locate the main object and the parts the viewer will inspect.
 - Give each important mechanism a readable close shot at the spoken beat. Use an appropriate angle, an exposed layer, or a cutaway to reveal the part and the action that explains how it works.
 - Give each move an explanatory job. Push in to reveal a small connection, track a moving part or flow, arc to reveal depth or an obscured surface, and pull back to show the larger consequence. Use a matching cut when it explains the relationship more clearly. Carry a recognizable part, landmark, or flow path through the move and settle on the detail long enough to read it.

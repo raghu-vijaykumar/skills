@@ -1,6 +1,7 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import React from 'react';
 import { AbsoluteFill, useCurrentFrame } from 'remotion';
+import { portraitVideoBands } from './design/surfaces.js';
 const clamp = (n) => Math.max(0, Math.min(1, n));
 const ease = (n) => { const x = clamp(n); return x * x * (3 - 2 * x); };
 const blue = '#6bc8ff';
@@ -134,9 +135,10 @@ export function ExplainerFilm({ plan, renderScene, renderPresenter, presenterIma
         return _jsx(AbsoluteFill, { style: { background: '#050816' } });
     const { width: w, height: h } = plan, portrait = w < h, local = frame - scene.startFrame;
     const active = activeState(scene, frame), cam = cameraAt(scene, frame), light = scene.visual.theme === 'light';
-    const accent = light ? '#3465be' : blue, titleSize = portrait ? 61 : 70;
+    const accent = light ? '#3465be' : blue, titleSize = portrait ? 48 * h / 1920 : 70;
+    const { titleTop, captionTop, side } = portraitVideoBands(w, h);
     const estimatedTitleRows = Math.ceil(scene.title.length / (portrait ? 26 : 39));
-    const subtitleTop = portrait ? Math.max(390, 202 + estimatedTitleRows * 75 + 16) : 125 + estimatedTitleRows * 78 + 12;
+    const subtitleTop = portrait ? captionTop : 125 + estimatedTitleRows * 78 + 12;
     // A scene cut must contain a readable object on its first frame; a full
     // fade-to-black per beat creates unintended blank flashes in rapid explainers.
     const opacity = 0.82 + 0.18 * ease(local / 9);
@@ -153,13 +155,13 @@ export function ExplainerFilm({ plan, renderScene, renderPresenter, presenterIma
                 'radial-gradient(circle at 50% 44%,#1a2a4b,#080e20 59%,#050713)', color: light ? '#172441' : white,
             fontFamily: 'Arial, Helvetica, sans-serif', overflow: 'hidden' }, children: [_jsx("div", { style: { position: 'absolute', inset: 0, opacity: light ? 0.13 : 0.15,
                     backgroundImage: 'linear-gradient(#a6baff40 1px,transparent 1px),linear-gradient(90deg,#a6baff40 1px,transparent 1px)',
-                    backgroundSize: portrait ? '70px 70px' : '82px 82px', transform: `translate(${frame * -0.17}px,${frame * 0.1}px)` } }), _jsxs("div", { style: { position: 'absolute', top: portrait ? 94 : 54, left: portrait ? 74 : 95, color: accent, fontSize: portrait ? 21 : 22,
-                    letterSpacing: 6, fontWeight: 800 }, children: [scene.kicker ?? 'CORE EXPLAINER', " \u00A0 / \u00A0 ", String(plan.scenes.indexOf(scene) + 1).padStart(2, '0')] }), _jsx("div", { style: { position: 'absolute', left: portrait ? 74 : 95, right: portrait ? 74 : 120, top: portrait ? 202 : 125,
+                    backgroundSize: portrait ? '70px 70px' : '82px 82px', transform: `translate(${frame * -0.17}px,${frame * 0.1}px)` } }), !portrait && _jsxs("div", { style: { position: 'absolute', top: 54, left: 95, color: accent, fontSize: 22,
+                    letterSpacing: 6, fontWeight: 800 }, children: [scene.kicker ?? 'CORE EXPLAINER', " \u00A0 / \u00A0 ", String(plan.scenes.indexOf(scene) + 1).padStart(2, '0')] }), _jsx("div", { "data-chapter-title": true, style: { position: 'absolute', left: portrait ? side : 95, right: portrait ? side : 120, top: portrait ? titleTop : 125,
                     fontSize: titleSize, lineHeight: 1.05, letterSpacing: -2.5, fontWeight: 900, maxWidth: portrait ? 930 : 1440,
                     textShadow: light ? 'none' : '0 10px 40px #0009', opacity: 0.75 + 0.25 * ease(local / 13),
-                    transform: `translateY(${(1 - ease(local / 13)) * 25}px)` }, children: scene.title }), scene.subtitle && _jsx("div", { style: { position: 'absolute', left: portrait ? 78 : 99, top: subtitleTop,
+                    transform: portrait ? undefined : `translateY(${(1 - ease(local / 13)) * 25}px)` }, children: scene.title }), scene.subtitle && _jsx("div", { style: { position: 'absolute', left: portrait ? side : 99, right: portrait ? side : undefined, top: subtitleTop,
                     maxWidth: portrait ? 900 : 1400, fontSize: portrait ? 28 : 31, lineHeight: 1.32, color: light ? '#465877' : '#b9c6e0' }, children: scene.subtitle }), portrait && plan.chapters && _jsxs("div", { style: { position: 'absolute', top: 495, left: 72, width: w - 144, height: 78, display: 'flex', alignItems: 'flex-start', zIndex: 9 }, children: [_jsx("div", { style: { position: 'absolute', left: 30, right: 30, top: 16, height: 2, background: light ? '#5f7da45c' : '#8fbfff6b' } }), plan.chapters.map((chapter, i) => _jsxs("div", { style: { position: 'relative', flex: 1, textAlign: 'center', color: frame >= chapter.startFrame ? accent : (light ? '#70829f' : '#8394b3'), fontSize: 14, fontWeight: 800, letterSpacing: 1 }, children: [_jsx("div", { style: { width: 19, height: 19, margin: '7px auto 13px', borderRadius: '50%', background: frame >= chapter.startFrame ? accent : (light ? '#c5d1e2' : '#1f3257'),
-                                    border: `3px solid ${frame >= chapter.startFrame ? accent : '#7594c0'}`, boxShadow: frame >= chapter.startFrame ? `0 0 15px ${accent}` : undefined } }), chapter.label] }, i))] }), _jsx("div", { style: { position: 'absolute', inset: 0, transform: `translate(${cam.x ?? 0}px,${cam.y ?? 0}px) scale(${cam.scale})`, transformOrigin: '50% 53%', opacity }, children: representation }), _jsx("div", { style: { position: 'absolute', left: portrait ? 74 : 95, bottom: portrait ? 500 : 105,
+                                    border: `3px solid ${frame >= chapter.startFrame ? accent : '#7594c0'}`, boxShadow: frame >= chapter.startFrame ? `0 0 15px ${accent}` : undefined } }), chapter.label] }, i))] }), _jsx("div", { style: { position: 'absolute', inset: 0, transform: `translate(${cam.x ?? 0}px,${cam.y ?? 0}px) scale(${cam.scale})`, transformOrigin: '50% 53%', opacity }, children: representation }), (!portrait || scene.stateChanges[active].label !== scene.title) && _jsx("div", { style: { position: 'absolute', left: portrait ? 74 : 95, bottom: portrait ? 500 : 105,
                     maxWidth: portrait ? 780 : 1300, fontSize: portrait ? 34 : 38, fontWeight: 800, lineHeight: 1.17,
                     color: accent, textShadow: light ? 'none' : '0 6px 24px #000b' }, children: scene.stateChanges[active].label }), scene.visual.metric && _jsx("div", { style: { position: 'absolute', left: portrait ? 74 : 95, bottom: portrait ? 450 : 61,
                     color: light ? '#5d6f90' : '#8ea4c9', fontFamily: 'Consolas,monospace', fontSize: portrait ? 22 : 19 }, children: scene.visual.metric }), scene.presenter?.pose !== 'none' && (renderPresenter ? renderPresenter(scene, local) :
