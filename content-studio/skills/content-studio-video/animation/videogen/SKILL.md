@@ -5,6 +5,8 @@ description: Create and review code-driven Remotion videos, including the Hairli
 
 # Content Studio Animate
 
+For a general-audience explainer, show a familiar object or consequence in the opening shot and ask a curiosity question about it. Explain through visible cause and effect. On the measured timing of meaningful spoken words, introduce objects or make them move, connect, transform, or reveal a state change. Let connective words carry the action. Keep each action readable at playback speed and phone size.
+
 Current Edge TTS narration provides measured word onsets. Use them for meaningful visual actions, chart values, labels, and caption highlights. A changed voice requires new timing, affected animation retiming, and review of the exact new render.
 
 Use the [object review loop](../../review/critique/SKILL.md) for every authored Revise Labs Short and long video. Review the isolated proofs, then trace the complete encoded master with `frame_trace.py --master` and score every storyboard object, moving part and distinct action with `score_objects.py --checkpoint master`. Save the trace at `.content-studio/critique/master/frame-trace.json`, the inventory at `research/object-inventory.json`, and the scores at `research/master-object-scores.json`. The review must refer to the exact master hash, cover the inventory, and have no open findings before package approval.
