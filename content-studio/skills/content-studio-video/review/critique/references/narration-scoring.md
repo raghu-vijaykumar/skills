@@ -2,7 +2,15 @@
 
 ## Default narration quality standard
 
-Apply this to **every new narrated video** before asking the creator to judge a full take. The story form changes with the format: a vlog follows a real visit and the creator's experience; an explainer follows a question, evidence and answer. In both, each chapter must give the viewer a reason to continue and a payoff. The latest creator correction wins over older notes. Match each claim to the reviewed picture, creator context or a reliable cited source; a true venue fact must not be phrased as something the creator personally did. Preserve complete source actions that the narration promises to discuss.
+Apply this to **every narration draft and revision** before recording or synthesis and again on the exact master. The story form changes with the format: a vlog follows a real visit and the creator's experience; an explainer follows a question, evidence and answer. In both, each chapter must give the viewer a reason to continue and a payoff. The latest creator correction wins over older notes. Match each claim to the reviewed picture, creator context or a reliable cited source; a true venue fact must not be phrased as something the creator personally did. Preserve complete source actions that the narration promises to discuss.
+
+### One goal from hook to ending
+
+State the narration's goal in one sentence before writing. The hook establishes the actual subject and the question the story will answer. If the hook implies a question, write it out in the internal review. Give every beat a specific job in answering it. A beat can establish useful context, show progress, add evidence, or explain a consequence. The ending answers the same question and makes the promised takeaway clear.
+
+Before recording, read the hook and ending together. Check what a new viewer would expect after the hook, what each beat adds, and whether the last beat delivers the answer. Rewrite a hook that sets up a different story. Cut or rewrite any beat that leaves the story where it started.
+
+### Evidence and scoring
 
 For every named place, attraction, performance or activity, **try internet research before writing its chapter**. Prefer the operator's official page, programme, press release or a direct subject source. Record the search attempted, direct URLs, the exact claims each source supports, and the relevant season, edition or visit date. An overview is not a verbatim show script; never turn a current sequel's plot or another season's details into the filmed performance. Check the source against signs, original audio and the actual footage. If no reliable source establishes the story, say only what is known and let action, dialogue, ambience or music carry the beat. An editor still verifies source relevance and facts; the scorecard only checks that research and judgment were recorded.
 
@@ -11,7 +19,7 @@ Score the written script on six axes, each 1–5 with cue-linked evidence:
 | Axis | Passing evidence |
 | --- | --- |
 | Creator truth and factual integrity | Current stated reactions, itinerary and sourced facts are consistent; unknown specifics are omitted or unresolved. |
-| Story progress | Opening question, distinct discoveries or explanations, meaningful chapter turns and earned payoff are visible in the cue order. |
+| Story progress | The hook establishes the actual subject, each beat advances the same goal, and the ending answers the question set up by the hook. |
 | Added value | Lines add context, insight, genuine experience or a useful takeaway beyond naming what is on screen. |
 | Variety | Adjacent and distant cues do not recycle the same action, shopping choice, moral, setup or sentence shape. |
 | Scene fit | Every cue has reviewed start/middle/end frames; its first and last audible words stay in the matching scene. |
@@ -23,7 +31,7 @@ After recording or synthesis, score performance separately for intelligibility, 
 
 Resolve the avoidable defects internally and present one consolidated listening review with timecoded evidence. Keep unresolved subjective voice judgments `pending` until the creator hears them; do not present an automated written score as approval of the voice or the finished video.
 
-1. **Internal script analysis.** List stable windows for the opening, chapter transitions, dense stretches and payoff. Give each window a viewer question or an intended change in understanding. Score the full script for accuracy, hook, rehooks, clarity, variety and payoff. Score each planned window for clarity, story progress and spoken cadence. Compare adjacent windows to catch repeated setups, information and sentence patterns. Resolve factual and timing issues internally, then present the complete playable narration for the editor's listening review. Share the written script if requested.
+1. **Internal script analysis.** List stable windows for the opening, chapter transitions, dense stretches and payoff. Record the central question, what changes in the viewer's understanding from each window, and the line or shot that answers the question at the end. Score the full script for accuracy, hook, rehooks, clarity, variety and payoff. Score each planned window for clarity, story progress and spoken cadence. Compare adjacent windows to catch repeated setups, information and sentence patterns. Resolve factual and timing issues internally, then present the complete playable narration for the editor's listening review. Share the written script if requested.
 
    For a personal vlog, reconcile the creator's latest stated reaction with every first-person claim, including bridge lines. A correction such as "we enjoyed the show" supersedes an older account. Run the deterministic `review/understand/scripts/narrative_gate.py` screen, then inspect its editorial questions: each chapter should move from a goal or curiosity through discoveries to an experience or payoff. Compare against the strongest chapter of the same video. A literal action description, an unnamed-object guess, or the same shopping/time moral in successive cues fails the written review even if it fits the frame. Record the current creator-stance ledger and changed cue IDs in the score evidence.
 
@@ -34,12 +42,12 @@ Resolve the avoidable defects internally and present one consolidated listening 
 
    Confirm that a written pivot is audible through a natural pause or emphasis. If the line works on paper but the synthetic or recorded take sounds flat or rushed, revise the wording or retake it at normal speed and compare the adjacent phrases.
 3. **Fix and retest.** Write the timecode, specific defect, change to make and audible or visible result that would pass. Within the approved scope, rewrite or shorten a mismatched line, regenerate its take at 1.0x, and compare it with the retained version at similar loudness, including adjacent beats. Do not use speed changes to fit a visual window. Rescore and carry unresolved findings forward. Keep the stronger take and use the existing proof review for choices that need human judgment.
-4. **Exact master.** Listen through the encoded cut. Re-evaluate the scored windows, wording changes, cue offsets, joins, and whether the ending delivers the opening promise. Link the scored report, retest checklist and isolated comparisons to the exact master review. Track measured audience retention separately when it becomes available. Editorial ratings describe retention potential.
+4. **Exact master.** Listen through the encoded cut. Re-evaluate the scored windows, wording changes, cue offsets, joins, and whether the ending still answers the same question the opening set up. Link the scored report, retest checklist and isolated comparisons to the exact master review. Track measured audience retention separately when it becomes available. Editorial ratings describe retention potential.
 
 | If the score is low | Change and retest |
 | --- | --- |
-| Opening hook | Lead with a concrete problem, consequence or surprising result the video can show. Check whether the opening makes the question and stakes clear. |
-| Rehook or story progress | At a chapter transition, show the consequence of the previous answer or introduce the next unresolved question. Check that the new beat adds information and earns the transition. |
+| Opening hook | Lead with a concrete problem, consequence or surprising result the video can show. Check that the hook points to the actual subject and the same question the ending answers. |
+| Rehook or story progress | At a chapter transition, show the consequence of the previous answer or introduce the next unresolved question. Check that the new beat advances the central question or earns the transition to its answer. |
 | Flat or repetitive delivery | Rewrite repeated sentence shapes. Vary phrase length, stress, pauses and emphasis as the meaning changes. Rerecord or regenerate the affected passage and listen across both joins. |
 | Pacing, intelligibility or late visual cue | Shorten a crowded phrase, correct pronunciation or give a key word more room. Realign the revised audio and verify against picture. For Rapid Take, regenerate the word clock and check affected object actions. For an explainer, preserve the time needed to follow the mechanism. |
 | Weak payoff | Bring back the opening example and show what the viewer can now explain or predict. Check whether a first-time viewer can connect the ending to the promise. |

@@ -9,6 +9,8 @@ Before production edits, complete the mandatory `content-studio-workflow` preche
 
 Current Edge TTS generation captures provider `WordBoundary` events and MP3 bytes in the same response. `narration.ts` carries absolute `words` under each phrase; time chart states, labels, object actions, and caption highlights from those onsets. The verifier rejects out-of-bounds or disordered words. Legacy caches without word arrays still verify for unchanged audio, but their proportional caption highlight is approximate. A new voice or changed narration requires a new word clock, visual retiming, rerender, and exact-master review.
 
+Before synthesis, verify the [single narration goal](../../../review/critique/references/narration-scoring.md#one-goal-from-hook-to-ending). Check that the hook, all teaching beats, and the ending serve that goal.
+
 Before synthesis, run `node content-studio/skills/content-studio-video/animation/videogen/narration-timing/scripts/narration.mjs <draft-folder> --rhythm-only`. It validates authored phrases and writes `assets/generated/audio/narration-rhythm.json` without producing speech. The same advisory report refreshes during normal narration generation. Review runs of similarly long phrases and repeated openings in context; a short phrase should carry a real question, turn, or payoff. For long-form work, review chapter progress as well as individual phrase length. Rhythm suggestions never approve or reject the script.
 
 Record needed but unconfirmed story specifics in the authoring prompt as `unknown` (for example, `ticket_status: unknown`). Do not turn those placeholders into narrated facts. Ask the creator or remove the claim before synthesis; the rhythm report does not verify factual claims.

@@ -17,6 +17,8 @@ When the user supplies a rendered manual edit, record its path and hash. Run onl
 
 For code-driven video, route through [styles](../content-studio-video/planning/styles/SKILL.md) and [videogen](../content-studio-video/animation/videogen/SKILL.md). Use the [cinematic documentary](../content-studio-video/animation/cinematic-documentary/SKILL.md) route for a sourced story that benefits from one continuous camera world. In every narrated animation, make meaningful visual actions, chart values, labels, and state changes follow the corresponding spoken word or teaching beat. A changed narration requires new timing, affected visual retiming, a new render, and exact-master review. [Ideagen](../content-studio-video/planning/ideagen/SKILL.md), [music](../content-studio-video/audio/music/SKILL.md), [memory](../content-studio-video/memory/SKILL.md), and other nested operation skills are independently callable when relevant.
 
+Every narration has [one clear goal](../content-studio-video/review/critique/references/narration-scoring.md#one-goal-from-hook-to-ending). The hook sets up the actual subject, each beat advances the story, and the ending answers the opening question. Check this in the script and the delivered cut.
+
 For general-audience explainers, research a question people outside the specialty can recognize. Open with that question in plain language and show its subject immediately. Introduce technical terms after the viewer sees the object or effect they describe. Use the measured narration to drive meaningful visual actions.
 
 For repeatable autonomous Revise Labs runs, use the [saved channel goal prompt](../../prompts/revise-labs-autonomous-youtube-channel-management.md). It preserves the separate authorization for platform upload.
