@@ -21,7 +21,8 @@ When the number of items teaches the idea, build the repeated units separately a
 
 - Apply the [default portrait layout](../../../SKILL.md#default-portrait-video-layout) while framing each portrait shot. Use the shared `Title` and `Captions` defaults or match their top anchors in a custom scene. Inspect the longest cue and closest framing together before a full render.
 - Establish a recognizable setting when it matters to the story. Use the wide shot to locate the main object and the parts the viewer will inspect.
-- Give each important mechanism a readable close shot at the spoken beat. Use an appropriate angle, an exposed layer, or a cutaway to reveal the part and the action that explains how it works.
+- For each explanatory beat, record the camera target (the named part or feature), the word or phrase that cues it, the detail the viewer must see, and the hold through the action. Keep the current view when the detail already reads. Otherwise use a closer view, a better angle, an exposed layer, or a cutaway.
+- Let a move lead the spoken cue when viewers need time to orient. Have the target readable at the cue, then hold it through the visible action and result. Check size, contrast, and occlusion against the final overlays. Keep adjacent parts in frame when their relationship explains the result.
 - Give each move an explanatory job. Push in to reveal a small connection, track a moving part or flow, arc to reveal depth or an obscured surface, and pull back to show the larger consequence. Use a matching cut when it explains the relationship more clearly. Carry a recognizable part, landmark, or flow path through the move and settle on the detail long enough to read it.
 - Keep narration captions and labels readable through camera changes. Review the wide, detail and return views at delivery size and normal speed, including what is visible before, during and after a move.
 

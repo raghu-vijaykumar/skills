@@ -21,7 +21,7 @@ Every narration has [one clear goal](../content-studio-video/review/critique/ref
 
 For general-audience explainers, research a question people outside the specialty can recognize. Open with that question in plain language and show its subject immediately. Introduce technical terms after the viewer sees the object or effect they describe. Use the measured narration to drive meaningful visual actions.
 
-When setting or a physical process matters, [establish the world and show the mechanism in detail](../content-studio-video/animation/videogen/scene-authoring/SKILL.md#setting-detail-and-camera). Choose a wide view, a close view, and a camera move or matching cut that reveals how they relate. Give the viewer time to see the action that answers the narration.
+In every narrated explainer, [frame the part being explained](../content-studio-video/animation/videogen/scene-authoring/SKILL.md#setting-detail-and-camera). Establish context, then move or cut to the named part when its detail matters. Keep the action and its result visible through the spoken beat. Apply the same check in proofs and on the exact master.
 
 Apply the [object quality minimum](../content-studio-video/review/critique/references/object-scoring.md#production-minimum) to authored visual objects and actions in every production. Require at least 4/5 per applicable axis at proof and master review. Use the timecoded findings to improve each weak part before rescoring.
 
