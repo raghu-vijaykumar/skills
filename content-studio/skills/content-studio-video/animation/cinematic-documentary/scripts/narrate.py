@@ -52,8 +52,9 @@ def main() -> None:
         word_file = phrase_dir / f"{index:04d}-words.json"
         for attempt in range(3):
             try:
+                # A signed slower rate must stay attached to its argparse option.
                 run(sys.executable, str(WORD_SYNTH), "--text", spoken, "--voice", args.voice,
-                    "--rate", args.rate, "--output-media", str(media), "--output-words", str(word_file))
+                    f"--rate={args.rate}", "--output-media", str(media), "--output-words", str(word_file))
                 break
             except RuntimeError:
                 if attempt == 2:
