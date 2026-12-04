@@ -9,14 +9,15 @@ from pathlib import Path
 APPEARANCE = ("form", "material", "staging")
 MOTION = ("mechanics", "timing", "continuity")
 DOCUMENTED_MOTION = ("photo-sequence", "documented-mechanism", "measured-capture")
-PRODUCTION_MINIMUM = 4
+PRODUCTION_MINIMUM = 4.5
 
 
 def group(values, axes):
     if not isinstance(values, dict) or set(values) != set(axes):
         raise ValueError(f"Expected scores for {', '.join(axes)}")
-    if any(type(value) is not int or not 1 <= value <= 5 for value in values.values()):
-        raise ValueError("Score each axis with an integer from 1 to 5")
+    if any(type(value) not in (int, float) or not 1 <= value <= 5 or value * 2 % 1
+           for value in values.values()):
+        raise ValueError("Score each axis from 1 to 5 in half-point increments")
     return values
 
 
@@ -204,7 +205,7 @@ def retest_checklist(report):
     lines = ["# Object retests", "", status_line, ""]
     for row in open_rows:
         title = " / ".join(str(row[key]) for key in ("film", "shot", "actor") if row.get(key))
-        issues = [f"{axis} {row['axis_deltas'][axis]:+d}" for axis in row["deficits"]]
+        issues = [f"{axis} {row['axis_deltas'][axis]:+g}" for axis in row["deficits"]]
         issues.extend(f"{axis} {score}/5 below {minimum}/5 minimum"
                       for axis, score in row.get("quality_gaps", {}).items())
         if row.get("motion_review") == "unverified":

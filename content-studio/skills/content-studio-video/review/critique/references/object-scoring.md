@@ -4,7 +4,7 @@ Give every visible actor a stable ID in the source inventory. Include hero objec
 
 ## Production minimum
 
-Content Studio requires **at least 4/5 on every applicable axis** for each authored object and distinct action at the proof and exact-master checkpoints. Score each inventoried part separately. A strong score on another axis, a strong hero elsewhere in the shot, or a weak reference cannot close a lower score. A 4 is supported by convincing construction and finish for the chosen style, readable staging, and fully observed physical or illustrative motion at delivery size. Record the exact flaw, change the asset or its staging, and retest it on the rendered evidence. Use an unscored motion category only for genuinely static objects. Keep unresolved findings visible at handoff.
+Content Studio requires **at least 4.5/5 on every applicable appearance and motion axis** for each authored object and distinct action at the proof and exact-master checkpoints. Score each inventoried part separately. A strong score on another axis, a strong hero elsewhere in the shot, or a weak reference cannot close a lower score. Use 4.5 when the whole action or detail is convincing at delivery size and any remaining polish has no effect on readability or physical credibility. Record the exact flaw, change the asset or its staging, and retest it on the rendered evidence. Use an unscored motion category only for genuinely static objects. Keep unresolved findings visible at handoff.
 
 ## Production checkpoints
 
@@ -28,7 +28,7 @@ Use the same criteria and viewing conditions on both sides. Match the scale, act
 | Motion · timing | What the action does on its spoken word, gesture or sound cue. Check emphasis and time to read the settled result. |
 | Motion · continuity | Identity, pose, depth and lighting through occlusion, camera movement, handoffs and cuts. |
 
-Rate each axis from 1 to 5. Use **1** for a placeholder or hard-to-read action, **2** for a recognizable but simplified study, **3** for solid authored work, **4** for polished and convincing work, and **5** for exceptional clarity and craft at the intended viewing size. Calibrate to the object and style. A technical schematic can score highly by explaining its mechanism clearly. A photorealistic reference calls for convincing surface and depth even if the new assets use a different design.
+Rate each axis from 1 to 5 in half-point increments. Use **1** for a placeholder or hard-to-read action, **2** for a recognizable but simplified study, **3** for solid authored work, **4** for polished work with a visible area to improve, and **5** for exceptional clarity and craft at the intended viewing size. Calibrate to the object and style. A technical schematic can score highly by explaining its mechanism clearly. A photorealistic reference calls for convincing surface and depth even if the new assets use a different design.
 
 ## Evidence and revision
 
@@ -53,7 +53,7 @@ python scripts/score_objects.py --ledger objects.json --out scores.json
 python scripts/score_objects.py --ledger revised-objects.json --previous scores.json --out revised-scores.json --retests retests.md
 ```
 
-The JSON has an `objects` list. Each row has a stable `id`, `reference` and `candidate` (or `null` for an absent candidate), and a `revision` with a retest for any deficit. Each complete side has `evidence`, `observation`, `appearance` with `form`, `material` and `staging`, and `motion` with `mechanics`, `timing` and `continuity`. Use `motion: null` on both sides for an intentionally static prop. Use `review_note` with a `revision` to keep a material open problem visible regardless of the scores. If the part is too obscured to score or has yet to be inspected, pair the note with `candidate: null`. The script summarizes reviewer-assigned scores. Reference-only comparisons stay relative. Both production checkpoints apply the 4/5 floor and report the below-floor axes separately.
+The JSON has an `objects` list. Each row has a stable `id`, `reference` and `candidate` (or `null` for an absent candidate), and a `revision` with a retest for any deficit. Each complete side has `evidence`, `observation`, `appearance` with `form`, `material` and `staging`, and `motion` with `mechanics`, `timing` and `continuity`. Use `motion: null` on both sides for an intentionally static prop. Use `review_note` with a `revision` to keep a material open problem visible regardless of the scores. If the part is too obscured to score or has yet to be inspected, pair the note with `candidate: null`. The script summarizes reviewer-assigned scores. Reference-only comparisons stay relative. Both production checkpoints apply the 4.5/5 floor and report the below-floor axes separately.
 
 For a production checkpoint, add the storyboard inventory as JSON, for example `{"ids":["cooler-lift","bracket-fan-spin","far-fan-spin"]}`. Record the reviewed render's SHA-256 in the ledger's top-level `render_sha256`. Run the scorer on each proof or master file.
 

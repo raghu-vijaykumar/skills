@@ -23,7 +23,7 @@ For general-audience explainers, research a question people outside the specialt
 
 In every narrated explainer, [frame the part being explained](../content-studio-video/animation/videogen/scene-authoring/SKILL.md#setting-detail-and-camera). Establish context, then move or cut to the named part when its detail matters. Keep the action and its result visible through the spoken beat. Apply the same check in proofs and on the exact master.
 
-Apply the [object quality minimum](../content-studio-video/review/critique/references/object-scoring.md#production-minimum) to authored visual objects and actions in every production. Require at least 4/5 per applicable axis at proof and master review. Use the timecoded findings to improve each weak part before rescoring.
+Apply the [object quality minimum](../content-studio-video/review/critique/references/object-scoring.md#production-minimum) to authored visual objects and actions in every production. Require at least 4.5/5 per applicable appearance and motion axis at proof and master review. Use the timecoded findings to improve each weak part before rescoring.
 
 Use the [default portrait layout](../content-studio-video/SKILL.md#default-portrait-video-layout) for Shorts, Reels and other authored vertical videos. Keep chapter titles and timed captions at fixed top anchors, reserve the view below for the action, and use only meaningful on-screen labels.
 

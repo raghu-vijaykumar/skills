@@ -6,6 +6,8 @@ import {createHash} from 'node:crypto';
 import {parse} from 'yaml';
 import {selectMaster} from '../skills/content-studio-video/animation/videogen/scripts/publish-youtube.mjs';
 
+const OBJECT_REVIEW_MINIMUM = 4.5;
+
 export function readJson(file) { return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}; }
 export function sha256(file) {
   const digest = createHash('sha256');
@@ -80,7 +82,7 @@ export function validateSrt(file, durationSeconds = null) {
   }
   return blocks.length;
 }
-export function validateDraftRecord(draft, files, {requireCurrentObjectReview = false} = {}) {
+export function validateDraftRecord(draft, files, options = {}) {
   const manifest = readJson(path.join(draft, 'draft.json'));
   const creative = readJson(path.join(draft, 'creative.json'));
   if (!files.creative || !creative.themeId || !creative.styleId || !creative.format ||
@@ -88,8 +90,8 @@ export function validateDraftRecord(draft, files, {requireCurrentObjectReview = 
     throw new Error('creative.json needs themeId, styleId, format, renderer, and choices');
   const kind = manifest.production?.kind ?? (files.videoYaml ? 'remotion' : 'edited');
   if (!['edited', 'remotion'].includes(kind)) throw new Error('Unknown draft production kind');
-  const reviewKind = objectReviewKind(manifest, creative, requireCurrentObjectReview && kind === 'remotion');
-  if (reviewKind) validateObjectReview(files, creative.format, reviewKind, requireCurrentObjectReview);
+  const reviewKind = objectReviewKind(manifest, creative, options.requireCurrentObjectReview && kind === 'remotion');
+  if (reviewKind) validateObjectReview(files, creative.format, reviewKind, options);
   if (kind === 'edited' && files.transcript) {
     const transcript = readJson(files.transcript);
     const noSpeech = transcript.speech === false;
@@ -104,7 +106,7 @@ export function validateDraftRecord(draft, files, {requireCurrentObjectReview = 
   return {kind, creative};
 }
 
-function validateObjectReview(files, format, kind, requireCurrentObjectReview) {
+function validateObjectReview(files, format, kind, {requireCurrentObjectReview, approvedObjectScores}) {
   // The technical inspector and upload dry run cannot stand in for an object review.
   if (!files.objectInventory || !files.objectScores || !files.frameTrace)
     throw new Error(`${kind} video needs an object inventory, exact-master object scores, and a full frame trace`);
@@ -128,12 +130,16 @@ function validateObjectReview(files, format, kind, requireCurrentObjectReview) {
     throw new Error(`${kind} object review has unresolved findings`);
   if (['long', 'landscape'].includes(format) && !(trace.inputs.master.video_seconds >= 240))
     throw new Error(`A long-form ${kind.toLowerCase()} video requires at least four minutes of picture`);
-  // Earlier approved packages retain their hash-bound review. New approvals use the current floor.
-  if (requireCurrentObjectReview || scores.checkpoint.minimum_axis_score !== undefined) {
-    const minimum = 4;
-    const meetsFloor = (scores, axes) => axes.every(axis => Number.isInteger(scores?.[axis]) &&
-      scores[axis] >= minimum && scores[axis] <= 5);
-    if (scores.checkpoint.minimum_axis_score !== minimum || scores.objects.some(({reference, candidate}) =>
+  const recordedMinimum = scores.checkpoint.minimum_axis_score;
+  if (requireCurrentObjectReview || recordedMinimum !== undefined) {
+    // Honor the former floor only when verifying the exact score file already approved with it.
+    const minimum = recordedMinimum === 4 && approvedObjectScores === sha256(files.objectScores)
+      ? 4 : OBJECT_REVIEW_MINIMUM;
+    const meetsFloor = (scores, axes) => axes.every(axis => {
+      const score = scores?.[axis];
+      return typeof score === 'number' && Number.isInteger(score * 2) && score >= minimum && score <= 5;
+    });
+    if (recordedMinimum !== minimum || scores.objects.some(({reference, candidate}) =>
       !meetsFloor(candidate?.appearance, ['form', 'material', 'staging']) ||
       ((reference?.motion !== null || candidate?.motion !== null) &&
         !meetsFloor(candidate?.motion, ['mechanics', 'timing', 'continuity']))))
@@ -196,7 +202,7 @@ export function verifyPackage(draft, id) {
   const options = {requireCurrentObjectReview: Boolean(approved.files.objectScores) &&
     Boolean(readJson(path.join(draft, 'research', 'master-object-scores.json')).checkpoint?.minimum_axis_score)};
   const files = packageFiles(draft, id, options);
-  validateDraftRecord(draft, files, options);
+  validateDraftRecord(draft, files, {...options, approvedObjectScores: approved.files.objectScores});
   validateChecklist(draft, 'pre_publish');
   validatePreflight(draft, 'complete');
   const current = fingerprint(files);
