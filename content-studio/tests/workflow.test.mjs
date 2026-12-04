@@ -123,6 +123,43 @@ test('edited draft approves without transcript or captions',()=>{
   } finally {cleanup(workspace);}
 });
 
+test('cinematic approval rejects missing, incomplete, stale and short review evidence',()=>{
+  const {workspace,draft}=fixture();
+  try {
+    const creative=path.join(draft,'creative.json');
+    fs.writeFileSync(creative,JSON.stringify({...JSON.parse(fs.readFileSync(creative,'utf8')),
+      renderer:'cinematic-film-skia',format:'landscape'}));
+    const approve=()=>approvePackage(draft,'001-test','Reviewed cinematic master');
+    assert.throws(approve,/needs an object inventory/);
+    const research=path.join(draft,'research');
+    const traceDir=path.join(draft,'.content-studio','critique','master');
+    for(const folder of [research,traceDir]) fs.mkdirSync(folder,{recursive:true});
+    const master=sha256(path.join(draft,'video.mp4'));
+    const write=(file,value)=>fs.writeFileSync(file,JSON.stringify(value));
+    const traceFile=path.join(traceDir,'frame-trace.json');
+    const scoresFile=path.join(research,'master-object-scores.json');
+    const trace={inputs:{master:{sha256:master,video_seconds:239.99}},decoded_frames:{master:7200}};
+    const scores={checkpoint:{stage:'master',render_sha256:master,ready:true,open_ids:[]},
+      objects:[{id:'mirror',status:'matched'},{id:'camera-handoff',status:'matched'}]};
+    write(path.join(research,'object-inventory.json'),{ids:['mirror','camera-handoff']});
+    write(traceFile,trace);
+    write(scoresFile,{...scores,objects:scores.objects.slice(0,1)});
+    assert.throws(approve,/cover the entire inventory/);
+    write(scoresFile,{...scores,checkpoint:{...scores.checkpoint,render_sha256:'old'}});
+    assert.throws(approve,/scores must match the exact master/);
+    write(scoresFile,{...scores,checkpoint:{...scores.checkpoint,ready:false,open_ids:['mirror']}});
+    assert.throws(approve,/unresolved findings/);
+    write(scoresFile,scores);
+    assert.throws(approve,/at least four minutes/);
+    trace.inputs.master.video_seconds=240;
+    write(traceFile,trace);
+    approve();
+    assert.equal(verifyPackage(draft,'001-test').files.objectScores,scoresFile);
+    fs.appendFileSync(scoresFile,'\n');
+    assert.throws(()=>verifyPackage(draft,'001-test'),/objectScores changed since package approval/);
+  } finally {cleanup(workspace);}
+});
+
 test('creative record and edited captions are approval gates',()=>{
   const {workspace,draft}=fixture();
   try {

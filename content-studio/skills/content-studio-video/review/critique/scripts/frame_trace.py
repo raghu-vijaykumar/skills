@@ -1,4 +1,4 @@
-"""Index every decoded picture in one mapped narrative beat."""
+"""Index every decoded picture in a master or a mapped narrative beat."""
 
 import argparse
 import csv
@@ -344,22 +344,48 @@ def build(reference, candidate, mapping, beat, output, regions, *, previous=None
     return manifest["decoded_frames"]
 
 
+def build_master(file, output, regions):
+    # Original documentaries do not need another video to expose every frame.
+    meta = inspect(file)
+    output.mkdir(parents=True, exist_ok=False)
+    pairs = decode(file, meta["stream_index"], 0, meta["video_seconds"], output / "master")
+    rows = index_frames(pairs, output, "master", regions)
+    consecutive_sheets(rows, output, "master")
+    viewer(output, {"master": rows}, None, [], [])
+    counts = {"master": len(rows)}
+    manifest = {"schema_version": 1, "regions": regions, "inputs": {"master": meta},
+                "decoded_frames": counts}
+    (output / "frame-trace.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    return counts
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for flag in ("reference", "candidate", "map", "out"):
-        parser.add_argument("--"+flag, required=True, type=Path)
-    parser.add_argument("--beat", required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--master", type=Path, help="Trace the full, standalone render.")
+    mode.add_argument("--reference", type=Path)
+    parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--candidate", type=Path)
+    parser.add_argument("--map", type=Path)
+    parser.add_argument("--beat")
     parser.add_argument("--previous", type=Path, help="Earlier render for a third, independently mapped lane.")
     parser.add_argument("--region", action="append", type=parse_region, default=[])
     args = parser.parse_args()
     regions = {"full": (0, 0, 1, 1), **dict(args.region)}
     try:
-        counts = build(args.reference.resolve(), args.candidate.resolve(),
-                       json.loads(args.map.read_text(encoding="utf-8-sig")), args.beat, args.out.resolve(), regions,
-                       previous=args.previous.resolve() if args.previous is not None else None)
+        if args.master:
+            if any((args.candidate, args.map, args.beat, args.previous)):
+                parser.error("--master cannot be combined with mapped-beat options")
+            counts = build_master(args.master.resolve(), args.out.resolve(), regions)
+        else:
+            if not all((args.candidate, args.map, args.beat)):
+                parser.error("--reference requires --candidate, --map and --beat")
+            counts = build(args.reference.resolve(), args.candidate.resolve(),
+                           json.loads(args.map.read_text(encoding="utf-8-sig")), args.beat, args.out.resolve(), regions,
+                           previous=args.previous.resolve() if args.previous is not None else None)
     except (OSError, ValueError, KeyError) as error:
         parser.exit(1, f"Frame trace failed: {error}\n")
-    print(f"{args.beat}: " + ", ".join(f"{count} {lane} frames" for lane, count in counts.items()))
+    print(", ".join(f"{count} {lane} frames" for lane, count in counts.items()))
 
 
 if __name__ == "__main__":

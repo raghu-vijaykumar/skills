@@ -1,5 +1,7 @@
 # Frame tracing and object tracks
 
+For an original documentary, run `python <skill>/scripts/frame_trace.py --master final.mp4 --out trace`. The single-master mode indexes every native presentation timestamp, saves consecutive contact sheets and a frame viewer, and writes a hash-bound manifest. Use this before scoring the actor inventory against real-world sources. The frame index and pixel changes are evidence for review, not realism scores.
+
 Use the paired GIF to choose one continuous beat of up to 15 seconds. Use independent time windows for the two edits. Decode every displayed frame without forcing a common frame rate:
 
 ```text
