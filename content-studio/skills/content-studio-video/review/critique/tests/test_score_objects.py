@@ -102,6 +102,22 @@ class ObjectScoreTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "SHA-256"):
             score_checkpoint(ledger, {"ids": ["coin"]}, "master", "different-hash")
 
+    def test_production_floor_applies_even_when_a_low_reference_is_exceeded(self):
+        row = self.row()
+        row["reference"]["appearance"]["material"] = 2
+        row["candidate"]["appearance"] = {"form": 5, "material": 3, "staging": 5}
+        ledger = {"objects": [row], "render_sha256": "proof-hash"}
+        inventory = {"ids": ["coin"]}
+        report = score_checkpoint(ledger, inventory, "proof", "proof-hash")
+        self.assertEqual(report["checkpoint"]["minimum_axis_score"], 4)
+        self.assertEqual(report["checkpoint"]["open_ids"], ["coin"])
+        self.assertEqual(report["objects"][0]["quality_gaps"], {"material": 3})
+        self.assertIn("material 3/5 below 4/5 minimum", retest_checklist(report))
+        row["candidate"]["appearance"]["material"] = 4
+        for key in ("reference", "candidate"):
+            row[key]["motion"] = None
+        self.assertTrue(score_checkpoint(ledger, inventory, "proof", "proof-hash")["checkpoint"]["ready"])
+
     def test_occluded_actor_remains_open_without_a_candidate_grade(self):
         row = self.row() | {"candidate": None, "review_note": "Hand is occluded at contact."}
         ledger = {"objects": [row], "render_sha256": "proof-hash"}

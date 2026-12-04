@@ -18,16 +18,17 @@ export function sha256(file) {
   return digest.digest('hex');
 }
 
-function objectReviewKind(manifest, creative) {
+function objectReviewKind(manifest, creative, authored = false) {
   const renderers = [creative.renderer, manifest.production?.renderer];
   if (renderers.includes('cinematic-film-skia')) return 'Cinematic';
   // Review authored Revise Labs animation regardless of running time or orientation.
   if (manifest.channel === 'revise-labs' &&
       (manifest.production?.kind === 'remotion' || renderers.includes('remotion'))) return 'Revise Labs animation';
+  if (authored) return 'Authored animation';
   return null;
 }
 
-export function packageFiles(draft, id) {
+export function packageFiles(draft, id, {requireCurrentObjectReview = false} = {}) {
   const title = path.join(draft, 'title.txt');
   const description = path.join(draft, 'description.txt');
   const thumbnail = ['thumbnail.png', 'thumbnail.jpg', 'thumbnail.jpeg']
@@ -44,7 +45,9 @@ export function packageFiles(draft, id) {
     objectScores: path.join(draft, 'research', 'master-object-scores.json'),
     frameTrace: path.join(draft, '.content-studio', 'critique', 'master', 'frame-trace.json'),
   };
-  const reviewRequired = objectReviewKind(readJson(path.join(draft, 'draft.json')), readJson(creative));
+  const manifest = readJson(path.join(draft, 'draft.json'));
+  const kind = manifest.production?.kind ?? (fs.existsSync(videoYaml) ? 'remotion' : 'edited');
+  const reviewRequired = objectReviewKind(manifest, readJson(creative), requireCurrentObjectReview && kind === 'remotion');
   return {title, description, ...(thumbnail ? {thumbnail} : {}), master,
     ...(reviewRequired ? Object.fromEntries(
       Object.entries(review).filter(([, file]) => fs.existsSync(file))) : {}),
@@ -77,7 +80,7 @@ export function validateSrt(file, durationSeconds = null) {
   }
   return blocks.length;
 }
-export function validateDraftRecord(draft, files) {
+export function validateDraftRecord(draft, files, {requireCurrentObjectReview = false} = {}) {
   const manifest = readJson(path.join(draft, 'draft.json'));
   const creative = readJson(path.join(draft, 'creative.json'));
   if (!files.creative || !creative.themeId || !creative.styleId || !creative.format ||
@@ -85,8 +88,8 @@ export function validateDraftRecord(draft, files) {
     throw new Error('creative.json needs themeId, styleId, format, renderer, and choices');
   const kind = manifest.production?.kind ?? (files.videoYaml ? 'remotion' : 'edited');
   if (!['edited', 'remotion'].includes(kind)) throw new Error('Unknown draft production kind');
-  const reviewKind = objectReviewKind(manifest, creative);
-  if (reviewKind) validateObjectReview(files, creative.format, reviewKind);
+  const reviewKind = objectReviewKind(manifest, creative, requireCurrentObjectReview && kind === 'remotion');
+  if (reviewKind) validateObjectReview(files, creative.format, reviewKind, requireCurrentObjectReview);
   if (kind === 'edited' && files.transcript) {
     const transcript = readJson(files.transcript);
     const noSpeech = transcript.speech === false;
@@ -101,7 +104,7 @@ export function validateDraftRecord(draft, files) {
   return {kind, creative};
 }
 
-function validateObjectReview(files, format, kind) {
+function validateObjectReview(files, format, kind, requireCurrentObjectReview) {
   // The technical inspector and upload dry run cannot stand in for an object review.
   if (!files.objectInventory || !files.objectScores || !files.frameTrace)
     throw new Error(`${kind} video needs an object inventory, exact-master object scores, and a full frame trace`);
@@ -125,6 +128,17 @@ function validateObjectReview(files, format, kind) {
     throw new Error(`${kind} object review has unresolved findings`);
   if (['long', 'landscape'].includes(format) && !(trace.inputs.master.video_seconds >= 240))
     throw new Error(`A long-form ${kind.toLowerCase()} video requires at least four minutes of picture`);
+  // Earlier approved packages retain their hash-bound review. New approvals use the current floor.
+  if (requireCurrentObjectReview || scores.checkpoint.minimum_axis_score !== undefined) {
+    const minimum = 4;
+    const meetsFloor = (scores, axes) => axes.every(axis => Number.isInteger(scores?.[axis]) &&
+      scores[axis] >= minimum && scores[axis] <= 5);
+    if (scores.checkpoint.minimum_axis_score !== minimum || scores.objects.some(({reference, candidate}) =>
+      !meetsFloor(candidate?.appearance, ['form', 'material', 'staging']) ||
+      ((reference?.motion !== null || candidate?.motion !== null) &&
+        !meetsFloor(candidate?.motion, ['mechanics', 'timing', 'continuity']))))
+      throw new Error(`${kind} object review requires at least ${minimum}/5 on every applicable axis`);
+  }
 }
 export function validateChecklist(draft, phase = 'pre_publish') {
   if (!['pre_publish', 'all'].includes(phase)) throw new Error(`Unknown checklist phase: ${phase}`);
@@ -166,9 +180,9 @@ export function validateChecklist(draft, phase = 'pre_publish') {
 }
 export function approvePackage(draft, id, note) {
   if (!note?.trim()) throw new Error('Approval note is required after human review');
-  const files = packageFiles(draft, id);
+  const files = packageFiles(draft, id, {requireCurrentObjectReview: true});
   if (!files.thumbnail) throw new Error('An approved thumbnail is required');
-  validateDraftRecord(draft, files);
+  validateDraftRecord(draft, files, {requireCurrentObjectReview: true});
   validateChecklist(draft, 'pre_publish');
   validatePreflight(draft, 'complete');
   const approval = {approvedAt: new Date().toISOString(), note: note.trim(), files: fingerprint(files)};
@@ -178,8 +192,11 @@ export function approvePackage(draft, id, note) {
 export function verifyPackage(draft, id) {
   const approved = readJson(path.join(draft, 'package-approval.json'));
   if (!approved.approvedAt || !approved.files) throw new Error('Human-reviewed package approval is missing');
-  const files = packageFiles(draft, id);
-  validateDraftRecord(draft, files);
+  // Preserve the original inputs of approvals issued before the shared gate.
+  const options = {requireCurrentObjectReview: Boolean(approved.files.objectScores) &&
+    Boolean(readJson(path.join(draft, 'research', 'master-object-scores.json')).checkpoint?.minimum_axis_score)};
+  const files = packageFiles(draft, id, options);
+  validateDraftRecord(draft, files, options);
   validateChecklist(draft, 'pre_publish');
   validatePreflight(draft, 'complete');
   const current = fingerprint(files);

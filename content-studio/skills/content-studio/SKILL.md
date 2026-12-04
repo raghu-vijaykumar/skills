@@ -23,6 +23,8 @@ For general-audience explainers, research a question people outside the specialt
 
 When setting or a physical process matters, [establish the world and show the mechanism in detail](../content-studio-video/animation/videogen/scene-authoring/SKILL.md#setting-detail-and-camera). Choose a wide view, a close view, and a camera move or matching cut that reveals how they relate. Give the viewer time to see the action that answers the narration.
 
+Apply the [object quality minimum](../content-studio-video/review/critique/references/object-scoring.md#production-minimum) to authored visual objects and actions in every production. Require at least 4/5 per applicable axis at proof and master review. Use the timecoded findings to improve each weak part before rescoring.
+
 For repeatable autonomous Revise Labs runs, use the [saved channel goal prompt](../../prompts/revise-labs-autonomous-youtube-channel-management.md). It preserves the separate authorization for platform upload.
 
 For a channel with a published archive, use [Video Insights](../content-studio-video/planning/video-insights/SKILL.md) to review channel and per-video findings before planning a new video or revising an edit. The insight history stays with published videos; the new production follows the normal precheck and review gates.

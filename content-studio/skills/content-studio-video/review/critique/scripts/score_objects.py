@@ -9,6 +9,7 @@ from pathlib import Path
 APPEARANCE = ("form", "material", "staging")
 MOTION = ("mechanics", "timing", "continuity")
 DOCUMENTED_MOTION = ("photo-sequence", "documented-mechanism", "measured-capture")
+PRODUCTION_MINIMUM = 4
 
 
 def group(values, axes):
@@ -51,7 +52,7 @@ def photo_basis(reference):
     return kind
 
 
-def assess(entry):
+def assess(entry, minimum_axis_score=None):
     name = entry["id"]
     a = entry["reference"]
     b = entry["candidate"]
@@ -88,6 +89,11 @@ def assess(entry):
         }
         change.update({axis: candidate.get(axis, 0) - reference[axis] for axis in axes})
     deficits = sorted((axis for axis, delta in change.items() if delta < 0), key=change.get)
+    # Reference-relative improvement and the absolute production bar are separate checks.
+    quality_gaps = {}
+    if b is not None and minimum_axis_score is not None:
+        quality_gaps = {axis: score for category in ("appearance", "motion")
+                        for axis, score in (b[category] or {}).items() if score < minimum_axis_score}
     if b is None and review_note is not None:
         # An occluded or unreviewed part has no candidate scores to compare.
         change.clear()
@@ -95,7 +101,7 @@ def assess(entry):
         status = "review"
     elif b is None:
         status = "missing"
-    elif deficits:
+    elif deficits or quality_gaps:
         status = "improve"
     elif basis == "unverified" or review_note is not None:
         status = "review"
@@ -105,19 +111,21 @@ def assess(entry):
         raise ValueError(f"{name}: give each open object a concrete revision and retest")
     result = {**entry, "status": status, "deficits": deficits, "axis_deltas": change,
               "category_scores": category_scores}
+    if minimum_axis_score is not None:
+        result["quality_gaps"] = quality_gaps
     if basis is not None:
         result["motion_review"] = basis
     return result
 
 
-def summarize(ledger, prior=None):
+def summarize(ledger, prior=None, minimum_axis_score=None):
     rows = ledger["objects"]
     if not rows:
         raise ValueError("Supply a nonempty objects list")
     ids = [entry["id"] for entry in rows]
     if len(set(ids)) != len(ids):
         raise ValueError("Object IDs must be unique")
-    assessed = [assess(entry) for entry in rows]
+    assessed = [assess(entry, minimum_axis_score) for entry in rows]
     if prior is not None:
         old = {entry["id"]: entry for entry in prior["objects"]}
         for row in assessed:
@@ -152,7 +160,7 @@ def score_checkpoint(ledger, inventory, stage, render_sha256, prior=None):
     if ledger.get("render_sha256") != render_sha256:
         raise ValueError("Ledger SHA-256 must match the reviewed render")
 
-    report = summarize(ledger, prior)
+    report = summarize(ledger, prior, PRODUCTION_MINIMUM)
     previous_rows = {row["id"]: row for row in prior["objects"]} if prior is not None else {}
     for row in report["objects"]:
         previous = previous_rows.get(row["id"], {})
@@ -171,15 +179,20 @@ def score_checkpoint(ledger, inventory, stage, render_sha256, prior=None):
     open_ids = [row["id"] for row in report["objects"]
                 if row["status"] in ("missing", "improve", "review") or "regression_targets" in row]
     report["checkpoint"] = {"stage": stage, "render_sha256": render_sha256,
-                            "open_ids": open_ids, "ready": not open_ids}
+                            "open_ids": open_ids, "ready": not open_ids, "minimum_axis_score": PRODUCTION_MINIMUM}
     return report
 
 
 def retest_checklist(report):
+    minimum = report.get("checkpoint", {}).get("minimum_axis_score", 0)
+
     def priority(row):
         # An absent object is a structural gap. Among existing objects,
         # an above-reference axis cannot erase a deficit on another axis.
-        shortfall = sum(-value for value in row["axis_deltas"].values() if value < 0)
+        quality_gaps = row.get("quality_gaps", {})
+        gap_axes = set(row["deficits"]) | quality_gaps.keys()
+        shortfall = sum(max(-row["axis_deltas"].get(axis, 0),
+                            minimum - quality_gaps.get(axis, minimum)) for axis in gap_axes)
         return row["status"] != "missing", -shortfall, row["id"]
 
     open_ids = set(report["checkpoint"]["open_ids"]) if "checkpoint" in report else {
@@ -192,6 +205,8 @@ def retest_checklist(report):
     for row in open_rows:
         title = " / ".join(str(row[key]) for key in ("film", "shot", "actor") if row.get(key))
         issues = [f"{axis} {row['axis_deltas'][axis]:+d}" for axis in row["deficits"]]
+        issues.extend(f"{axis} {score}/5 below {minimum}/5 minimum"
+                      for axis, score in row.get("quality_gaps", {}).items())
         if row.get("motion_review") == "unverified":
             issues.append("motion evidence pending")
         regressed = [axis for axis, change in row.get("change_since_review", {}).items() if change < 0]

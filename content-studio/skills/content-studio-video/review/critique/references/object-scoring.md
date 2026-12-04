@@ -2,6 +2,10 @@
 
 Give every visible actor a stable ID in the source inventory. Include hero objects, persistent props, faces and secondary actors that explain an action. Keep a reusable asset score for repeated artwork, then rate its animation for each distinct action and pose. Rate a genuinely absent actor as missing. Group incidental repeats only when they share the same art, movement, and purpose.
 
+## Production minimum
+
+Content Studio requires **at least 4/5 on every applicable axis** for each authored object and distinct action at the proof and exact-master checkpoints. Score each inventoried part separately. A strong score on another axis, a strong hero elsewhere in the shot, or a weak reference cannot close a lower score. A 4 is supported by convincing construction and finish for the chosen style, readable staging, and fully observed physical or illustrative motion at delivery size. Record the exact flaw, change the asset or its staging, and retest it on the rendered evidence. Use an unscored motion category only for genuinely static objects. Keep unresolved findings visible at handoff.
+
 ## Production checkpoints
 
 1. **Storyboard.** Save an inventory of stable hero, moving-part, and action IDs. Record the reference and expected start, action, contact and settled states for each. Use separate IDs for independent joints, rotors, layers, or repeated actions with different cues. Name inherited motion under its parent. Use traceable real images for physical objects and people, including stylized treatments. For fictional designs or schematics, record visual sources for real features and use the reviewed design or documented behavior to define the comparison target.
@@ -49,7 +53,7 @@ python scripts/score_objects.py --ledger objects.json --out scores.json
 python scripts/score_objects.py --ledger revised-objects.json --previous scores.json --out revised-scores.json --retests retests.md
 ```
 
-The JSON has an `objects` list. Each row has a stable `id`, `reference` and `candidate` (or `null` for an absent candidate), and a `revision` with a retest for any deficit. Each complete side has `evidence`, `observation`, `appearance` with `form`, `material` and `staging`, and `motion` with `mechanics`, `timing` and `continuity`. Use `motion: null` on both sides for an intentionally static prop. Use `review_note` with a `revision` to keep a material open problem visible regardless of the scores. If the part is too obscured to score or has yet to be inspected, pair the note with `candidate: null`. The script summarizes reviewer-assigned scores.
+The JSON has an `objects` list. Each row has a stable `id`, `reference` and `candidate` (or `null` for an absent candidate), and a `revision` with a retest for any deficit. Each complete side has `evidence`, `observation`, `appearance` with `form`, `material` and `staging`, and `motion` with `mechanics`, `timing` and `continuity`. Use `motion: null` on both sides for an intentionally static prop. Use `review_note` with a `revision` to keep a material open problem visible regardless of the scores. If the part is too obscured to score or has yet to be inspected, pair the note with `candidate: null`. The script summarizes reviewer-assigned scores. Reference-only comparisons stay relative. Both production checkpoints apply the 4/5 floor and report the below-floor axes separately.
 
 For a production checkpoint, add the storyboard inventory as JSON, for example `{"ids":["cooler-lift","bracket-fan-spin","far-fan-spin"]}`. Record the reviewed render's SHA-256 in the ledger's top-level `render_sha256`. Run the scorer on each proof or master file.
 

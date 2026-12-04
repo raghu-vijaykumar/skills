@@ -139,8 +139,9 @@ test('cinematic approval rejects missing, incomplete, stale and short review evi
     const traceFile=path.join(traceDir,'frame-trace.json');
     const scoresFile=path.join(research,'master-object-scores.json');
     const trace={inputs:{master:{sha256:master,video_seconds:239.99}},decoded_frames:{master:7200}};
-    const scores={checkpoint:{stage:'master',render_sha256:master,ready:true,open_ids:[]},
-      objects:[{id:'mirror',status:'matched'},{id:'camera-handoff',status:'matched'}]};
+    const review={status:'matched',reference:{motion:null},candidate:{appearance:{form:4,material:4,staging:4},motion:null}};
+    const scores={checkpoint:{stage:'master',render_sha256:master,ready:true,open_ids:[],minimum_axis_score:4},
+      objects:[{id:'mirror',...review},{id:'camera-handoff',...review}]};
     write(path.join(research,'object-inventory.json'),{ids:['mirror','camera-handoff']});
     write(traceFile,trace);
     write(scoresFile,{...scores,objects:scores.objects.slice(0,1)});
@@ -177,10 +178,17 @@ test('Revise Labs Remotion Shorts require resolved object scores for the exact m
     fs.writeFileSync(path.join(trace,'frame-trace.json'),JSON.stringify({inputs:{master:{sha256:master,video_seconds:64}},decoded_frames:{master:1920}}));
     const file=path.join(research,'master-object-scores.json');
     const checkpoint={stage:'proof',render_sha256:master,ready:true,open_ids:[]};
-    const objects=[{id:'file-shard',status:'matched'}];
+    const candidate={appearance:{form:5,material:3,staging:5},motion:null};
+    const objects=[{id:'file-shard',status:'matched',reference:{motion:null},candidate}];
     fs.writeFileSync(file,JSON.stringify({checkpoint,objects}));
     assert.throws(approve,/scores must match the exact master/);
     checkpoint.stage='master';
+    fs.writeFileSync(file,JSON.stringify({checkpoint,objects}));
+    assert.throws(approve,/4\/5 on every applicable axis/);
+    checkpoint.minimum_axis_score=4;
+    fs.writeFileSync(file,JSON.stringify({checkpoint,objects}));
+    assert.throws(approve,/4\/5 on every applicable axis/);
+    candidate.appearance.material=4;
     fs.writeFileSync(file,JSON.stringify({checkpoint,objects}));
     assert.equal(approve().files.objectScores,sha256(file));
   } finally {cleanup(workspace);}
@@ -215,7 +223,20 @@ test('Remotion package uses the same approval gate and shared dry-run publisher'
     assert.equal(JSON.parse(instagram.stdout).platform,'instagram');
     assert.notEqual(invoke('--platform','instagram','--at','2030-12-01T18:00:00+05:30').status,0);
     assert.match(invoke('--confirm').stderr,/approval is missing/);
+    assert.throws(()=>approvePackage(draft,'001-test','Reviewed'),/Authored animation video needs an object inventory/);
+    const master=sha256(path.join(draft,'video.mp4'));
+    const research=path.join(draft,'research');
+    const trace=path.join(draft,'.content-studio','critique','master');
+    fs.mkdirSync(research,{recursive:true});
+    fs.mkdirSync(trace,{recursive:true});
+    fs.writeFileSync(path.join(research,'object-inventory.json'),JSON.stringify({ids:['mechanism']}));
+    fs.writeFileSync(path.join(trace,'frame-trace.json'),JSON.stringify({inputs:{master:{sha256:master,video_seconds:240}},decoded_frames:{master:7200}}));
+    fs.writeFileSync(path.join(research,'master-object-scores.json'),JSON.stringify({
+      checkpoint:{stage:'master',render_sha256:master,ready:true,open_ids:[],minimum_axis_score:4},
+      objects:[{id:'mechanism',status:'matched',reference:{motion:null},candidate:{appearance:{form:4,material:4,staging:4},motion:null}}],
+    }));
     approvePackage(draft,'001-test','Reviewed Remotion master and package');
+    assert.ok(verifyPackage(draft,'001-test').files.objectScores);
     assert.match(sourceRevision(channel,draft),/^approved:[a-f0-9]{64}$/);
   } finally {cleanup(workspace);}
 });
