@@ -60,6 +60,22 @@ class DraftIdTest(unittest.TestCase):
             self.assertEqual(plan.draft_id(root, "revise-labs", "Why Caches Miss?"),
                              "00077-why-caches-miss")
 
+    def test_revise_labs_receipt_requires_affirmative_vote_for_exact_idea_and_format(self):
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as scratch:
+            receipt = Path(scratch) / "idea-vote.json"
+            idea = "Why Caches Miss?"
+            with self.assertRaisesRegex(SystemExit, "before scaffolding"):
+                plan.approved_idea_vote(None, idea, "short")
+            vote = {"idea": idea, "kind": "short", "approved": False, "user_decision": "Do not make A"}
+            receipt.write_text(json.dumps(vote), encoding="utf-8")
+            with self.assertRaisesRegex(SystemExit, "this title and format"):
+                plan.approved_idea_vote(receipt, idea, "short")
+            vote.update(approved=True, user_decision="Make A as a Short")
+            receipt.write_text(json.dumps(vote), encoding="utf-8")
+            with self.assertRaisesRegex(SystemExit, "this title and format"):
+                plan.approved_idea_vote(receipt, idea, "long")
+            self.assertEqual(plan.approved_idea_vote(receipt, idea, "short"), vote)
+
     def test_non_numeric_channels_and_empty_roots(self):
         with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as scratch:
             root = Path(scratch)

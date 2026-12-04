@@ -6,6 +6,8 @@ description: Create and review code-driven Remotion videos, including the Hairli
 # Content Studio Animate
 
 Current Edge TTS narration provides measured word onsets. Use them for meaningful visual actions, chart values, labels, and caption highlights. A changed voice requires new timing, affected animation retiming, and review of the exact new render.
+
+Use the [object review loop](../../review/critique/SKILL.md) for every authored Revise Labs Short and long video. Review the isolated proofs, then trace the complete encoded master with `frame_trace.py --master` and score every storyboard object, moving part and distinct action with `score_objects.py --checkpoint master`. Save the trace at `.content-studio/critique/master/frame-trace.json`, the inventory at `research/object-inventory.json`, and the scores at `research/master-object-scores.json`. The review must refer to the exact master hash, cover the inventory, and have no open findings before package approval.
 The pure `runtime/animation/wordClock` `cueStart` and `wordStart` helpers resolve these events from `narrationCues`. A grouped provider event such as “in 1993” must be requested as that complete measured group; do not invent a within-group timestamp.
 
 Before authoring or rendering a draft, complete the mandatory human-reviewed precheck in `content-studio-workflow` and follow its approved step checklist.

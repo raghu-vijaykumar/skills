@@ -134,6 +134,21 @@ def digest_appendix(snapshot_path: Path) -> str:
     return "\n".join(lines) + "\n"
 
 
+def approved_idea_vote(path: Path | None, idea: str, kind: str) -> dict:
+    """Keep the new-draft boundary downstream of the creator's recorded vote."""
+    if path is None:
+        raise SystemExit("Revise Labs requires the creator's idea vote before scaffolding; use --idea-vote after approval")
+    try:
+        vote = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError) as error:
+        raise SystemExit(f"Could not read the idea vote: {error}") from error
+    if (not isinstance(vote, dict) or vote.get("approved") is not True
+            or vote.get("idea") != idea or vote.get("kind") != kind
+            or not isinstance(vote.get("user_decision"), str) or not vote["user_decision"].strip()):
+        raise SystemExit("The idea vote must record the creator's decision for this title and format")
+    return vote
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--channel")
@@ -146,6 +161,7 @@ def main() -> int:
     parser.add_argument("--duration", type=float, help="initial videogen duration in seconds for a neutral draft")
     parser.add_argument("--promise", default="")
     parser.add_argument("--digest-json", type=Path, help="explicit idea-digest snapshot of unverified leads")
+    parser.add_argument("--idea-vote", type=Path, help="record of the creator's Revise Labs idea selection")
     parser.add_argument("--config", default=str(DEFAULT_CONFIG))
     args = parser.parse_args()
 
@@ -199,6 +215,9 @@ def main() -> int:
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*", folder_id):
         raise SystemExit("video ID must contain only letters, digits, and hyphens")
     draft = root / "drafts" / folder_id
+    vote = None
+    if slug == "revise-labs" and not (draft / "brief.md").exists():
+        vote = approved_idea_vote(args.idea_vote, args.name, args.kind)
     if draft.exists() and (draft / "brief.md").exists() and not args.force:
         raise SystemExit(f"draft brief exists: {draft}; use --force to refresh")
     if not draft.exists():
@@ -255,6 +274,8 @@ def main() -> int:
     (draft / "research.md").write_text(research, encoding="utf-8")
     (draft / "packaging.md").write_text(packaging, encoding="utf-8")
     (draft / "measurement.md").write_text(measurement, encoding="utf-8")
+    if vote is not None:
+        (draft / "idea-vote.json").write_text(json.dumps(vote, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     if (root / "videogen.config.ts").is_file() and not (draft / "video.tsx").exists():
         binary = root / "node_modules" / ".bin" / ("videogen.cmd" if sys.platform == "win32" else "videogen")

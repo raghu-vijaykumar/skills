@@ -17,6 +17,16 @@ export function sha256(file) {
   } finally { fs.closeSync(fd); }
   return digest.digest('hex');
 }
+
+function objectReviewKind(manifest, creative) {
+  const renderers = [creative.renderer, manifest.production?.renderer];
+  if (renderers.includes('cinematic-film-skia')) return 'Cinematic';
+  // Review authored Revise Labs animation regardless of running time or orientation.
+  if (manifest.channel === 'revise-labs' &&
+      (manifest.production?.kind === 'remotion' || renderers.includes('remotion'))) return 'Revise Labs animation';
+  return null;
+}
+
 export function packageFiles(draft, id) {
   const title = path.join(draft, 'title.txt');
   const description = path.join(draft, 'description.txt');
@@ -29,16 +39,15 @@ export function packageFiles(draft, id) {
   const creative = path.join(draft, 'creative.json');
   const transcript = path.join(draft, 'transcript.json');
   const subtitles = path.join(draft, 'captions.srt');
-  const cinematic = {
+  const review = {
     objectInventory: path.join(draft, 'research', 'object-inventory.json'),
     objectScores: path.join(draft, 'research', 'master-object-scores.json'),
     frameTrace: path.join(draft, '.content-studio', 'critique', 'master', 'frame-trace.json'),
   };
-  const cinematicDraft = [readJson(creative).renderer, readJson(path.join(draft, 'draft.json')).production?.renderer]
-    .includes('cinematic-film-skia');
+  const reviewRequired = objectReviewKind(readJson(path.join(draft, 'draft.json')), readJson(creative));
   return {title, description, ...(thumbnail ? {thumbnail} : {}), master,
-    ...(cinematicDraft ? Object.fromEntries(
-      Object.entries(cinematic).filter(([, file]) => fs.existsSync(file))) : {}),
+    ...(reviewRequired ? Object.fromEntries(
+      Object.entries(review).filter(([, file]) => fs.existsSync(file))) : {}),
     ...(fs.existsSync(creative) ? {creative} : {}),
     ...(fs.existsSync(transcript) ? {transcript} : {}),
     ...(fs.existsSync(subtitles) ? {subtitles} : {}),
@@ -76,8 +85,8 @@ export function validateDraftRecord(draft, files) {
     throw new Error('creative.json needs themeId, styleId, format, renderer, and choices');
   const kind = manifest.production?.kind ?? (files.videoYaml ? 'remotion' : 'edited');
   if (!['edited', 'remotion'].includes(kind)) throw new Error('Unknown draft production kind');
-  if ([creative.renderer, manifest.production?.renderer].includes('cinematic-film-skia'))
-    validateCinematicReview(files, creative.format);
+  const reviewKind = objectReviewKind(manifest, creative);
+  if (reviewKind) validateObjectReview(files, creative.format, reviewKind);
   if (kind === 'edited' && files.transcript) {
     const transcript = readJson(files.transcript);
     const noSpeech = transcript.speech === false;
@@ -92,30 +101,30 @@ export function validateDraftRecord(draft, files) {
   return {kind, creative};
 }
 
-function validateCinematicReview(files, format) {
+function validateObjectReview(files, format, kind) {
   // The technical inspector and upload dry run cannot stand in for an object review.
   if (!files.objectInventory || !files.objectScores || !files.frameTrace)
-    throw new Error('Cinematic documentary needs an object inventory, exact-master object scores, and a full frame trace');
+    throw new Error(`${kind} video needs an object inventory, exact-master object scores, and a full frame trace`);
   const inventory = readJson(files.objectInventory).ids;
   const scores = readJson(files.objectScores);
   const trace = readJson(files.frameTrace);
   const master = sha256(files.master);
   if (trace.inputs?.master?.sha256 !== master || !Number.isInteger(trace.decoded_frames?.master) ||
       trace.decoded_frames.master <= 0)
-    throw new Error('Cinematic frame trace must cover the exact master');
+    throw new Error(`${kind} frame trace must cover the exact master`);
   if (scores.checkpoint?.stage !== 'master' || scores.checkpoint.render_sha256 !== master)
-    throw new Error('Cinematic object scores must match the exact master');
+    throw new Error(`${kind} object scores must match the exact master`);
   if (!Array.isArray(inventory) || !inventory.length || !Array.isArray(scores.objects) ||
       scores.objects.length !== inventory.length || new Set(inventory).size !== inventory.length ||
       new Set(scores.objects.map(({id}) => id)).size !== inventory.length ||
       !scores.objects.every(({id}) => inventory.includes(id)))
-    throw new Error('Cinematic object scores must cover the entire inventory');
+    throw new Error(`${kind} object scores must cover the entire inventory`);
   if (scores.checkpoint.ready !== true || !Array.isArray(scores.checkpoint.open_ids) ||
       scores.checkpoint.open_ids.length || scores.objects.some(({status, regression_targets}) =>
         !['matched', 'better'].includes(status) || regression_targets))
-    throw new Error('Cinematic object review has unresolved findings');
+    throw new Error(`${kind} object review has unresolved findings`);
   if (['long', 'landscape'].includes(format) && !(trace.inputs.master.video_seconds >= 240))
-    throw new Error('A long-form cinematic documentary requires at least four minutes of picture');
+    throw new Error(`A long-form ${kind.toLowerCase()} video requires at least four minutes of picture`);
 }
 export function validateChecklist(draft, phase = 'pre_publish') {
   if (!['pre_publish', 'all'].includes(phase)) throw new Error(`Unknown checklist phase: ${phase}`);

@@ -160,6 +160,32 @@ test('cinematic approval rejects missing, incomplete, stale and short review evi
   } finally {cleanup(workspace);}
 });
 
+test('Revise Labs Remotion Shorts require resolved object scores for the exact master',()=>{
+  const {workspace,draft}=fixture('remotion');
+  try {
+    fs.writeFileSync(path.join(draft,'draft.json'),JSON.stringify({channel:'revise-labs',production:{kind:'remotion'}}));
+    const creative=path.join(draft,'creative.json');
+    fs.writeFileSync(creative,JSON.stringify({...JSON.parse(fs.readFileSync(creative,'utf8')),format:'shorts'}));
+    const approve=()=>approvePackage(draft,'001-test','Reviewed Short');
+    assert.throws(approve,/Revise Labs animation video needs an object inventory/);
+    const research=path.join(draft,'research');
+    const trace=path.join(draft,'.content-studio','critique','master');
+    fs.mkdirSync(research,{recursive:true});
+    fs.mkdirSync(trace,{recursive:true});
+    const master=sha256(path.join(draft,'video.mp4'));
+    fs.writeFileSync(path.join(research,'object-inventory.json'),JSON.stringify({ids:['file-shard']}));
+    fs.writeFileSync(path.join(trace,'frame-trace.json'),JSON.stringify({inputs:{master:{sha256:master,video_seconds:64}},decoded_frames:{master:1920}}));
+    const file=path.join(research,'master-object-scores.json');
+    const checkpoint={stage:'proof',render_sha256:master,ready:true,open_ids:[]};
+    const objects=[{id:'file-shard',status:'matched'}];
+    fs.writeFileSync(file,JSON.stringify({checkpoint,objects}));
+    assert.throws(approve,/scores must match the exact master/);
+    checkpoint.stage='master';
+    fs.writeFileSync(file,JSON.stringify({checkpoint,objects}));
+    assert.equal(approve().files.objectScores,sha256(file));
+  } finally {cleanup(workspace);}
+});
+
 test('creative record and edited captions are approval gates',()=>{
   const {workspace,draft}=fixture();
   try {
