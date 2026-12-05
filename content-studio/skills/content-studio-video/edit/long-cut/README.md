@@ -14,3 +14,15 @@ The long cut planner assembles ordered camera originals after review of technica
 ## Evidence note
 
 The skill's tests use synthetic media and source-linked decisions. A passing planner test does not replace picture and audio review of a real long cut.
+
+## Day 6 specialist route
+
+`scripts/day6_compat.py` is a narrow picture-review adapter for the mixed iPhone Day 6 source set. It uses timestamped proposals for VFR clips and preserves the HLG/Dolby Vision originals while the existing clip editor tone maps the reviewed picture to BT.709 SDR. It handles display rotation, 1080p/30 normalization, original camera audio, and moving blurred sides for portrait sources. The 4-second HLG, rotated, and portrait pilots passed format and audio probes; subjective color and continuity still need editor review. The current native timeline remains unsupported for these source picture cuts.
+
+| Action | Input → output | Gate |
+| --- | --- | --- |
+| `isolate` | Short captures in `original/` → hashed review folder and exclusion manifest | Reviewed plan; originals remain accessible in the review folder |
+| `scan` | Remaining originals and source blur reports → sealed proposal and resumable scan reports | Every technical finding is advisory; editor decides source inclusion, cuts, and stabilization |
+| `build` | Complete human review → 1080p SDR long cut, exact render record, and segment log | Refuses stale evidence, incomplete decisions, changed sources, output overwrite, or inadequate free space |
+
+The adapter is deliberately not a replacement for the native long-cut planner on compatible SDR/CFR footage. Its normalized per-source picture files are temporary review-render segments; the reviewed source-time manifest is the picture record. Verify exact output and retain the picture review master before any later narrated delivery.

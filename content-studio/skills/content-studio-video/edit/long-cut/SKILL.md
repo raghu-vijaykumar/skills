@@ -24,6 +24,12 @@ These scans are diagnostic; their scores cannot approve removals. For each candi
 
 The long-cut planner expects the canonical source review files and exactly one fast-pan and one tilt report for each source. It rejects stale reports and unsupported HDR/Dolby Vision picture cuts. The current native timeline encodes SDR only. Mixed source sizes or rates are normalized into the reviewed output canvas; inspect letterboxing and cadence in bounded previews. If any source needs an unsupported picture route, mark it `UNSUPPORTED` in the plan and stop before promising an export.
 
+### Day 6 mixed-camera compatibility route
+
+The Dubai Day 6 plan uses `scripts/day6_compat.py` because its HLG/Dolby Vision, variable-frame-rate, and display-rotated sources fail the native long-cut preconditions. This is a specialist **picture-review** route, not a native delivery-timeline adapter. Its `isolate` action moves only the reviewed short `.MP4` capture set into `.content-studio/live-captures-review/`, keeping hashes and capture order. Its `scan` action decodes low-resolution, autorotated frames at fixed sample times and combines blur evidence with advisory pan, tilt, and shake findings. It writes a sealed source-linked proposal and resumable per-source scan files. For source-time decisions, copy the proposal to a versioned review file and have the editor decide short and portrait inclusion, each proposed cut, and any stabilization. Never supply human decision fields on the editor's behalf.
+
+After complete human review, `build` verifies original bytes, detector evidence, proposal seal, and cut bounds. It calls the existing clip editor's HLG-base-layer-to-BT.709 normalizer and blurred-fit renderer once per retained source, with matched camera-audio trims, then packet-concatenates the normalized segments. It stores resumable segment hashes and an exact-output record. The moving blurred sides are especially important for retained portrait sources. The route does not preserve Dolby Vision metadata in the SDR picture-review export; preserve the originals. Run the exact-master inspector and give the editor the picture before any narration or 4K continuation. A changed plan or review file requires the corresponding human review again. See [the compatibility matrix](README.md#day-6-specialist-route) and its tests.
+
 ## Build the reviewed assembly
 
 ```powershell
