@@ -50,6 +50,12 @@
       "review": "Render six directions at five named action states from a project audit composition, then inspect construction, contact and clearance."
     },
     {
+      "id": "sweep-clearance",
+      "script": "scripts/check_sweep_clearance.py",
+      "status": "supported",
+      "review": "Check a source-traced rotating disc against floor, wall, or water planes across its full rotation; then verify the exact rendered shot for mesh intersections."
+    },
+    {
       "id": "compare-actor",
       "script": "scripts/compare_actor.py",
       "status": "supported",
