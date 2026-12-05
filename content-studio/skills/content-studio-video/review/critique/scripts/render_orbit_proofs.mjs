@@ -1,9 +1,14 @@
 // Render independent model views from a project's registered Remotion audit composition.
 import fs from 'node:fs/promises';
+import {readFileSync} from 'node:fs';
 import path from 'node:path';
 import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
+
+// One profile catalogue drives the renderer's blank review form and the
+// checkpoint's mandatory object-specific 4.5 gates.
+const qualityProfiles=JSON.parse(readFileSync(new URL('../references/quality-profiles.json',import.meta.url),'utf8'));
 
 export const directions={
   front:[0,.16],right:[Math.PI/2,.16],back:[Math.PI,.16],left:[-Math.PI/2,.16],
@@ -17,6 +22,8 @@ export function validateManifest(manifest){
   for(const asset of manifest.assets){
     if(!safeName(asset.id)||seen.has(asset.id))throw new Error('Asset IDs must be unique safe names');
     seen.add(asset.id);
+    if(!Object.hasOwn(qualityProfiles,asset.quality_profile))
+      throw new Error(`${asset.id}: select a quality_profile from ${Object.keys(qualityProfiles).join(', ')}`);
     if(!Array.isArray(asset.target)||asset.target.length!==3||asset.target.some(x=>!Number.isFinite(x))||
        !Number.isFinite(asset.distance)||asset.distance<=0)throw new Error(`${asset.id}: declare target and distance`);
     // Even a static prop must survive five meaningful film states: camera,
@@ -64,6 +71,9 @@ export function createReviewTemplate(manifest,records){
       }))]));
       return {id:asset.id,representation:'physical3d',static:!!asset.static,
         reactive:!!asset.reactive,states,views,
+        quality_profile:asset.quality_profile,
+        quality_facets:Object.fromEntries(qualityProfiles[asset.quality_profile].map(axis=>[
+          axis,{score:null,evidence:null,observation:null}])),
         detail:Object.fromEntries(reviewCategories(asset).map(category=>[
           category,Object.fromEntries(detailAxes[category].map(axis=>[axis,null]))])),
         proof:{views:Object.fromEntries(views.map(view=>[view,{

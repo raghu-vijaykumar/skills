@@ -35,7 +35,7 @@
       "id": "score-objects",
       "script": "scripts/score_objects.py",
       "status": "supported",
-      "review": "Use proof and master checkpoints to verify composite-part inventory, 4.5-per-category scores in every 3D state/view cell, temporal candidates, and the exact reviewed render. Rescore revised parts and actions against the same evidence."
+      "review": "Use proof and master checkpoints to verify composite-part inventory, 4.5-per-category scores in every 3D state/view cell, five object-specific quality facets, temporal candidates, and the exact reviewed render. Rescore revised parts and actions against the same evidence."
     },
     {
       "id": "scan-temporal",
@@ -47,7 +47,7 @@
       "id": "orbit-proof",
       "script": "scripts/render_orbit_proofs.mjs",
       "status": "supported",
-      "review": "Render six directions at five distinct film times for every physical 3D part, then fill the unscored proof-review-template.json cell by cell and inspect native-speed contact and clearance."
+      "review": "Render six directions at five distinct film times for every physical 3D part, then fill the unscored proof-review-template.json cells and quality facets; inspect native-speed contact and clearance."
     },
     {
       "id": "sweep-clearance",

@@ -15,6 +15,8 @@ For every new authored film, break composite heroes into visible construction pa
 
 For physical 3D parts, score every applicable category in each six-direction by five-state orbit frame. Keep the 18 detailed subaxes and native-speed diagnostics as independent gates; a good front view cannot conceal a weak back view or a failed contact state. The [object review loop](references/object-scoring.md) defines the score record.
 
+Select an object-specific `quality_profile` for each physical 3D part and score its five facets with distinct rendered observations. The report exposes the weakest category and facet; fix that source defect, rerender the affected action, and reassess the exact master before closing the loop. A numeric record alone does not prove realism.
+
 For rotating 3D parts near a floor, wall or water surface, run `check_sweep_clearance.py` with a source-traced swept radius, pivot, rotation axis and signed plane before accepting the orbit proof. Its conservative envelope catches collisions between sampled states; still inspect the exact narrated frame and native-speed action because a clearance calculation cannot judge surface quality or every mesh-to-mesh contact.
 
 For a new topic without a video reference, use the [real-world photo workflow](references/photo-reference.md). Compare photographed views with the rendered hero and score motion against separate evidence for the operation.

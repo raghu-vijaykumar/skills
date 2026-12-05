@@ -18,6 +18,10 @@ DETAIL_AXES = {
     "reaction": ("environment", "atmosphere", "coupling"),
 }
 PHYSICAL_VIEWS = frozenset(("front", "right", "back", "left", "above", "below"))
+# A profile adds mechanism-specific checks to the common 18-axis orbit rubric.
+# Each facet is independently rated against rendered evidence; no average can pass it.
+QUALITY_PROFILES = json.loads((Path(__file__).resolve().parents[1] /
+                               "references" / "quality-profiles.json").read_text(encoding="utf-8"))
 
 
 def frame_categories(requirement):
@@ -38,6 +42,12 @@ def group(values, axes):
 
 def has_text(value):
     return isinstance(value, str) and bool(value.strip())
+
+
+def category_floor(scores):
+    """Expose the limiting attribute rather than an average that hides defects."""
+    lowest = min(scores.values())
+    return {"minimum": lowest, "weakest": sorted(axis for axis, score in scores.items() if score == lowest)}
 
 
 def photo_basis(reference):
@@ -190,6 +200,7 @@ def score_checkpoint(ledger, inventory, stage, render_sha256, prior=None, tempor
 
     # Detailed 3D reviews are independently gated so a good overall rating cannot hide a weak part.
     detailed_open = {}
+    quality_matrix = {}
     requirements = inventory.get("detailed_reviews", [])
     if inventory.get("require_detailed_reviews") and {row.get("id") for row in requirements} != set(ids):
         raise ValueError("Supply detailed review requirements for every inventory ID")
@@ -212,6 +223,7 @@ def score_checkpoint(ledger, inventory, stage, render_sha256, prior=None, tempor
         detail = candidate.get("detail") or {}
         proof = candidate.get("proof") or {}
         issues = []
+        matrix = {"categories": {}}
         for category in frame_categories(requirement):
             axes = DETAIL_AXES[category]
             try:
@@ -219,8 +231,36 @@ def score_checkpoint(ledger, inventory, stage, render_sha256, prior=None, tempor
             except ValueError:
                 issues.append(f"{category}: missing or invalid independent axis scores")
                 continue
+            matrix["categories"][category] = category_floor(scores)
             issues.extend(f"{category}.{axis} {score}/5 below {PRODUCTION_MINIMUM}/5"
                           for axis, score in scores.items() if score < PRODUCTION_MINIMUM)
+        if requirement.get("representation") == "physical3d":
+            profile = requirement.get("quality_profile")
+            axes = QUALITY_PROFILES.get(profile)
+            matrix["quality_profile"] = profile
+            if axes is None:
+                issues.append("quality_profile: select a supported object-specific profile")
+            else:
+                facets = candidate.get("quality_facets") or {}
+                scored = {}
+                for axis in axes:
+                    record = facets.get(axis) or {}
+                    score = record.get("score")
+                    if not has_text(record.get("evidence")) or not has_text(record.get("observation")):
+                        issues.append(f"quality_facets.{axis}: missing rendered evidence and observation")
+                    try:
+                        group({axis: score}, (axis,))
+                    except ValueError:
+                        issues.append(f"quality_facets.{axis}: missing or invalid score")
+                    else:
+                        scored[axis] = score
+                        if score < PRODUCTION_MINIMUM:
+                            issues.append(f"quality_facets.{axis} {score}/5 below {PRODUCTION_MINIMUM}/5")
+                if set(facets) - set(axes):
+                    issues.append("quality_facets: unexpected facets for selected profile")
+                matrix["facets"] = scored
+                if scored:
+                    matrix["profile_floor"] = category_floor(scored)
         for kind, expected in (("views", views), ("states", states)):
             records = proof.get(kind) or {}
             for label in expected:
@@ -261,6 +301,7 @@ def score_checkpoint(ledger, inventory, stage, render_sha256, prior=None, tempor
                     issues.append(f"diagnostics.{check}: unresolved rendered check")
         if issues:
             detailed_open[name] = issues
+        quality_matrix[name] = matrix
 
     open_temporal = []
     if stage == "master" and inventory.get("temporal_review_required"):
@@ -295,6 +336,7 @@ def score_checkpoint(ledger, inventory, stage, render_sha256, prior=None, tempor
                 if row["status"] in ("missing", "improve", "review") or "regression_targets" in row]
     report["checkpoint"] = {"stage": stage, "render_sha256": render_sha256,
                             "open_ids": open_ids, "open_detailed": detailed_open,
+                            "quality_matrix": quality_matrix,
                             "open_inventory": open_inventory,
                             "open_temporal_frames": open_temporal,
                             "detailed_required": bool(inventory.get("require_detailed_reviews")),

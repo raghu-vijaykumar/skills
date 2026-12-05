@@ -1,0 +1,9 @@
+{
+  "person": ["body_attachment", "anatomy", "skin_and_clothing", "weight_and_pose", "hand_prop_contact"],
+  "boat": ["hull_shape", "part_joinery", "waterline", "propulsion", "wake_response"],
+  "fire": ["fuel_geometry", "flame_volume", "ember_and_smoke", "light_response", "motion_variation"],
+  "water": ["volume", "flow_path", "boundary_contact", "surface_response", "temporal_continuity"],
+  "machine": ["part_topology", "pivot_and_clearance", "load_path", "material_finish", "action_readability"],
+  "setting": ["terrain_and_scale", "material_variety", "light_direction", "atmospheric_depth", "scene_continuity"],
+  "prop": ["complete_form", "material_specificity", "part_contact", "physical_scale", "story_readability"]
+}

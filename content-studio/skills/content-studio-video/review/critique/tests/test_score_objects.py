@@ -10,7 +10,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from score_objects import DETAIL_AXES, assess, retest_checklist, score_checkpoint, summarize
+from score_objects import DETAIL_AXES, QUALITY_PROFILES, assess, retest_checklist, score_checkpoint, summarize
 
 
 class ObjectScoreTests(unittest.TestCase):
@@ -157,7 +157,7 @@ class ObjectScoreTests(unittest.TestCase):
         row["candidate"]["appearance"] = {"form": 4.5, "material": 4.5, "staging": 4.5}
         row["candidate"]["motion"] = {"mechanics": 4.5, "timing": 4.5, "continuity": 4.5}
         ledger = {"objects": [row], "render_sha256": "proof-hash"}
-        requirement = {"id": "coin", "representation": "physical3d",
+        requirement = {"id": "coin", "representation": "physical3d", "quality_profile": "prop",
                        "views": ["front", "right", "back", "left", "above"],
                        "states": ["rest", "act", "contact", "settle"]}
         inventory = {"ids": ["coin"], "require_detailed_reviews": True,
@@ -167,9 +167,13 @@ class ObjectScoreTests(unittest.TestCase):
         requirement["views"].append("below")
         requirement["states"].append("recover")
         report = score_checkpoint(ledger, inventory, "proof", "proof-hash")
-        self.assertEqual(len(report["checkpoint"]["open_detailed"]["coin"]), 4 + 2 * (6 + 5) + 5 + 3 * (6 * 5))
+        self.assertIn("quality_facets.complete_form", str(report["checkpoint"]["open_detailed"]))
         row["candidate"]["detail"] = {category: {axis: 4.5 for axis in axes}
                                        for category, axes in DETAIL_AXES.items()}
+        row["candidate"]["quality_facets"] = {
+            axis: {"score": 4.5, "evidence": f"{axis}.jpg", "observation": f"Checked {axis} in the render"}
+            for axis in QUALITY_PROFILES["prop"]
+        }
         row["candidate"]["proof"] = {
             "views": {view: {"evidence": view + ".jpg", "observation": "Checked", "visibility": "clear"}
                       for view in requirement["views"]},
@@ -188,6 +192,12 @@ class ObjectScoreTests(unittest.TestCase):
                                           "pivot_rotation", "contact_path")},
         }
         self.assertTrue(score_checkpoint(ledger, inventory, "proof", "proof-hash")["checkpoint"]["ready"])
+        row["candidate"]["quality_facets"]["part_contact"]["score"] = 3.5
+        weak = score_checkpoint(ledger, inventory, "proof", "proof-hash")["checkpoint"]
+        self.assertIn("quality_facets.part_contact 3.5/5", str(weak["open_detailed"]))
+        self.assertEqual(weak["quality_matrix"]["coin"]["profile_floor"],
+                         {"minimum": 3.5, "weakest": ["part_contact"]})
+        row["candidate"]["quality_facets"]["part_contact"]["score"] = 4.5
         row["candidate"]["proof"]["diagnostics"]["intersection"]["result"] = "fail"
         self.assertIn("diagnostics.intersection",
                       str(score_checkpoint(ledger, inventory, "proof", "proof-hash")["checkpoint"]["open_detailed"]))
