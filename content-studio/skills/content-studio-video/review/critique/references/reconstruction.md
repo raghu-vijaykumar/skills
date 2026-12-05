@@ -4,6 +4,8 @@ Use a full reel or finished video to develop a repeatable method for a new subje
 
 Begin before a candidate exists. Run `python scripts/survey_reference.py --reference SOURCE --out NEW_PRIVATE_FOLDER` for complete-duration inspection windows, likely cuts, source hash, and an editable actor inventory template. Optional `--region NAME:LEFT,TOP,RIGHT,BOTTOM` flags motion separately in named parts of the square viewing canvas. This pass samples at 8 fps. When a gesture, fall, or switch happens between tiles, trace the relevant frames at their native cadence.
 
+After a long narrated master exists, run `python scripts/survey_narrated_master.py --video MASTER --events word-sync.json --out NEW_REVIEW_FOLDER` to inspect one requested frame at every narration beat. Its contact sheets expose repeated visual-treatment weaknesses across chapters before expensive part-by-part fixes. Record observed patterns and source hashes, then move to native-resolution action and object evidence; the broad sheet is not a score or frame-accurate motion proof. If the event file is bound to an older master, use `--allow-stale-cues` only when the survey is explicitly labelled broad and verify timing separately.
+
 ## Checklist for each source and result
 
 | Pass | Evidence to record | Completion criterion |

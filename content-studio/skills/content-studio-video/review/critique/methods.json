@@ -32,6 +32,12 @@
       "review": "Inspect source windows and fill the actor, action, camera, expression, and sound inventory."
     },
     {
+      "id": "survey-narrated-master",
+      "script": "scripts/survey_narrated_master.py",
+      "status": "supported",
+      "review": "Sample every narration beat of the exact held master, inspect chapter-wide visual patterns, then do detailed native-resolution scoring."
+    },
+    {
       "id": "score-objects",
       "script": "scripts/score_objects.py",
       "status": "supported",
