@@ -7,6 +7,8 @@ description: Render approved engineering assets and authored Blender event timel
 
 Use the [code-first 3D workflow](references/code-first-explainer.md) for a mechanism explainer that starts from an idea or a reference video. Carry stable IDs from the timed storyboard into the model sources, scene code, and critique evidence.
 
+Before creating a reusable model for a channel, search that channel's `assets/3d/library/catalog.py` when it exists. Verify the candidate's exact ID and version, rights, source hashes, per-part review, motion proof, and known video uses. Pin the version in the draft asset lock; an experimental asset may be used only in a held proof, and a rejected asset must not enter a master. Keep the editable mesh, rig, textures and motion evidence in the channel asset library rather than this skill repository. A verified hash or passing mesh audit does not replace the narrated-shot and exact-master visual gates.
+
 Run [headless previews and benchmarks](references/headless-preview.md) against an authored scene or the assembly builder. Choose start, action, and result frames to check the intended components, then use the actual render timings and frame sizes in the production plan.
 
 For a rigged hand, foot, wheel, hull or other mesh expected to touch another mesh, run the [full-frame mesh contact audit](references/headless-preview.md#mesh-contact-audit) on the same builder and action range. A good wrist target or isolated still cannot prove surface contact. Treat triangle overlaps and open/non-manifold targets as review failures; inspect the rendered interaction before scoring it.
