@@ -11,6 +11,25 @@ Make changes on `main` by default. Create or use another branch only when the
 user explicitly requests it. Consolidate previously branched work into `main`
 before treating it as complete.
 
+## Temporary work
+
+Create disposable scripts, experiments, candidate downloads, render
+intermediates, logs, contact sheets, and caches in a unique directory under
+Windows `$env:TEMP\content-studio\<task-id>\<run-id>`. Pass that absolute path
+as the tool's output or temporary directory instead of relying on the current
+working directory. Do not create ad hoc `.tmp-*`, `.revise-*`, or hidden scratch
+folders in a Git worktree, the Content Studio skill repository, or a channel or
+content root. Untracked scratch still dirties the workspace.
+
+Keep source media, licensed assets selected for use, editable project files,
+review evidence, and final renders in their established draft or asset-library
+locations. Promote only the files worth retaining from Windows temp, with
+their provenance and hashes. Before deleting a task's temporary directory,
+verify that no active process, draft, or review record still references it;
+never clear the whole Windows temp directory or disturb existing scratch whose
+dependencies have not been checked. Document any tool whose cache location
+cannot be redirected and clean that cache when it is safe.
+
 ## Before changing code
 
 1. Read the owning `SKILL.md`, its `references/`, and `methods.json` when present. Nested skills under `content-studio-video/` are individually callable.
@@ -56,7 +75,7 @@ drafts/<id>/
     motion-graphics/
     preflight/
     timeline/                        # versioned edit, approval, and render records
-    tmp/
+    tmp/                             # legacy runtime cache; no new agent scratch
   <id>-manual-edit.mp4                # or the user's supplied render path
   <id>-final.mp4
   <id>-audio-only.mp3
