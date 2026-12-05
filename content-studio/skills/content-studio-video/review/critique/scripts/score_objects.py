@@ -221,6 +221,8 @@ def score_checkpoint(ledger, inventory, stage, render_sha256, prior=None, tempor
                 record = records.get(label) or {}
                 if not all(has_text(record.get(key)) for key in ("evidence", "observation")):
                     issues.append(f"{kind}.{label}: missing rendered observation")
+                if requirement.get("representation") == "physical3d" and record.get("visibility") != "clear":
+                    issues.append(f"{kind}.{label}: physical part is obscured or visibility unverified")
         if requirement.get("representation") == "physical3d":
             diagnostics = proof.get("diagnostics") or {}
             checks = ("intersection", "attachments", "camera_crop", *(
