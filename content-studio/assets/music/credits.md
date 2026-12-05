@@ -11,6 +11,7 @@ and are not committed or redistributed.
 
 These are discovery notes, not licensed local audio or approved selections.
 
+- **Dreaming On (Instrumental)** — NEFFEX · Alternative & Punk · happy, energetic · license pending
 - **Hitting the Streets** — JR Tundra · Alternative & Punk · happy, energetic · license pending
 - **Away** — Patrick Patrikios · Ambient · dark, atmospheric · license pending
 - **Bohemian Beach** — Chris Haugen · Cinematic · calm, beach · license pending
@@ -20,6 +21,7 @@ These are discovery notes, not licensed local audio or approved selections.
 - **Beat Your Competition** — Vibe Tracks · Dance & Electronic · funky, energetic · license pending
 - **Far Away** — MK2 · Dance & Electronic · happy, upbeat · license pending
 - **Island Dream** — Chris Haugen · Dance & Electronic · inspirational, tropical · license pending
+- **Next Steps** — half.cool · Dance & Electronic · happy, energetic · license pending
 - **Night Run Away** — An Jone · Dance & Electronic · dark, driving · license pending
 - **Rewind** — Ofshane · Dance & Electronic · retro, driving · license pending
 - **Sunny Travel** — Nico Staf · Dance & Electronic · happy, sunny · license pending
@@ -31,11 +33,15 @@ These are discovery notes, not licensed local audio or approved selections.
 - **Blue Dream** — Cheel · Pop · calm, dreamy · license pending
 - **Crimson Fly** — Huma-Huma · Pop · bright, upbeat · license pending
 - **Get Outside!** — Jason Farnham · Pop · happy, playful · license pending
+- **Just Breathing (Instrumental)** — NEFFEX · Pop · funky, rhythmic · license pending
 - **Let's Go Home** — Jeremy Blake · Pop · calm, reflective · license pending
 - **Spring In My Step** — Silent Partner · Pop · happy, bright · license pending
 - **Tropic** — Anno Domini Beats · Pop · relaxed, rhythmic · license pending
 - **Feel Nice** — Rick Steel · Reggae · happy, easygoing · license pending
 - **Strut Funk** — Dougie Wood · R&B & Soul · funky, upbeat · license pending
+- **The Morning After** — Bad Snacks · R&B & Soul · calm, groovy · license pending
+- **Sailing** — Telecasted · Rock · calm, coastal · license pending
+- **Summer of 1984** — RKVC · Rock · nostalgic, upbeat · license pending
 
 ## Attribution required
 

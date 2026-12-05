@@ -1,7 +1,7 @@
 {
   "version": 1,
   "source": "YouTube Audio Library and Pixabay Music",
-  "updated": "2026-11-19",
+  "updated": "2026-12-05",
   "local_root": "local",
   "categories": [
     {
@@ -74,6 +74,22 @@
     }
   ],
   "tracks": [
+    {
+      "status": "candidate",
+      "file": null,
+      "title": "Dreaming On (Instrumental)",
+      "artist": "NEFFEX",
+      "category": "alternative-punk",
+      "mood": "happy, energetic",
+      "duration_seconds": null,
+      "license": null,
+      "attribution_required": null,
+      "attribution_text": "",
+      "source_url": "https://www.youtube.com/audiolibrary",
+      "preview_url": "https://www.youtube.com/watch?v=o4JW3HVWsgg",
+      "downloaded": null,
+      "sha256": null
+    },
     {
       "status": "candidate",
       "file": null,
@@ -229,6 +245,22 @@
       "attribution_text": "",
       "source_url": "https://www.youtube.com/audiolibrary",
       "preview_url": "https://www.youtube.com/watch?v=BxBTmXlgcok",
+      "downloaded": null,
+      "sha256": null
+    },
+    {
+      "status": "candidate",
+      "file": null,
+      "title": "Next Steps",
+      "artist": "half.cool",
+      "category": "dance-electronic",
+      "mood": "happy, energetic",
+      "duration_seconds": null,
+      "license": null,
+      "attribution_required": null,
+      "attribution_text": "",
+      "source_url": "https://www.youtube.com/audiolibrary",
+      "preview_url": "https://www.youtube.com/watch?v=r3LcHE30fYs",
       "downloaded": null,
       "sha256": null
     },
@@ -411,6 +443,22 @@
     {
       "status": "candidate",
       "file": null,
+      "title": "Just Breathing (Instrumental)",
+      "artist": "NEFFEX",
+      "category": "pop",
+      "mood": "funky, rhythmic",
+      "duration_seconds": null,
+      "license": null,
+      "attribution_required": null,
+      "attribution_text": "",
+      "source_url": "https://www.youtube.com/audiolibrary",
+      "preview_url": "https://www.youtube.com/watch?v=ralHo8PGqf8",
+      "downloaded": null,
+      "sha256": null
+    },
+    {
+      "status": "candidate",
+      "file": null,
       "title": "Let's Go Home",
       "artist": "Jeremy Blake",
       "category": "pop",
@@ -485,6 +533,54 @@
       "attribution_text": "",
       "source_url": "https://www.youtube.com/audiolibrary",
       "preview_url": "https://www.youtube.com/watch?v=4cCB9irgvzk",
+      "downloaded": null,
+      "sha256": null
+    },
+    {
+      "status": "candidate",
+      "file": null,
+      "title": "The Morning After",
+      "artist": "Bad Snacks",
+      "category": "rnb-soul",
+      "mood": "calm, groovy",
+      "duration_seconds": null,
+      "license": null,
+      "attribution_required": null,
+      "attribution_text": "",
+      "source_url": "https://www.youtube.com/audiolibrary",
+      "preview_url": "https://www.youtube.com/watch?v=d_Oi2QxO1oA",
+      "downloaded": null,
+      "sha256": null
+    },
+    {
+      "status": "candidate",
+      "file": null,
+      "title": "Sailing",
+      "artist": "Telecasted",
+      "category": "rock",
+      "mood": "calm, coastal",
+      "duration_seconds": null,
+      "license": null,
+      "attribution_required": null,
+      "attribution_text": "",
+      "source_url": "https://www.youtube.com/audiolibrary",
+      "preview_url": "https://www.youtube.com/watch?v=gXJD3Bq0dL0",
+      "downloaded": null,
+      "sha256": null
+    },
+    {
+      "status": "candidate",
+      "file": null,
+      "title": "Summer of 1984",
+      "artist": "RKVC",
+      "category": "rock",
+      "mood": "nostalgic, upbeat",
+      "duration_seconds": null,
+      "license": null,
+      "attribution_required": null,
+      "attribution_text": "",
+      "source_url": "https://www.youtube.com/audiolibrary",
+      "preview_url": "https://www.youtube.com/watch?v=e12bvdXvQbs",
       "downloaded": null,
       "sha256": null
     }
