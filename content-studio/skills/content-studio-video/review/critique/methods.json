@@ -35,7 +35,7 @@
       "id": "score-objects",
       "script": "scripts/score_objects.py",
       "status": "supported",
-      "review": "Use the proof and master checkpoint modes to verify composite-part inventory coverage, temporal-candidate review, and the exact reviewed render. Rescore revised parts and actions against the same evidence."
+      "review": "Use proof and master checkpoints to verify composite-part inventory, 4.5-per-category scores in every 3D state/view cell, temporal candidates, and the exact reviewed render. Rescore revised parts and actions against the same evidence."
     },
     {
       "id": "scan-temporal",

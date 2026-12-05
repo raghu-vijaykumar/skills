@@ -13,6 +13,8 @@ For authored 2D, 2.5D, 3D, or hybrid hero motion, run the [object review loop](r
 
 For every new authored film, break composite heroes into visible construction parts and action states before proof scoring. Run `scan_temporal.py` over the exact encoded master and inspect each reported frame pop against adjacent frames. Reopen any 4.5 rating contradicted by the render, including weak silhouettes, detached anatomy, lost framing, surface shimmer, or implausible contact. Do not carry a passing rating forward merely because the source code or an earlier proof looked sound.
 
+For physical 3D parts, score every applicable category in each six-direction by five-state orbit frame. Keep the 18 detailed subaxes and native-speed diagnostics as independent gates; a good front view cannot conceal a weak back view or a failed contact state. The [object review loop](references/object-scoring.md) defines the score record.
+
 For rotating 3D parts near a floor, wall or water surface, run `check_sweep_clearance.py` with a source-traced swept radius, pivot, rotation axis and signed plane before accepting the orbit proof. Its conservative envelope catches collisions between sampled states; still inspect the exact narrated frame and native-speed action because a clearance calculation cannot judge surface quality or every mesh-to-mesh contact.
 
 For a new topic without a video reference, use the [real-world photo workflow](references/photo-reference.md). Compare photographed views with the rendered hero and score motion against separate evidence for the operation.

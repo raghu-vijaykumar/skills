@@ -167,13 +167,20 @@ class ObjectScoreTests(unittest.TestCase):
         requirement["views"].append("below")
         requirement["states"].append("recover")
         report = score_checkpoint(ledger, inventory, "proof", "proof-hash")
-        self.assertEqual(len(report["checkpoint"]["open_detailed"]["coin"]), 4 + 2 * (6 + 5) + 5)
+        self.assertEqual(len(report["checkpoint"]["open_detailed"]["coin"]), 4 + 2 * (6 + 5) + 5 + 3 * (6 * 5))
         row["candidate"]["detail"] = {category: {axis: 4.5 for axis in axes}
                                        for category, axes in DETAIL_AXES.items()}
         row["candidate"]["proof"] = {
             "views": {view: {"evidence": view + ".jpg", "observation": "Checked", "visibility": "clear"}
                       for view in requirement["views"]},
             "states": {state: {"evidence": state + ".jpg", "observation": "Checked", "visibility": "clear"}
+                       for state in requirement["states"]},
+            "frames": {state: {view: {"evidence": state + "-" + view + ".jpg",
+                                        "observation": "Viewed at this state and angle",
+                                        "visibility": "clear",
+                                        "scores": {category: 4.5 for category in
+                                                   ("construction", "surface", "shot", "animation")}}
+                               for view in requirement["views"]}
                        for state in requirement["states"]},
             "diagnostics": {check: {"result": "pass", "evidence": check + ".mp4",
                                    "observation": "Checked across motion"}
@@ -187,6 +194,14 @@ class ObjectScoreTests(unittest.TestCase):
         row["candidate"]["proof"]["diagnostics"]["intersection"]["result"] = "pass"
         row["candidate"]["proof"]["views"]["below"]["visibility"] = "occluded"
         self.assertIn("views.below: physical part is obscured",
+                      str(score_checkpoint(ledger, inventory, "proof", "proof-hash")["checkpoint"]["open_detailed"]))
+        row["candidate"]["proof"]["views"]["below"]["visibility"] = "clear"
+        row["candidate"]["proof"]["frames"]["contact"]["back"]["scores"]["surface"] = 4
+        self.assertIn("frames.contact.back.surface 4/5",
+                      str(score_checkpoint(ledger, inventory, "proof", "proof-hash")["checkpoint"]["open_detailed"]))
+        row["candidate"]["proof"]["frames"]["contact"]["back"]["scores"]["surface"] = 4.5
+        del row["candidate"]["proof"]["frames"]["act"]["left"]
+        self.assertIn("frames.act.left: missing rendered observation",
                       str(score_checkpoint(ledger, inventory, "proof", "proof-hash")["checkpoint"]["open_detailed"]))
 
     def test_incomplete_part_survey_stays_open_even_with_passing_listed_parts(self):

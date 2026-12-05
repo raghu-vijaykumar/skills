@@ -20,6 +20,13 @@ DETAIL_AXES = {
 PHYSICAL_VIEWS = frozenset(("front", "right", "back", "left", "above", "below"))
 
 
+def frame_categories(requirement):
+    """Keep each orbit frame accountable to the categories it can actually show."""
+    return ("construction", "surface", "shot", *(
+        [] if requirement.get("static") else ["animation"]), *(
+        ["reaction"] if requirement.get("reactive") else []))
+
+
 def group(values, axes):
     if not isinstance(values, dict) or set(values) != set(axes):
         raise ValueError(f"Expected scores for {', '.join(axes)}")
@@ -205,8 +212,7 @@ def score_checkpoint(ledger, inventory, stage, render_sha256, prior=None, tempor
         detail = candidate.get("detail") or {}
         proof = candidate.get("proof") or {}
         issues = []
-        for category in ("construction", "surface", "shot", *([] if requirement.get("static") else ["animation"]),
-                         *(["reaction"] if requirement.get("reactive") else [])):
+        for category in frame_categories(requirement):
             axes = DETAIL_AXES[category]
             try:
                 scores = group(detail.get(category), axes)
@@ -224,6 +230,25 @@ def score_checkpoint(ledger, inventory, stage, render_sha256, prior=None, tempor
                 if requirement.get("representation") == "physical3d" and record.get("visibility") != "clear":
                     issues.append(f"{kind}.{label}: physical part is obscured or visibility unverified")
         if requirement.get("representation") == "physical3d":
+            # Six separate view notes and five state notes do not prove that
+            # every part survives every camera/action combination. Gate the
+            # actual orbit grid cell by cell, then retain the 18 subaxis audit.
+            frames = proof.get("frames") or {}
+            for state in states:
+                for view in views:
+                    frame = (frames.get(state) or {}).get(view) or {}
+                    label = f"frames.{state}.{view}"
+                    if not all(has_text(frame.get(key)) for key in ("evidence", "observation")):
+                        issues.append(f"{label}: missing rendered observation")
+                    if frame.get("visibility") != "clear":
+                        issues.append(f"{label}: physical part is obscured or visibility unverified")
+                    try:
+                        scores = group(frame.get("scores"), frame_categories(requirement))
+                    except ValueError:
+                        issues.append(f"{label}: missing or invalid category scores")
+                    else:
+                        issues.extend(f"{label}.{category} {score}/5 below {PRODUCTION_MINIMUM}/5"
+                                      for category, score in scores.items() if score < PRODUCTION_MINIMUM)
             diagnostics = proof.get("diagnostics") or {}
             checks = ("intersection", "attachments", "camera_crop", *(
                 [] if requirement.get("static") else ["pivot_rotation", "contact_path"]), *(
