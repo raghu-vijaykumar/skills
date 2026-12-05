@@ -81,6 +81,8 @@ For contact and collision checks, record a part pair and its expected relationsh
 
 For Blender-built rigs, use [mesh-contact-audit](../../../animation/engineering-3d/references/headless-preview.md#mesh-contact-audit) on the entire intended-contact range. It checks evaluated skin deformation, the named vertex group, target-surface triangle crossings and gap frames. Treat normal-side results on an open target as candidates; do not convert a passing wrist target into a hand-contact score. Keep `diagnostics.contact_path` open until the geometry report and the actual narrated frames agree.
 
+For a hand driving a moving prop, also trace the visible palm or finger contact patch and the prop's center in world coordinates at every action state. Verify that the patch travels with the prop, stays on the intended working face, and shows the required push, grip or pressure. A nearest-vertex gap can pass when a fingertip merely skims an edge while the hand and prop tell different stories. Record that as a visual action failure even if the mesh-contact audit passes, then retest the complete connected arm and the resulting environmental response in the rendered shot.
+
 ## Evidence and revision
 
 For each object, record the time range, a crop or still, a motion trace or playback where applicable, and one concrete observation for each side. Fill the scores after review. For every deficit, name the exact change and the render state that verifies it. Retest the same actor against the same reference rating. Keep the appearance and motion totals separate and show any lower axis even when a total improves.
