@@ -13,3 +13,13 @@ blender --background --factory-startup --python-exit-code 1 --python scripts/hea
 - Repeat `--frame` for representative states. Use `--range 20 49` for a short continuous segment when reviewing the action at the scene’s frame rate with FFmpeg. The range includes both endpoints.
 - Inspect `preview.json` for Blender version, engine, frame rate, dimensions, input and rendered file hashes, first-frame time, later-frame median, and sample sizes. Budget working storage for one shot or batch at a time when a whole film’s decoded image sequence would take too much space.
 - Review the generated pictures for contact, clearance, readability, and accurate motion. Compare equivalent states using [video critique](../../../review/critique/SKILL.md), then check the narrated master.
+
+## Mesh contact audit
+
+For a rigged mesh part that should touch a separate mesh, use the same `make_scene(spec, spec_dir)` builder and inspect **every frame** of the expected contact range. The actor mesh needs a named vertex group for the relevant part. The target must be a mesh. Add `--dependency` for every imported GLB, texture and helper Python file so the report fingerprints the proof inputs.
+
+```powershell
+blender --background --factory-startup --python-exit-code 1 --python scripts/audit_mesh_contact.py -- --builder <project-builder.py> --input <scene.json> --dependency <part.glb> --actor <rigged-mesh> --vertex-group <hand-or-foot-group> --target <target-mesh> --start 133 --end 194 --contact-required --out <new-contact-audit.json>
+```
+
+The JSON reports each frame's nearest vertex gap, normal-side penetration *candidates*, mesh triangle overlaps and whether the target is a closed surface. A triangle overlap can be a crossing or intentional tangent contact, even when the target is open. A normal-side distance alone is not proof of penetration on an open or inconsistently oriented mesh. A `--contact-required` range is open if any frame loses contact beyond `--contact-gap-mm` (default 5 mm), has a suspected overlap beyond `--penetration-mm` (default 2 mm), or the target is not closed. Exit code `2` means the audit remains open. Use `--minimum-weight` to restrict the vertex group when needed. This is a geometry diagnostic, not a realism score: check the native-speed render for finger anatomy, pressure, believable deformation and environmental response, then repeat on the exact delivered master.

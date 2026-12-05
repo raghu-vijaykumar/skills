@@ -9,4 +9,6 @@ Use the [code-first 3D workflow](references/code-first-explainer.md) for a mecha
 
 Run [headless previews and benchmarks](references/headless-preview.md) against an authored scene or the assembly builder. Choose start, action, and result frames to check the intended components, then use the actual render timings and frame sizes in the production plan.
 
+For a rigged hand, foot, wheel, hull or other mesh expected to touch another mesh, run the [full-frame mesh contact audit](references/headless-preview.md#mesh-contact-audit) on the same builder and action range. A good wrist target or isolated still cannot prove surface contact. Treat triangle overlaps and open/non-manifold targets as review failures; inspect the rendered interaction before scoring it.
+
 Before production edits, complete the mandatory `content-studio-workflow` precheck with the selected method, exact script, output, estimate, fallback, and review criterion. Use `scripts/model_assets.py` to import approved geometry and `scripts/engineering_blender.py` for assembly separation and supported events from `scripts/engineering_timeline.py`. Author project-specific `bpy` code for other motion and validate its headless render separately. The CPU example uses illustrative geometry. Preview the hero and detail ranges, then verify the narrated delivery render.
