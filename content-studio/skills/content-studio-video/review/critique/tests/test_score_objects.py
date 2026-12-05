@@ -10,7 +10,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from score_objects import assess, retest_checklist, score_checkpoint, summarize
+from score_objects import DETAIL_AXES, assess, retest_checklist, score_checkpoint, summarize
 
 
 class ObjectScoreTests(unittest.TestCase):
@@ -101,6 +101,89 @@ class ObjectScoreTests(unittest.TestCase):
             score_checkpoint(ledger, {"ids": ["coin", "coin.turn"]}, "proof", "proof-hash")
         with self.assertRaisesRegex(ValueError, "SHA-256"):
             score_checkpoint(ledger, {"ids": ["coin"]}, "master", "different-hash")
+
+    def test_composite_parts_and_exact_master_temporal_candidates(self):
+        parent = self.row()
+        part_a = copy.deepcopy(parent)
+        part_a["id"] = "coin.face"
+        part_b = copy.deepcopy(parent)
+        part_b["id"] = "coin.rim"
+        for row in (parent, part_a, part_b):
+            row["candidate"]["appearance"] = {"form": 4.5, "material": 4.5, "staging": 4.5}
+            row["candidate"]["motion"] = {"mechanics": 4.5, "timing": 4.5, "continuity": 4.5}
+        ledger = {"objects": [parent, part_a, part_b], "render_sha256": "proof-hash"}
+        inventory = {"ids": ["coin", "coin.face", "coin.rim"],
+                     "assemblies": [{"id": "coin", "parts": ["coin.face", "coin.rim"]}],
+                     "temporal_review_required": True}
+        self.assertTrue(score_checkpoint(ledger, inventory, "proof", "proof-hash")["checkpoint"]["ready"])
+        audit = {"render_sha256": "proof-hash", "candidates": [{"frame": 13}]}
+        with self.assertRaisesRegex(ValueError, "temporal scan"):
+            score_checkpoint(ledger, inventory, "master", "proof-hash")
+        open_report = score_checkpoint(ledger, inventory, "master", "proof-hash", temporal_audit=audit)
+        self.assertEqual(open_report["checkpoint"]["open_temporal_frames"], [13])
+        self.assertFalse(open_report["checkpoint"]["ready"])
+        ledger["temporal_reviews"] = [{"frame": 13, "status": "false_positive",
+                                       "observation": "Intentional cutaway flash", "evidence": "frame-13.png"}]
+        self.assertTrue(score_checkpoint(ledger, inventory, "master", "proof-hash", temporal_audit=audit)["checkpoint"]["ready"])
+        inventory["assemblies"][0]["parts"].append("coin.edge")
+        with self.assertRaisesRegex(ValueError, "declared part"):
+            score_checkpoint(ledger, inventory, "proof", "proof-hash")
+
+    def test_detailed_physical_review_cannot_hide_a_weak_subaxis_or_missing_view(self):
+        row = self.row()
+        row["candidate"]["appearance"] = {"form": 5, "material": 5, "staging": 5}
+        row["candidate"]["motion"] = {"mechanics": 5, "timing": 5, "continuity": 5}
+        row["candidate"]["detail"] = {
+            category: {axis: 4.5 for axis in axes}
+            for category, axes in DETAIL_AXES.items()
+        }
+        row["candidate"]["detail"]["construction"]["silhouette"] = 4
+        row["candidate"]["proof"] = {"views": {"front": {"evidence": "front.png", "observation": "Visible"}},
+                                     "states": {"contact": {"evidence": "contact.mp4", "observation": "Connected"}}}
+        inventory = {"ids": ["coin"], "require_detailed_reviews": True,
+                     "detailed_reviews": [{"id": "coin", "views": ["front", "rear"],
+                                           "states": ["contact"], "reactive": True}]}
+        ledger = {"objects": [row], "render_sha256": "master-hash"}
+        report = score_checkpoint(ledger, inventory, "master", "master-hash")
+        self.assertFalse(report["checkpoint"]["ready"])
+        self.assertIn("construction.silhouette 4/5", str(report["checkpoint"]["open_detailed"]))
+        self.assertIn("views.rear", str(report["checkpoint"]["open_detailed"]))
+        row["candidate"]["detail"]["construction"]["silhouette"] = 4.5
+        row["candidate"]["proof"]["views"]["rear"] = {"evidence": "rear.png", "observation": "Visible"}
+        self.assertTrue(score_checkpoint(ledger, inventory, "master", "master-hash")["checkpoint"]["ready"])
+
+    def test_physical_3d_requires_six_views_and_five_states(self):
+        row = self.row()
+        row["candidate"]["appearance"] = {"form": 4.5, "material": 4.5, "staging": 4.5}
+        row["candidate"]["motion"] = {"mechanics": 4.5, "timing": 4.5, "continuity": 4.5}
+        ledger = {"objects": [row], "render_sha256": "proof-hash"}
+        requirement = {"id": "coin", "representation": "physical3d",
+                       "views": ["front", "right", "back", "left", "above"],
+                       "states": ["rest", "act", "contact", "settle"]}
+        inventory = {"ids": ["coin"], "require_detailed_reviews": True,
+                     "detailed_reviews": [requirement]}
+        with self.assertRaisesRegex(ValueError, "six directions and five action states"):
+            score_checkpoint(ledger, inventory, "proof", "proof-hash")
+        requirement["views"].append("below")
+        requirement["states"].append("recover")
+        report = score_checkpoint(ledger, inventory, "proof", "proof-hash")
+        self.assertEqual(len(report["checkpoint"]["open_detailed"]["coin"]), 4 + 6 + 5 + 5)
+        row["candidate"]["detail"] = {category: {axis: 4.5 for axis in axes}
+                                       for category, axes in DETAIL_AXES.items()}
+        row["candidate"]["proof"] = {
+            "views": {view: {"evidence": view + ".jpg", "observation": "Checked"}
+                      for view in requirement["views"]},
+            "states": {state: {"evidence": state + ".jpg", "observation": "Checked"}
+                       for state in requirement["states"]},
+            "diagnostics": {check: {"result": "pass", "evidence": check + ".mp4",
+                                   "observation": "Checked across motion"}
+                            for check in ("intersection", "attachments", "camera_crop",
+                                          "pivot_rotation", "contact_path")},
+        }
+        self.assertTrue(score_checkpoint(ledger, inventory, "proof", "proof-hash")["checkpoint"]["ready"])
+        row["candidate"]["proof"]["diagnostics"]["intersection"]["result"] = "fail"
+        self.assertIn("diagnostics.intersection",
+                      str(score_checkpoint(ledger, inventory, "proof", "proof-hash")["checkpoint"]["open_detailed"]))
 
     def test_production_floor_applies_even_when_a_low_reference_is_exceeded(self):
         row = self.row()

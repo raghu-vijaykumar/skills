@@ -51,6 +51,23 @@ function cleanup(workspace) {
   if(!resolved.startsWith(root+path.sep) || fs.lstatSync(resolved).isSymbolicLink()) throw new Error('Unsafe test cleanup');
   fs.rmSync(resolved,{recursive:true,force:true});
 }
+function writeDetailedReviewGate(draft,scores) {
+  const research=path.join(draft,'research');
+  const inventoryFile=path.join(research,'object-inventory.json');
+  const inventory=JSON.parse(fs.readFileSync(inventoryFile,'utf8'));
+  inventory.require_detailed_reviews=true;
+  inventory.temporal_review_required=true;
+  inventory.detailed_reviews=inventory.ids.map(id=>({id,views:['front'],states:['held'],static:true}));
+  fs.writeFileSync(inventoryFile,JSON.stringify(inventory));
+  scores.checkpoint.detailed_required=true;
+  scores.checkpoint.temporal_required=true;
+  scores.checkpoint.open_detailed={};
+  scores.checkpoint.open_temporal_frames=[];
+  fs.writeFileSync(path.join(research,'master-object-scores.json'),JSON.stringify(scores));
+  fs.writeFileSync(path.join(research,'temporal-audit.json'),JSON.stringify({
+    render_sha256:sha256(path.join(draft,'video.mp4')),candidates:[],frames_decoded:7200,
+  }));
+}
 function writeChecklist(draft, mutate = null) {
   const items=Array.from({length:17},(_,index)=>({
     id:`C${String(index+1).padStart(2,'0')}`,
@@ -154,6 +171,8 @@ test('cinematic approval rejects missing, incomplete, stale and short review evi
     assert.throws(approve,/at least four minutes/);
     trace.inputs.master.video_seconds=240;
     write(traceFile,trace);
+    assert.throws(approve,/detailed part, view, action and temporal reviews/);
+    writeDetailedReviewGate(draft,scores);
     approve();
     assert.equal(verifyPackage(draft,'001-test').files.objectScores,scoresFile);
     fs.appendFileSync(scoresFile,'\n');
@@ -197,6 +216,8 @@ test('Revise Labs Remotion Shorts require resolved object scores for the exact m
     assert.throws(approve,/4\.5\/5 on every applicable axis/);
     candidate.motion.timing=4.5;
     writeScores();
+    assert.throws(approve,/detailed part, view, action and temporal reviews/);
+    writeDetailedReviewGate(draft,{checkpoint,objects});
     assert.equal(approve().files.objectScores,sha256(file));
   } finally {cleanup(workspace);}
 });
@@ -255,6 +276,7 @@ test('Remotion package uses the same approval gate and shared dry-run publisher'
     scores.objects[0].candidate.appearance={form:4.5,material:4.5,staging:4.5};
     fs.writeFileSync(scoresFile,JSON.stringify(scores));
     assert.throws(()=>verifyPackage(draft,'001-test'),/objectScores changed since package approval/);
+    writeDetailedReviewGate(draft,scores);
     approvePackage(draft,'001-test','Reviewed Remotion master and package');
     assert.ok(verifyPackage(draft,'001-test').files.objectScores);
     assert.match(sourceRevision(channel,draft),/^approved:[a-f0-9]{64}$/);

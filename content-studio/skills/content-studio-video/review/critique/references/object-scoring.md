@@ -6,12 +6,32 @@ Give every visible actor a stable ID in the source inventory. Include hero objec
 
 Content Studio requires **at least 4.5/5 on every applicable appearance and motion axis** for each authored object and distinct action at the proof and exact-master checkpoints. Score each inventoried part separately. A strong score on another axis, a strong hero elsewhere in the shot, or a weak reference cannot close a lower score. Use 4.5 when the whole action or detail is convincing at delivery size and any remaining polish has no effect on readability or physical credibility. Record the exact flaw, change the asset or its staging, and retest it on the rendered evidence. Use an unscored motion category only for genuinely static objects. Keep unresolved findings visible at handoff.
 
+A numeric score is a reviewer judgment, not an automated image-quality measurement. A composite object needs a construction inventory. For example, a boat includes hull silhouette, bow, stern, gunwale, deck, keel, mast seat, rigging, sail and water contact; the whole boat also needs a separate wide-view readability check. A person needs attached arm, wrist, hand, fingers and a credible body or point-of-view crop. Rate the interaction in close and wide views. Do not reuse a single 4.5 score across views where its visibility or anatomy changes. A generic observation or a source-code assertion cannot establish a score. If a creator reports a visible defect, reopen the affected rating and package gate immediately.
+
+For each physical 3D part, set `representation: "physical3d"` in its `detailed_reviews` requirement. The checkpoint then requires six rendered directions (`front`, `right`, `back`, `left`, `above`, `below`) and at least five distinct action states. Record what is visible in each proof, including internal cutaways when a solid outer shell hides a part. The script verifies coverage and score thresholds; the reviewer must judge the actual frames and cannot equate a filled record with visual quality.
+
+Score these independent categories for every applicable part or action, each axis from 1 to 5 in half-point steps. A score under 4.5 keeps the film open:
+
+| Category | Independent axes | What the review should inspect |
+| --- | --- | --- |
+| Construction | silhouette, proportions, assembly, clearance | Recognizable shape from six directions; connected subparts; no unintended intersections or floating gaps at five action states. |
+| Surface | material, lighting, depth | Credible texture, shading and volume at delivery size; no plastic stand-ins for wood, skin, metal or water. |
+| Animation | kinematics, rotation, contact, timing, stability | Path and pivot, speed/direction, physical touch, narration cue and recovery; no flicker, snapping or aliasing at native cadence. |
+| Shot | framing, continuity, context | The camera reveals the named mechanism and keeps the same object identifiable across a cut; anatomy and scale hold in wide and close views. |
+| Reaction, when applicable | environment, atmosphere, coupling | Water responds where a hull or rotor moves; fire illuminates nearby surfaces; particles, haze and background support the causal event without hiding it. |
+
+Inspect an isolated orbit, the native-speed action clip and the full narrated frame. A bounding-box overlap can nominate a possible collision but cannot establish a mesh intersection or a visually acceptable contact. Record the exact time, affected part, viewpoint and evidence for any unresolved collision, water/fire response, or atmosphere problem. Keep that part open until the changed render demonstrates the fix.
+
+For a `physical3d` requirement, the candidate proof also needs independent `diagnostics` records for `intersection`, `attachments`, `camera_crop`, and, when moving, `pivot_rotation` and `contact_path`. A reactive object additionally needs `environment_coupling`. Each record has `result: "pass"`, `evidence`, and a specific `observation`; a failed or missing record keeps the checkpoint open. Use contact crops and native-speed playback for these records. A written pass without inspecting the actual rendered evidence is invalid.
+
 ## Production checkpoints
 
 1. **Storyboard.** Save an inventory of stable hero, moving-part, and action IDs. Record the reference and expected start, action, contact and settled states for each. Use separate IDs for independent joints, rotors, layers, or repeated actions with different cues. Name inherited motion under its parent. Use traceable real images for physical objects and people, including stylized treatments. For fictional designs or schematics, record visual sources for real features and use the reviewed design or documented behavior to define the comparison target.
+   Declare `assemblies` with the parent ID and at least two part IDs for composite heroes. Include separate inventory IDs for close and wide appearances, camera handoffs, and physical contacts that can fail independently. Identify each shot where the part appears and record its frame range.
 2. **Proof.** Inspect isolated assets at matching angles, then watch the full action in the narrated composition at delivery size. Score all in-scope IDs and save the report and retests. For 2D, inspect contours, anatomy, rig joints and overlaps. For 2.5D, inspect layer depth, parallax, masks and edge reveals through the camera move. For 3D, inspect pivots, contact, clearance, occlusion and surface response. All three use the same six axes.
 3. **Fix and rescore.** For each gap, record the ID, time or cue, observed problem, proposed source-level change and what visible result would pass. Within the approved plan, compare the smallest useful rerender with the previous cut and the original benchmark. Watch at normal speed and step through the entire affected action at native cadence. Keep the better version and repeat within the plan's iteration budget. Bring unresolved evidence, regressions or exhausted retries to the existing human review checkpoint with the last comparison and open fix.
 4. **Exact master.** Run the same scorer on the encoded export with the full delivery inventory. Compare intersecting IDs with the latest comparable proof or master report, check cue sync and seams, and rescore from the master frames. Report individual scores, changes and remaining issues alongside the package scorecard. A short proof covers its own inventory only.
+   Run `python scripts/scan_temporal.py --render final.mp4 --out temporal.json`. It checks every decoded frame for one-frame local changes that return to their earlier appearance. Inspect each candidate in its full shot and a detail crop. Fix actual flicker and rescan the new exact master. In the ledger, record `temporal_reviews` for intentional or false-positive candidates with frame, observation and evidence. Do not clear a candidate by calling a real defect intentional. Also inspect slower shimmer, collision and disappearing parts at normal speed; the scanner does not detect every visual defect.
 
 In the precheck, name `score-objects`, its exact checkpoint commands, output paths and acceptance criteria. Put the score report, retest checklist and source/previous/current evidence in the approved step outputs. At scene proof and exact-master human review, show those files and any unresolved issues.
 
@@ -29,6 +49,26 @@ Use the same criteria and viewing conditions on both sides. Match the scale, act
 | Motion · continuity | Identity, pose, depth and lighting through occlusion, camera movement, handoffs and cuts. |
 
 Rate each axis from 1 to 5 in half-point increments. Use **1** for a placeholder or hard-to-read action, **2** for a recognizable but simplified study, **3** for solid authored work, **4** for polished work with a visible area to improve, and **5** for exceptional clarity and craft at the intended viewing size. Calibrate to the object and style. A technical schematic can score highly by explaining its mechanism clearly. A photorealistic reference calls for convincing surface and depth even if the new assets use a different design.
+
+### Detailed visual review for new films
+
+Use the six legacy axes as a summary and independently rate the following detailed axes for each part and shot. **Every applicable detailed axis must reach 4.5/5.** Do not average categories to pass a weak axis. If the film aims for physical realism, a stylized but recognizable placeholder cannot receive 4.5 for silhouette, surface or depth. Mark an uninspected view or action open instead of filling a generic high score.
+
+| Category | Independent axes | What a 4.5 requires |
+| --- | --- | --- |
+| Construction | silhouette, proportions, assembly | Recognizable from the required angles; subparts have credible size, attachment and clearance. |
+| Surface | material, lighting, depth | Finish responds to light, has readable depth and belongs in the same physical scene. |
+| Animation | kinematics, contact, timing | Correct pivot and rotation, no penetration or detached limb, and action lands on the spoken cue. Static parts omit this category only when declared static. |
+| Shot | framing, continuity, context | The part is large enough when named, maintains identity through cuts and contributes to the teaching action. |
+| Reaction | environment, atmosphere | Water, fire, smoke, shadow or other surrounding material responds to the action; the setting remains coherent. Require this category for reactive objects and scene actors. |
+
+For code-built 3D objects, render an isolated orbit at front, back, left, right, above and below when those surfaces can appear in the film. Render rest, onset, contact, maximum travel and settled states through each independently moving part. Use a fixed camera first, then the authored camera. Record pivot, rotation direction, clearance, occlusion and collision observations. Capture a separate view of environmental response such as wake around a moving hull or disturbed water downstream of a rotor. Score the atmosphere as a scene actor, including spatial depth, light direction, background continuity and whether the reaction shares the object's clock. These proofs supplement the narrated master and must be rechecked there.
+
+Set `require_detailed_reviews` in the inventory and add one `detailed_reviews` entry for each inventoried ID. Each entry names `id`, required `views` and `states`, plus `static` or `reactive` when applicable. Put `detail` category scores and `proof.views`/`proof.states` records with evidence and concrete rendered observations in the candidate ledger. The checkpoint lists every missing view, state and low axis under `open_detailed`. A new render invalidates old proof when geometry, lighting, motion or camera changes.
+
+The `orbit-proof` method expects a project audit composition that accepts `objectId`, `seconds`, `angle`, `elevation`, `target` and `distance` as input props. Use a manifest containing `assets` with stable `id`, `target`, `distance` and at least five named `states` for moving objects. Run `node scripts/render_orbit_proofs.mjs --project <project-root> --entry <draft/entry.tsx> --composition <audit-composition-id> --manifest <orbit-manifest.json> --out <new-proof-folder>`. It renders six directions per state and writes `proof-index.json`. These views show surfaces and assembly; inspect the action at native frame cadence separately. The project should expose each moving part on its own in the audit composition when the whole-scene view hides it.
+
+For contact and collision checks, record a part pair and its expected relationship before rendering. Check world-space separation or intended intersection through the complete motion sweep and at intermediate times near impact, then inspect the same contact in the rendered frames. Bounding boxes are only a broad phase: a box overlap can be harmless, and a plausible silhouette can still conceal mesh penetration. An unexplained intersection, detached actuator, broken pivot or missing environmental reaction holds the object score regardless of the numerical average.
 
 ## Evidence and revision
 
@@ -55,11 +95,12 @@ python scripts/score_objects.py --ledger revised-objects.json --previous scores.
 
 The JSON has an `objects` list. Each row has a stable `id`, `reference` and `candidate` (or `null` for an absent candidate), and a `revision` with a retest for any deficit. Each complete side has `evidence`, `observation`, `appearance` with `form`, `material` and `staging`, and `motion` with `mechanics`, `timing` and `continuity`. Use `motion: null` on both sides for an intentionally static prop. Use `review_note` with a `revision` to keep a material open problem visible regardless of the scores. If the part is too obscured to score or has yet to be inspected, pair the note with `candidate: null`. The script summarizes reviewer-assigned scores. Reference-only comparisons stay relative. Both production checkpoints apply the 4.5/5 floor and report the below-floor axes separately.
 
-For a production checkpoint, add the storyboard inventory as JSON, for example `{"ids":["cooler-lift","bracket-fan-spin","far-fan-spin"]}`. Record the reviewed render's SHA-256 in the ledger's top-level `render_sha256`. Run the scorer on each proof or master file.
+For a production checkpoint, add the storyboard inventory as JSON, for example `{"ids":["cooler","cooler-bracket","cooler-fan","fan-spin"],"assemblies":[{"id":"cooler","parts":["cooler-bracket","cooler-fan"]}],"temporal_review_required":true}`. Record the reviewed render's SHA-256 in the ledger's top-level `render_sha256`. Run the scorer on each proof or master file. Set `temporal_review_required` for new authored films.
 
 ```text
 python scripts/score_objects.py --checkpoint proof --inventory proof-parts.json --render proof.mp4 --ledger proof-objects.json --out proof-scores.json --retests proof-retests.md
-python scripts/score_objects.py --checkpoint master --inventory master-parts.json --render final.mp4 --ledger master-objects.json --previous proof-scores.json --out master-scores.json --retests master-retests.md
+python scripts/scan_temporal.py --render final.mp4 --out temporal.json
+python scripts/score_objects.py --checkpoint master --inventory master-parts.json --render final.mp4 --temporal-audit temporal.json --ledger master-objects.json --previous proof-scores.json --out master-scores.json --retests master-retests.md
 ```
 
 Use a new output path for each pass. The checkpoint rejects omitted inventory IDs and a mismatched render hash. A valid report with open parts or regressions exits with code `2` and still writes the report and checklist. Keep comparably reviewed axes stable across passes. The report carries an unresolved regression target into the next retry, even if the new score still meets the original benchmark. When a deliberate tradeoff requires human review, surface both versions and the open finding in the checkpoint evidence.

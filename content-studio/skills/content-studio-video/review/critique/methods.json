@@ -35,7 +35,19 @@
       "id": "score-objects",
       "script": "scripts/score_objects.py",
       "status": "supported",
-      "review": "Use the proof and master checkpoint modes to verify inventory coverage and the exact reviewed render. Rescore revised parts and actions against the same evidence."
+      "review": "Use the proof and master checkpoint modes to verify composite-part inventory coverage, temporal-candidate review, and the exact reviewed render. Rescore revised parts and actions against the same evidence."
+    },
+    {
+      "id": "scan-temporal",
+      "script": "scripts/scan_temporal.py",
+      "status": "supported",
+      "review": "Flag local one-frame picture pops on every decoded frame. Inspect each candidate in the surrounding shot and rescan the repaired exact master."
+    },
+    {
+      "id": "orbit-proof",
+      "script": "scripts/render_orbit_proofs.mjs",
+      "status": "supported",
+      "review": "Render six directions at five named action states from a project audit composition, then inspect construction, contact and clearance."
     },
     {
       "id": "compare-actor",

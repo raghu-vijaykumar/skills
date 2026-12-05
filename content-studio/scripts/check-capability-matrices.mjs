@@ -21,7 +21,8 @@ const expectedUnsupported = new Set([
 // The long-cut leaf contributes two reviewed methods; published Video Insights adds three.
 // The documentary route adds four independently callable setup, scaffold,
 // narration and render methods with a reviewed capability matrix.
-const expectedMethodCount = 178;
+// Keep the audited catalogue total aligned with the two new critique methods.
+const expectedMethodCount = 180;
 const expectedMatrixCount = 56;
 
 const skills = discoverSkills(path.join(root, 'content-studio', 'skills'))

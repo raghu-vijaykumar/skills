@@ -45,6 +45,7 @@ export function packageFiles(draft, id, {requireCurrentObjectReview = false} = {
   const review = {
     objectInventory: path.join(draft, 'research', 'object-inventory.json'),
     objectScores: path.join(draft, 'research', 'master-object-scores.json'),
+    temporalAudit: path.join(draft, 'research', 'temporal-audit.json'),
     frameTrace: path.join(draft, '.content-studio', 'critique', 'master', 'frame-trace.json'),
   };
   const manifest = readJson(path.join(draft, 'draft.json'));
@@ -110,7 +111,8 @@ function validateObjectReview(files, format, kind, {requireCurrentObjectReview, 
   // The technical inspector and upload dry run cannot stand in for an object review.
   if (!files.objectInventory || !files.objectScores || !files.frameTrace)
     throw new Error(`${kind} video needs an object inventory, exact-master object scores, and a full frame trace`);
-  const inventory = readJson(files.objectInventory).ids;
+  const inventoryDocument = readJson(files.objectInventory);
+  const inventory = inventoryDocument.ids;
   const scores = readJson(files.objectScores);
   const trace = readJson(files.frameTrace);
   const master = sha256(files.master);
@@ -144,6 +146,20 @@ function validateObjectReview(files, format, kind, {requireCurrentObjectReview, 
       ((reference?.motion !== null || candidate?.motion !== null) &&
         !meetsFloor(candidate?.motion, ['mechanics', 'timing', 'continuity']))))
       throw new Error(`${kind} object review requires at least ${minimum}/5 on every applicable axis`);
+  }
+  if (requireCurrentObjectReview && !approvedObjectScores) {
+    // New approvals require the component, shot and exact-master temporal gates.
+    if (!inventoryDocument.require_detailed_reviews || !inventoryDocument.temporal_review_required ||
+        !Array.isArray(inventoryDocument.detailed_reviews) ||
+        new Set(inventoryDocument.detailed_reviews.map(({id}) => id)).size !== inventory.length ||
+        !inventoryDocument.detailed_reviews.every(({id}) => inventory.includes(id)) ||
+        scores.checkpoint.detailed_required !== true || scores.checkpoint.temporal_required !== true ||
+        !scores.checkpoint.open_detailed || Object.keys(scores.checkpoint.open_detailed).length ||
+        !Array.isArray(scores.checkpoint.open_temporal_frames) ||
+        scores.checkpoint.open_temporal_frames.length)
+      throw new Error(`${kind} needs resolved detailed part, view, action and temporal reviews`);
+    if (!files.temporalAudit || readJson(files.temporalAudit).render_sha256 !== master)
+      throw new Error(`${kind} needs a temporal scan of the exact master`);
   }
 }
 export function validateChecklist(draft, phase = 'pre_publish') {

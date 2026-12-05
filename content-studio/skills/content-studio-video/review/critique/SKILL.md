@@ -11,6 +11,8 @@ For a dense, narrated reconstruction, use the [full reconstruction checklist](re
 
 For authored 2D, 2.5D, 3D, or hybrid hero motion, run the [object review loop](references/object-scoring.md#production-checkpoints) on the scene proof and exact master. Track each hero, independently moving part and distinct action from the storyboard. Score form, material, and staging separately from mechanics, timing, and continuity. Fix the smallest affected range, rerender, and rescore against the same evidence.
 
+For every new authored film, break composite heroes into visible construction parts and action states before proof scoring. Run `scan_temporal.py` over the exact encoded master and inspect each reported frame pop against adjacent frames. Reopen any 4.5 rating contradicted by the render, including weak silhouettes, detached anatomy, lost framing, surface shimmer, or implausible contact. Do not carry a passing rating forward merely because the source code or an earlier proof looked sound.
+
 For a new topic without a video reference, use the [real-world photo workflow](references/photo-reference.md). Compare photographed views with the rendered hero and score motion against separate evidence for the operation.
 
 For 3D explainers, use the [3D review checkpoints](../../animation/engineering-3d/references/code-first-explainer.md#critique-a-3d-render). Match a real device view for physical fidelity and the same teaching action for motion. Compare fixed-camera component proofs before judging the narrated camera move and record a code-level fix and retest for each deficit.

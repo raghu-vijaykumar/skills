@@ -10,6 +10,14 @@ APPEARANCE = ("form", "material", "staging")
 MOTION = ("mechanics", "timing", "continuity")
 DOCUMENTED_MOTION = ("photo-sequence", "documented-mechanism", "measured-capture")
 PRODUCTION_MINIMUM = 4.5
+DETAIL_AXES = {
+    "construction": ("silhouette", "proportions", "assembly", "clearance"),
+    "surface": ("material", "lighting", "depth"),
+    "animation": ("kinematics", "rotation", "contact", "timing", "stability"),
+    "shot": ("framing", "continuity", "context"),
+    "reaction": ("environment", "atmosphere", "coupling"),
+}
+PHYSICAL_VIEWS = frozenset(("front", "right", "back", "left", "above", "below"))
 
 
 def group(values, axes):
@@ -149,7 +157,7 @@ def summarize(ledger, prior=None, minimum_axis_score=None):
                                            for status in statuses}}
 
 
-def score_checkpoint(ledger, inventory, stage, render_sha256, prior=None):
+def score_checkpoint(ledger, inventory, stage, render_sha256, prior=None, temporal_audit=None):
     ids = inventory["ids"]
     if not isinstance(ids, list) or not ids or not all(has_text(name) for name in ids):
         raise ValueError("Supply a nonempty inventory of part or action IDs")
@@ -158,8 +166,84 @@ def score_checkpoint(ledger, inventory, stage, render_sha256, prior=None):
     missing = sorted(set(ids) - {row["id"] for row in ledger["objects"]})
     if missing:
         raise ValueError(f"Missing inventory reviews: {', '.join(missing)}")
+    for assembly in inventory.get("assemblies", []):
+        parent = assembly.get("id")
+        parts = assembly.get("parts")
+        if parent not in ids or not isinstance(parts, list) or len(parts) < 2 or any(
+            not has_text(part) or part == parent for part in parts
+        ):
+            raise ValueError("Each assembly needs a scored parent and at least two distinct part IDs")
+        if len(parts) != len(set(parts)) or any(part not in ids for part in parts):
+            raise ValueError(f"{parent}: score every declared part in the inventory")
     if ledger.get("render_sha256") != render_sha256:
         raise ValueError("Ledger SHA-256 must match the reviewed render")
+
+    # Detailed 3D reviews are independently gated so a good overall rating cannot hide a weak part.
+    detailed_open = {}
+    requirements = inventory.get("detailed_reviews", [])
+    if inventory.get("require_detailed_reviews") and {row.get("id") for row in requirements} != set(ids):
+        raise ValueError("Supply detailed review requirements for every inventory ID")
+    by_id = {row["id"]: row for row in ledger["objects"]}
+    for requirement in requirements:
+        name = requirement.get("id")
+        if name not in ids:
+            raise ValueError(f"Detailed review ID is not in the inventory: {name}")
+        views = requirement.get("views")
+        states = requirement.get("states")
+        if not isinstance(views, list) or not views or not isinstance(states, list) or not states:
+            raise ValueError(f"{name}: declare review views and action states")
+        if len(views) != len(set(views)) or len(states) != len(set(states)):
+            raise ValueError(f"{name}: review views and states must be distinct")
+        if requirement.get("representation") == "physical3d" and (
+            not PHYSICAL_VIEWS.issubset(views) or len(states) < 5
+        ):
+            raise ValueError(f"{name}: physical 3D parts need six directions and five action states")
+        candidate = by_id[name].get("candidate") or {}
+        detail = candidate.get("detail") or {}
+        proof = candidate.get("proof") or {}
+        issues = []
+        for category in ("construction", "surface", "shot", *([] if requirement.get("static") else ["animation"]),
+                         *(["reaction"] if requirement.get("reactive") else [])):
+            axes = DETAIL_AXES[category]
+            try:
+                scores = group(detail.get(category), axes)
+            except ValueError:
+                issues.append(f"{category}: missing or invalid independent axis scores")
+                continue
+            issues.extend(f"{category}.{axis} {score}/5 below {PRODUCTION_MINIMUM}/5"
+                          for axis, score in scores.items() if score < PRODUCTION_MINIMUM)
+        for kind, expected in (("views", views), ("states", states)):
+            records = proof.get(kind) or {}
+            for label in expected:
+                record = records.get(label) or {}
+                if not all(has_text(record.get(key)) for key in ("evidence", "observation")):
+                    issues.append(f"{kind}.{label}: missing rendered observation")
+        if requirement.get("representation") == "physical3d":
+            diagnostics = proof.get("diagnostics") or {}
+            checks = ("intersection", "attachments", "camera_crop", *(
+                [] if requirement.get("static") else ["pivot_rotation", "contact_path"]), *(
+                ["environment_coupling"] if requirement.get("reactive") else []))
+            for check in checks:
+                record = diagnostics.get(check) or {}
+                if record.get("result") != "pass" or not all(
+                    has_text(record.get(key)) for key in ("evidence", "observation")
+                ):
+                    issues.append(f"diagnostics.{check}: unresolved rendered check")
+        if issues:
+            detailed_open[name] = issues
+
+    open_temporal = []
+    if stage == "master" and inventory.get("temporal_review_required"):
+        if temporal_audit is None or temporal_audit.get("render_sha256") != render_sha256:
+            raise ValueError("Supply a temporal scan of this exact master")
+        reviews = {row["frame"]: row for row in ledger.get("temporal_reviews", [])}
+        for candidate in temporal_audit.get("candidates", []):
+            frame = candidate["frame"]
+            review = reviews.get(frame, {})
+            if review.get("status") not in ("intentional", "false_positive") or not all(
+                has_text(review.get(key)) for key in ("observation", "evidence")
+            ):
+                open_temporal.append(frame)
 
     report = summarize(ledger, prior, PRODUCTION_MINIMUM)
     previous_rows = {row["id"]: row for row in prior["objects"]} if prior is not None else {}
@@ -180,7 +264,12 @@ def score_checkpoint(ledger, inventory, stage, render_sha256, prior=None):
     open_ids = [row["id"] for row in report["objects"]
                 if row["status"] in ("missing", "improve", "review") or "regression_targets" in row]
     report["checkpoint"] = {"stage": stage, "render_sha256": render_sha256,
-                            "open_ids": open_ids, "ready": not open_ids, "minimum_axis_score": PRODUCTION_MINIMUM}
+                            "open_ids": open_ids, "open_detailed": detailed_open,
+                            "open_temporal_frames": open_temporal,
+                            "detailed_required": bool(inventory.get("require_detailed_reviews")),
+                            "temporal_required": bool(inventory.get("temporal_review_required")),
+                            "ready": not open_ids and not open_temporal and not detailed_open,
+                            "minimum_axis_score": PRODUCTION_MINIMUM}
     return report
 
 
@@ -200,9 +289,16 @@ def retest_checklist(report):
         row["id"] for row in report["objects"] if row["status"] in ("missing", "improve", "review")
     }
     open_rows = sorted((row for row in report["objects"] if row["id"] in open_ids), key=priority)
-    total = len(open_rows)
-    status_line = "1 object needs a retest." if total == 1 else f"{total} objects need a retest."
+    detailed_ids = set(report.get("checkpoint", {}).get("open_detailed", {}))
+    total = len(open_ids | detailed_ids)
+    temporal_count = len(report.get("checkpoint", {}).get("open_temporal_frames", []))
+    status_line = (f"{total} object{'s' if total != 1 else ''} need a retest; "
+                   f"{temporal_count} temporal range{'s' if temporal_count != 1 else ''} need review.")
     lines = ["# Object retests", "", status_line, ""]
+    for name, issues in report.get("checkpoint", {}).get("open_detailed", {}).items():
+        lines.append(f"- [ ] {name}: " + "; ".join(issues))
+    for frame in report.get("checkpoint", {}).get("open_temporal_frames", []):
+        lines.append(f"- [ ] Inspect temporal candidate at frame {frame} on the exact master; repair or document the visible result.")
     for row in open_rows:
         title = " / ".join(str(row[key]) for key in ("film", "shot", "actor") if row.get(key))
         issues = [f"{axis} {row['axis_deltas'][axis]:+g}" for axis in row["deficits"]]
@@ -232,6 +328,7 @@ def main():
     cli.add_argument("--checkpoint", choices=("proof", "master"))
     cli.add_argument("--inventory", type=Path, help="Expected part and action IDs from the storyboard.")
     cli.add_argument("--render", type=Path, help="Exact video reviewed in the ledger.")
+    cli.add_argument("--temporal-audit", type=Path, help="Encoded-frame pop scan for the exact master.")
     args = cli.parse_args()
     try:
         ledger = json.loads(args.ledger.read_text(encoding="utf-8-sig"))
@@ -242,10 +339,11 @@ def main():
             inventory = json.loads(args.inventory.read_text(encoding="utf-8-sig"))
             with args.render.open("rb") as stream:
                 render_sha256 = hashlib.file_digest(stream, "sha256").hexdigest()
-            report = score_checkpoint(ledger, inventory, args.checkpoint, render_sha256, prior)
+            temporal_audit = json.loads(args.temporal_audit.read_text(encoding="utf-8-sig")) if args.temporal_audit else None
+            report = score_checkpoint(ledger, inventory, args.checkpoint, render_sha256, prior, temporal_audit)
         else:
-            if args.inventory or args.render:
-                raise ValueError("--inventory and --render require --checkpoint")
+            if args.inventory or args.render or args.temporal_audit:
+                raise ValueError("--inventory, --render and --temporal-audit require --checkpoint")
             report = summarize(ledger, prior)
         if args.retests and (args.retests.exists() or args.retests.resolve() == args.out.resolve()):
             raise ValueError("Use a separate new file for the retest checklist")
@@ -259,7 +357,9 @@ def main():
         cli.exit(1, f"Object score failed: {error}\n")
     print(", ".join(f"{count} {status}" for status, count in report["counts"].items()))
     if args.checkpoint and not report["checkpoint"]["ready"]:
-        cli.exit(2, f"{args.checkpoint} review open for: {', '.join(report['checkpoint']['open_ids'])}\n")
+        cli.exit(2, f"{args.checkpoint} review open for: {', '.join(report['checkpoint']['open_ids'])}"
+                 f"; detailed: {list(report['checkpoint']['open_detailed'])}"
+                 f"; temporal frames: {report['checkpoint']['open_temporal_frames']}\n")
 
 
 if __name__ == "__main__":
