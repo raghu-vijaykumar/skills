@@ -23,6 +23,8 @@ For rotating 3D parts near a floor, wall or water surface, run `check_sweep_clea
 
 For a new topic without a video reference, use the [real-world photo workflow](references/photo-reference.md). Compare photographed views with the rendered hero and score motion against separate evidence for the operation.
 
+When replacing modeled scenes with licensed live footage, use the [filmed-source review loop](references/filmed-source-review.md). Verify that the depicted material and operation actually match each narrated claim. Score the filmed action, word timing, camera, atmosphere and neighboring seams in context; a photographic object does not automatically pass the 4.5 threshold. Reject a transition that ghosts incompatible objects even if it softens a hard cut.
+
 For 3D explainers, use the [3D review checkpoints](../../animation/engineering-3d/references/code-first-explainer.md#critique-a-3d-render). Match a real device view for physical fidelity and the same teaching action for motion. Compare fixed-camera component proofs before judging the narrated camera move and record a code-level fix and retest for each deficit.
 
 For a general-audience explainer, verify that the rendered opening presents a recognizable subject and an understandable curiosity question together. Check that technical words have visible referents. Sample the measured spoken onsets to verify the corresponding object movement or state change, and check that the action remains legible at normal speed.
