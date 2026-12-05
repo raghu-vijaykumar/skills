@@ -47,7 +47,7 @@
       "id": "orbit-proof",
       "script": "scripts/render_orbit_proofs.mjs",
       "status": "supported",
-      "review": "Render six directions at five named action states from a project audit composition, then inspect construction, contact and clearance."
+      "review": "Render six directions at five distinct film times for every physical 3D part, then fill the unscored proof-review-template.json cell by cell and inspect native-speed contact and clearance."
     },
     {
       "id": "sweep-clearance",

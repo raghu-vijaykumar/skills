@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
+import {createHash} from 'node:crypto';
 
 export const directions={
   front:[0,.16],right:[Math.PI/2,.16],back:[Math.PI,.16],left:[-Math.PI/2,.16],
@@ -18,16 +19,60 @@ export function validateManifest(manifest){
     seen.add(asset.id);
     if(!Array.isArray(asset.target)||asset.target.length!==3||asset.target.some(x=>!Number.isFinite(x))||
        !Number.isFinite(asset.distance)||asset.distance<=0)throw new Error(`${asset.id}: declare target and distance`);
-    if(!Array.isArray(asset.states)||asset.states.length<(asset.static?1:5))
-      throw new Error(`${asset.id}: moving assets need rest, onset, contact, maximum travel and settled states`);
-    const stateNames=new Set();
+    // Even a static prop must survive five meaningful film states: camera,
+    // light, occlusion, or an interacting part may change around it.
+    if(!Array.isArray(asset.states)||asset.states.length<5)
+      throw new Error(`${asset.id}: physical 3D assets need at least five distinct action or shot states`);
+    const stateNames=new Set(),stateTimes=new Set();
     for(const state of asset.states){
-      if(!safeName(state.name)||stateNames.has(state.name)||!Number.isFinite(state.seconds)||state.seconds<0)
-        throw new Error(`${asset.id}: state names and times must be unique and valid`);
-      stateNames.add(state.name);
+      if(!safeName(state.name)||stateNames.has(state.name)||!Number.isFinite(state.seconds)||state.seconds<0||stateTimes.has(state.seconds))
+        throw new Error(`${asset.id}: state names and times must be distinct and valid`);
+      stateNames.add(state.name);stateTimes.add(state.seconds);
     }
   }
   return manifest;
+}
+
+const reviewCategories=asset=>['construction','surface','shot',
+  ...(!asset.static?['animation']:[]),...(asset.reactive?['reaction']:[])];
+// Mirror score_objects.py's detailed axes so the review form exposes the
+// exact independent scores that the checkpoint will require.
+const detailAxes={construction:['silhouette','proportions','assembly','clearance'],
+  surface:['material','lighting','depth'],
+  animation:['kinematics','rotation','contact','timing','stability'],
+  shot:['framing','continuity','context'],
+  reaction:['environment','atmosphere','coupling']};
+const diagnosticNames=asset=>['intersection','attachments','camera_crop',
+  ...(!asset.static?['pivot_rotation','contact_path']:[]),
+  ...(asset.reactive?['environment_coupling']:[])];
+
+export function createReviewTemplate(manifest,records){
+  // The renderer supplies proof identity only. It never awards quality scores;
+  // the reviewer must inspect each state/view and fill every applicable axis.
+  return {minimum_per_category:4.5,
+    review_kind:'Rendered physical 3D proof; judgments pending',
+    assets:manifest.assets.map(asset=>{
+      const byCell=new Map(records.filter(row=>row.id===asset.id).map(row=>[`${row.state}/${row.view}`,row]));
+      const states=asset.states.map(state=>state.name);
+      const views=Object.keys(directions);
+      const frames=Object.fromEntries(states.map(state=>[state,Object.fromEntries(views.map(view=>{
+        const record=byCell.get(`${state}/${view}`);
+        if(!record)throw new Error(`${asset.id}: missing rendered proof ${state}/${view}`);
+        return [view,{evidence:record.file,sha256:record.sha256,seconds:record.seconds,
+          visibility:'unreviewed',observation:null,
+          scores:Object.fromEntries(reviewCategories(asset).map(category=>[category,null]))}];
+      }))]));
+      return {id:asset.id,representation:'physical3d',static:!!asset.static,
+        reactive:!!asset.reactive,states,views,
+        detail:Object.fromEntries(reviewCategories(asset).map(category=>[
+          category,Object.fromEntries(detailAxes[category].map(axis=>[axis,null]))])),
+        proof:{views:Object.fromEntries(views.map(view=>[view,{
+          evidence:frames[states[0]][view].evidence,visibility:'unreviewed',observation:null}])),
+        states:Object.fromEntries(states.map(state=>[state,{
+          evidence:frames[state].front.evidence,visibility:'unreviewed',observation:null}])),
+        frames,diagnostics:Object.fromEntries(diagnosticNames(asset).map(name=>[name,{
+          result:'open',evidence:null,observation:null}]))}};
+    })};
 }
 
 function argsToObject(argv){
@@ -64,10 +109,13 @@ export async function main(argv=process.argv.slice(2)){
       const filename=`${asset.id}-${state.name}-${view}.jpg`;
       await renderStill({...shared,composition,inputProps,frame:0,scale:.55,imageFormat:'jpeg',
         output:path.join(out,filename)});
-      records.push({id:asset.id,state:state.name,seconds:state.seconds,view,file:filename});
+      const sha256=createHash('sha256').update(await fs.readFile(path.join(out,filename))).digest('hex');
+      records.push({id:asset.id,state:state.name,seconds:state.seconds,view,file:filename,sha256});
     }
   }finally{await browser.close({silent:true});}
   await fs.writeFile(path.join(out,'proof-index.json'),JSON.stringify({assets:manifest.assets.length,views:records},null,2)+'\n');
+  await fs.writeFile(path.join(out,'proof-review-template.json'),
+    JSON.stringify(createReviewTemplate(manifest,records),null,2)+'\n');
   console.log(`Rendered ${records.length} model views for ${manifest.assets.length} assets`);
 }
 
