@@ -25,3 +25,25 @@ blender --background --factory-startup --python-exit-code 1 --python scripts/aud
 The JSON reports each frame's nearest vertex gap, normal-side penetration *candidates*, mesh triangle overlaps and whether the target is a closed surface. A triangle overlap can be a crossing or intentional tangent contact, even when the target is open. A normal-side distance alone is not proof of penetration on an open or inconsistently oriented mesh. A `--contact-required` range is open if any frame loses contact beyond `--contact-gap-mm` (default 5 mm), has a suspected overlap beyond `--penetration-mm` (default 2 mm), or the target is not closed. Exit code `2` means the audit remains open. Use `--minimum-weight` to restrict the vertex group when needed. This is a geometry diagnostic, not a realism score: check the native-speed render for finger anatomy, pressure, believable deformation and environmental response, then repeat on the exact delivered master.
 
 When the target itself moves, verify the intended palm/finger patch against the target's working face through the stroke, not just the nearest vertex from a broad hand group. Keep the shoulder, elbow, wrist, hand and prop paths together in the frame trace. A rig can have a sub-5 mm nearest-vertex gap in every frame yet show a hovering palm or edge-skimming fingers; that remains a failed visual action proof.
+
+## Moving mesh-pair audit
+
+Use this for two **moving rigid part sets**, such as gear teeth and lantern
+staves. Supply specific, distinct object-name prefixes from the project
+builder. The command checks every frame and fingerprints the builder and JSON;
+repeat `--dependency` for every imported mesh, texture or helper:
+
+```powershell
+blender --background --factory-startup --python-exit-code 1 --python scripts/audit_mesh_pair.py -- --builder <project-builder.py> --input <scene.json> --first-prefix "pit cog" --second-prefix "wallower stave" --start 1 --end 181 --near-mm 30 --out <new-pair-audit.json>
+```
+
+Exit code 2 marks a gap beyond `--near-mm`, a missing nearby pair, a triangle
+intersection, or a normal-side penetration candidate beyond
+`--penetration-mm` for review. The report names the closest parts and offending
+frames. Its sampled vertex-to-surface distance can overstate the actual
+surface gap, and a triangle intersection can be a tangent or collision.
+Inspect the mesh geometry and consecutive rendered frames. A clean result is
+`GEOMETRY_CHECK_ONLY`: it does not establish plausible gear tooth profiles,
+rotation direction, pressure, water or material response, camera readability,
+or a 4.5/5 score. Re-run on the authored source after each local fix and review
+the exact narrated master separately.

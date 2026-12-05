@@ -18,6 +18,12 @@
       "script": "scripts/audit_mesh_contact.py",
       "status": "supported",
       "review": "Inspect every expected-contact frame for mesh triangle crossings, near-surface normal-side candidates and contact gaps; verify the rendered action before scoring."
+    },
+    {
+      "id": "moving-mesh-pair-audit",
+      "script": "scripts/audit_mesh_pair.py",
+      "status": "supported",
+      "review": "Inspect every authored frame for near-surface gaps and triangle crossings between two moving part sets; check the rendered mechanism before scoring."
     }
   ]
 }

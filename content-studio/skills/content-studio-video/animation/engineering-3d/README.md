@@ -12,6 +12,7 @@ assembly JSON. It is illustrative geometry, not a faithful device cutaway.
 | --- | --- | --- | --- | --- | --- |
 | `blender-cutaway` | Supported | Authored scene JSON + optional approved assets → rendered MP4 | Specialist only | ![Actual Blender assembly preview](previews/illustrative-cpu.gif) [Source and rebuild](previews/example-scene.md) | Blender 4.2 or later. The JSON renderer assembles supplied parts and has no arbitrary mesh sectioning. |
 | `blender-preview` | Supported | Project Python scene builder, JSON inputs, and frame selection → PNGs and a benchmark manifest | Specialist only | [Preview contract tests](tests/test_headless_preview.py) · [Commands](references/headless-preview.md) | The project owns geometry, custom motion, and scene assembly. Sample timings estimate workload. |
+| `moving-mesh-pair-audit` | Supported | Authored Blender builder + two moving part prefixes + frame range → per-frame JSON proximity and triangle intersections | Specialist only | [Pair audit tests](tests/test_audit_mesh_pair.py) · [Commands](references/headless-preview.md#moving-mesh-pair-audit) | Geometry diagnostic only. Vertex-to-surface distance is approximate; a nonintersecting mesh does not earn a visual score. |
 
 ## Evidence note
 
