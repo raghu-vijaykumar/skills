@@ -163,6 +163,9 @@ def score_checkpoint(ledger, inventory, stage, render_sha256, prior=None, tempor
         raise ValueError("Supply a nonempty inventory of part or action IDs")
     if len(ids) != len(set(ids)):
         raise ValueError("Inventory IDs must be unique")
+    # The author must attest that the scene survey found all independently
+    # reviewable parts; a partial expansion stays open even if listed parts pass.
+    open_inventory = bool(inventory.get("require_detailed_reviews") and inventory.get("inventory_complete") is False)
     missing = sorted(set(ids) - {row["id"] for row in ledger["objects"]})
     if missing:
         raise ValueError(f"Missing inventory reviews: {', '.join(missing)}")
@@ -265,10 +268,11 @@ def score_checkpoint(ledger, inventory, stage, render_sha256, prior=None, tempor
                 if row["status"] in ("missing", "improve", "review") or "regression_targets" in row]
     report["checkpoint"] = {"stage": stage, "render_sha256": render_sha256,
                             "open_ids": open_ids, "open_detailed": detailed_open,
+                            "open_inventory": open_inventory,
                             "open_temporal_frames": open_temporal,
                             "detailed_required": bool(inventory.get("require_detailed_reviews")),
                             "temporal_required": bool(inventory.get("temporal_review_required")),
-                            "ready": not open_ids and not open_temporal and not detailed_open,
+                            "ready": not open_ids and not open_temporal and not detailed_open and not open_inventory,
                             "minimum_axis_score": PRODUCTION_MINIMUM}
     return report
 
@@ -295,6 +299,8 @@ def retest_checklist(report):
     status_line = (f"{total} object{'s' if total != 1 else ''} need a retest; "
                    f"{temporal_count} temporal range{'s' if temporal_count != 1 else ''} need review.")
     lines = ["# Object retests", "", status_line, ""]
+    if report.get("checkpoint", {}).get("open_inventory"):
+        lines.append("- [ ] Complete the physical part and action inventory from the full scene survey.")
     for name, issues in report.get("checkpoint", {}).get("open_detailed", {}).items():
         lines.append(f"- [ ] {name}: " + "; ".join(issues))
     for frame in report.get("checkpoint", {}).get("open_temporal_frames", []):

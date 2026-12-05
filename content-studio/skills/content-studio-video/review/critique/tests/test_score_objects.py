@@ -185,6 +185,20 @@ class ObjectScoreTests(unittest.TestCase):
         self.assertIn("diagnostics.intersection",
                       str(score_checkpoint(ledger, inventory, "proof", "proof-hash")["checkpoint"]["open_detailed"]))
 
+    def test_incomplete_part_survey_stays_open_even_with_passing_listed_parts(self):
+        row = self.row()
+        row["candidate"]["appearance"] = {"form": 4.5, "material": 4.5, "staging": 4.5}
+        row["candidate"]["motion"] = {"mechanics": 4.5, "timing": 4.5, "continuity": 4.5}
+        ledger = {"objects": [row], "render_sha256": "proof-hash"}
+        inventory = {"ids": ["coin"], "require_detailed_reviews": True,
+                     "inventory_complete": False,
+                     "detailed_reviews": [{"id": "coin", "views": ["front"],
+                                           "states": ["held"]}]}
+        report = score_checkpoint(ledger, inventory, "proof", "proof-hash")
+        self.assertTrue(report["checkpoint"]["open_inventory"])
+        self.assertFalse(report["checkpoint"]["ready"])
+        self.assertIn("Complete the physical part and action inventory", retest_checklist(report))
+
     def test_production_floor_applies_even_when_a_low_reference_is_exceeded(self):
         row = self.row()
         row["reference"]["appearance"]["material"] = 2

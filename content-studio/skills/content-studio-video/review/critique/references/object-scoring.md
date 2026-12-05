@@ -24,6 +24,8 @@ Inspect an isolated orbit, the native-speed action clip and the full narrated fr
 
 For a `physical3d` requirement, the candidate proof also needs independent `diagnostics` records for `intersection`, `attachments`, `camera_crop`, and, when moving, `pivot_rotation` and `contact_path`. A reactive object additionally needs `environment_coupling`. Each record has `result: "pass"`, `evidence`, and a specific `observation`; a failed or missing record keeps the checkpoint open. Use contact crops and native-speed playback for these records. A written pass without inspecting the actual rendered evidence is invalid.
 
+Mark a new authored inventory `inventory_complete: true` only after surveying the full scene graph and narrated cut for independently reviewable parts, actions and appearances. Keep it `false` during expansion; a score on the listed items cannot approve an incomplete film. Package approval requires this attestation and a resolved checkpoint.
+
 ## Production checkpoints
 
 1. **Storyboard.** Save an inventory of stable hero, moving-part, and action IDs. Record the reference and expected start, action, contact and settled states for each. Use separate IDs for independent joints, rotors, layers, or repeated actions with different cues. Name inherited motion under its parent. Use traceable real images for physical objects and people, including stylized treatments. For fictional designs or schematics, record visual sources for real features and use the reviewed design or documented behavior to define the comparison target.

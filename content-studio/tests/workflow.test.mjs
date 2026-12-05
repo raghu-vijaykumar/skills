@@ -56,6 +56,7 @@ function writeDetailedReviewGate(draft,scores) {
   const inventoryFile=path.join(research,'object-inventory.json');
   const inventory=JSON.parse(fs.readFileSync(inventoryFile,'utf8'));
   inventory.require_detailed_reviews=true;
+  inventory.inventory_complete=true;
   inventory.temporal_review_required=true;
   inventory.detailed_reviews=inventory.ids.map(id=>({id,views:['front'],states:['held'],static:true}));
   fs.writeFileSync(inventoryFile,JSON.stringify(inventory));

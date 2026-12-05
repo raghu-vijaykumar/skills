@@ -149,7 +149,8 @@ function validateObjectReview(files, format, kind, {requireCurrentObjectReview, 
   }
   if (requireCurrentObjectReview && !approvedObjectScores) {
     // New approvals require the component, shot and exact-master temporal gates.
-    if (!inventoryDocument.require_detailed_reviews || !inventoryDocument.temporal_review_required ||
+    if (!inventoryDocument.require_detailed_reviews || inventoryDocument.inventory_complete !== true ||
+        !inventoryDocument.temporal_review_required || scores.checkpoint.open_inventory ||
         !Array.isArray(inventoryDocument.detailed_reviews) ||
         new Set(inventoryDocument.detailed_reviews.map(({id}) => id)).size !== inventory.length ||
         !inventoryDocument.detailed_reviews.every(({id}) => inventory.includes(id)) ||
