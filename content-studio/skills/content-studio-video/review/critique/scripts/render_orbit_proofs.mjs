@@ -112,13 +112,28 @@ export async function main(argv=process.argv.slice(2)){
       const sha256=createHash('sha256').update(await fs.readFile(path.join(out,filename))).digest('hex');
       records.push({id:asset.id,state:state.name,seconds:state.seconds,view,file:filename,sha256});
     }
-  }finally{await browser.close({silent:true});}
-  await fs.writeFile(path.join(out,'proof-index.json'),JSON.stringify({assets:manifest.assets.length,views:records},null,2)+'\n');
-  await fs.writeFile(path.join(out,'proof-review-template.json'),
-    JSON.stringify(createReviewTemplate(manifest,records),null,2)+'\n');
+    // Seal the proof before browser shutdown: Chromium can stall while closing
+    // on Windows even after every still has been rendered successfully.
+    await fs.writeFile(path.join(out,'proof-index.json'),JSON.stringify({assets:manifest.assets.length,views:records},null,2)+'\n');
+    await fs.writeFile(path.join(out,'proof-review-template.json'),
+      JSON.stringify(createReviewTemplate(manifest,records),null,2)+'\n');
+  }finally{
+    const closed=await Promise.race([browser.close({silent:true}).then(()=>true),
+      new Promise(resolve=>setTimeout(()=>resolve(false),10000))]);
+    if(!closed){
+      // Release Node's browser handles; its exit listener will terminate the
+      // orphaned Chromium tree. Proof files are already complete on disk.
+      browser.runner.forgetEventLoop();
+      console.warn('Browser shutdown timed out after proof files were sealed');
+    }
+  }
   console.log(`Rendered ${records.length} model views for ${manifest.assets.length} assets`);
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href){
-  main().catch(error=>{console.error(error.message);process.exitCode=1;});
+  main().then(()=>{
+    // Remotion can retain a Chromium handle after close timed out on Windows.
+    // The proof is sealed, and the runner's process-exit listener kills its tree.
+    if(process.platform==='win32')process.exit(0);
+  }).catch(error=>{console.error(error.message);process.exit(1);});
 }
