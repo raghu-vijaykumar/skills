@@ -38,6 +38,12 @@
       "review": "Sample every narration beat of the exact held master, inspect chapter-wide visual patterns, then do detailed native-resolution scoring."
     },
     {
+      "id": "verify-bounded-proof",
+      "script": "scripts/verify_bounded_proof.py",
+      "status": "supported",
+      "review": "Compare decoded proof frames with the intended half-open master interval and check narration-audio identity and offset. A structural pass never substitutes for visual review."
+    },
+    {
       "id": "score-objects",
       "script": "scripts/score_objects.py",
       "status": "supported",

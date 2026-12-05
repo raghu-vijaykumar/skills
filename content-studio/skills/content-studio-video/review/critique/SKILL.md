@@ -25,6 +25,8 @@ For a new topic without a video reference, use the [real-world photo workflow](r
 
 When replacing modeled scenes with licensed live footage, use the [filmed-source review loop](references/filmed-source-review.md). Verify that the depicted material and operation actually match each narrated claim. Score the filmed action, word timing, camera, atmosphere and neighboring seams in context; a photographic object does not automatically pass the 4.5 threshold. Reject a transition that ghosts incompatible objects even if it softens a hard cut.
 
+For each bounded narrated comparison, run `python scripts/verify_bounded_proof.py --video PROOF --master EXACT_MASTER --first-frame START --last-frame END --fps 30 --out proof-check.json` before rating it. Use half-open master frames. The tool counts decoded frames and checks master-audio correlation and offset, catching a proof that quietly encoded fewer frames than requested. A `PASS` is a structural prerequisite, never a visual or publication score.
+
 For 3D explainers, use the [3D review checkpoints](../../animation/engineering-3d/references/code-first-explainer.md#critique-a-3d-render). Match a real device view for physical fidelity and the same teaching action for motion. Compare fixed-camera component proofs before judging the narrated camera move and record a code-level fix and retest for each deficit.
 
 For a general-audience explainer, verify that the rendered opening presents a recognizable subject and an understandable curiosity question together. Check that technical words have visible referents. Sample the measured spoken onsets to verify the corresponding object movement or state change, and check that the action remains legible at normal speed.
