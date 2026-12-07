@@ -23,11 +23,11 @@ const maxWords = authored.max_words_per_phrase ?? 10;
 const globalRate = authored.rate ?? null;
 const targetWpm = authored.wpm ?? null;
 const legacy = cache.version === 3;
-if (![3, 4].includes(cache.version)) fail(`unsupported cache version ${cache.version}; run videogen narration`);
+if (![3, 4, 5].includes(cache.version)) fail(`unsupported cache version ${cache.version}; run videogen narration`);
 if (legacy && (globalRate || targetWpm || authored.phrases?.some((phrase) => phrase.rate || phrase.pause))) fail('legacy audio cannot use rate or pause overrides; run videogen narration');
 const payload = legacy
   ? {version: 3, source, voice, maxWords}
-  : {version: 4, source, voice, maxWords, globalRate, targetWpm};
+  : {version: cache.version, source, voice, maxWords, globalRate, targetWpm};
 const expected = crypto.createHash('sha256').update(JSON.stringify(payload)).digest('hex');
 if (cache.key !== expected) fail('authored narration changed since audio generation; run videogen narration');
 if (!Array.isArray(cache.timedPhrases) || cache.timedPhrases.length !== authored.phrases?.length) fail('cached cue count disagrees with narration YAML');
@@ -59,11 +59,10 @@ if (probe.error || probe.status !== 0) fail(`cannot probe narration audio: ${pro
 const info = JSON.parse(probe.stdout);
 const duration = Number(info.format?.duration);
 const sampleRate = Number(info.streams?.[0]?.sample_rate);
-// MP3 phrase concatenation can add one encoder frame per phrase to the final
-// container. Bound that padding by the encoded frame duration rather than a
-// fixed small tolerance that falsely rejects longer narration assemblies.
+// Version 5 re-encodes the assembly once; older copied MP3 assemblies can
+// retain one encoder frame per phrase and need their legacy tolerance.
 const frameSeconds = 1152 / sampleRate;
-const padLimit = (cues.length + 2) * frameSeconds;
+const padLimit = cache.version === 5 ? 2 * frameSeconds : (cues.length + 2) * frameSeconds;
 const cueEnd = Number(cache.audioDurationSeconds);
 if (!Number.isFinite(duration) || !Number.isFinite(frameSeconds) || duration < cueEnd - frameSeconds || duration > cueEnd + padLimit) fail('audio duration differs from the cue cache beyond MP3 frame padding');
 console.log(`Narration verified: ${cues.length} cues, ${duration.toFixed(2)}s${legacy ? ' (approved legacy pace)' : ''}`);

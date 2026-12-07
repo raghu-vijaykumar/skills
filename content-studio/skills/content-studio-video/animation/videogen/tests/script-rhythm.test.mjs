@@ -50,12 +50,12 @@ test('cached narration still refreshes the advisory report', () => {
     fs.writeFileSync(path.join(content, 'narration.yaml'), source);
     fs.writeFileSync(path.join(audio, 'narration.mp3'), 'cached-audio-placeholder');
     const key = crypto.createHash('sha256').update(JSON.stringify({
-      version: 4, source, voice: 'en-US-GuyNeural', maxWords: 10,
+      version: 5, source, voice: 'en-US-GuyNeural', maxWords: 10,
       globalRate: null, targetWpm: null,
     })).digest('hex');
     // A valid cache now carries provider word boundaries from its audio take.
     fs.writeFileSync(path.join(audio, '.narration-cache.json'), JSON.stringify({
-      version: 4, key, timedPhrases: [{id: 'p1', text: 'A useful short phrase.',
+      version: 5, key, timedPhrases: [{id: 'p1', text: 'A useful short phrase.',
         startSeconds: 0, endSeconds: 2,
         words: [{text: 'A', startSeconds: 0.1, endSeconds: 0.3}]}],
     }));

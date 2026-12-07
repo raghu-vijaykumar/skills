@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
+import {stitchNarration} from './stitch-narration.mjs';
 
 const video = process.argv[2];
 const rhythmOnly = process.argv.includes('--rhythm-only');
@@ -19,7 +20,7 @@ const out = path.join(outDir, 'narration.mp3');
 const generatedNarration = path.join(root, 'assets', 'generated', 'narration.ts');
 const cacheFile = path.join(outDir, '.narration-cache.json');
 const MAX_WORDS_PER_PHRASE = 10;
-const CACHE_VERSION = 4;
+const CACHE_VERSION = 5;
 const python = process.platform === 'win32' ? 'python' : 'python3';
 const rhythmScript = fileURLToPath(new URL('../../../review/understand/scripts/script_rhythm.py', import.meta.url));
 const wordSynthesisScript = fileURLToPath(new URL('./edge_tts_words.py', import.meta.url));
@@ -327,7 +328,7 @@ const timedPhrases = phrases.map((phrase, index) => {
 const ffmpegList = path.join(tempDir, 'concat.txt');
 fs.writeFileSync(ffmpegList, generated.map((file) => `file '${file.replace(/'/g, "'\\''")}'`).join('\n') + '\n');
 try {
-  execFileSync('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', ffmpegList, '-c', 'copy', out], {stdio: ['ignore', 'ignore', 'pipe']});
+  stitchNarration(ffmpegList, out);
 } catch (error) {
   console.error('\nUnable to combine phrase audio. ffmpeg is required.');
   if (error?.stderr) console.error(String(error.stderr).trim());
