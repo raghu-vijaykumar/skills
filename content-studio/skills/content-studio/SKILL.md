@@ -29,6 +29,8 @@ Use the [default portrait layout](../content-studio-video/SKILL.md#default-portr
 
 For repeatable autonomous Revise Labs runs, use the [saved channel goal prompt](../../prompts/revise-labs-autonomous-youtube-channel-management.md). It preserves the separate authorization for platform upload.
 
+For a Revise Labs 3D Short, start from the [3D Shorts production checklist](../../prompts/revise-labs-3d-shorts.md) and link it from the draft plan.
+
 For a channel with a published archive, use [Video Insights](../content-studio-video/planning/video-insights/SKILL.md) to review channel and per-video findings before planning a new video or revising an edit. The insight history stays with published videos; the new production follows the normal precheck and review gates.
 
 When asked to judge a new cut against a creative reference, use [video critique](../content-studio-video/review/critique/SKILL.md). Map equivalent moments even when the cuts have different durations. Hand timecoded findings and rerender criteria to the relevant production skill.
