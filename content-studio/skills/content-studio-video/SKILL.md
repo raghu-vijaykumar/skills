@@ -19,6 +19,10 @@ Reusable authored clips, CTA variants, memes, GIFs, and stickers route to the [s
 
 Before production editing, run the top-level [workflow precheck](../content-studio-workflow/SKILL.md) and obtain approval of the current plan, including exact operation, method script, output, estimate, fallback, and review criterion. Every child skill can be invoked directly and must follow that gate. Preserve originals and verify the exact output.
 
+## Video watermark
+
+During intake for every video, ask what watermark the creator wants, including the exact text or logo file. Use the answer already supplied for that video and record it in the plan. For Revise Labs, suggest `Revise Labs` in small type at the bottom-left edge margin. Apply the chosen watermark throughout the video unless the creator requests a different treatment. Check its legibility and overlap with on-screen content and destination controls in the exact delivery render.
+
 ## Default portrait video layout
 
 Use the same layout for every portrait video authored in Content Studio, including 9:16 Shorts and Reels. Pin one short title at the top of the safe area. The title may change at chapter boundaries while its anchor stays fixed. Put timed captions immediately below it in a fixed band. On a 1080×1920 canvas the default top anchors are 96 px for the title and about 202 px for the captions. Scale the anchors with the canvas and check destination overlays at phone size.

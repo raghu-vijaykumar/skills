@@ -10,6 +10,7 @@ Fill the brackets and change **No** to **Yes** for the options you want.
 - **Clip order** — [capture order | supplied order with notes]
 - **Protect** — [important shots, speech, ambience, intentional pans or camera angles]
 - **Output** — [landscape or portrait, resolution, frame rate; recommend if unsure]
+- **Watermark** — [exact text, logo file, or none]
 
 ## Workflow in order
 

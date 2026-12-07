@@ -10,6 +10,7 @@ Fill the brackets and change **No** to **Yes** for the options you want.
 - **Preset** — [Core Explainer (step-by-step) | Rapid Take (fast word cues) | Hairline (line animation) | Evidence Lab (source-led) | custom | recommend]
 - **Renderer and project** — [Remotion (code-driven motion) | Blender (3D) | hybrid | recommend], [existing project path if any]
 - **Art direction** — [anime | pixel art | realistic | other], [palette and visual references]
+- **Watermark** — [exact text, logo file, or none]
 
 ## Workflow in order
 
