@@ -27,6 +27,8 @@ findings such as intentional black or silence can close as reviewed `SKIP`.
 
 For authored hero animation, include the [object checkpoints](../content-studio-video/review/critique/references/object-scoring.md#production-checkpoints) in the proof and final steps. List the exact scorer commands, inventory and report paths, and a bounded rerender budget. Require the per-ID results and open retests in the step evidence.
 
+For authored 3D scenes, include the [scene rubric and feedback loop](../content-studio-video/review/critique/references/3d-scene-scoring.md) in the same proof and final steps. Record the setting, interaction, hero and shot IDs, the `score-artifacts --render` commands, and the paths to the issue evidence and retest reports.
+
 Present every user-facing video plan as concise numbered bullets in dependency order. Group independent work under **Parallel** and name any shared prerequisite. Mark each **Human review** with the artifact to inspect, the decision needed, and the step that resumes afterward. Link the editable plan with exact commands and keep each bullet focused on the work and its result. The [copy-and-edit prompts](../../prompts/) use the same format.
 
 Run `python content-studio/skills/content-studio-workflow/scripts/workflow.py --prompt content-studio/examples/vlog-workflow.json`. Each command step must declare `plan_step` matching an approved plan item, whose `command` argv array must exactly match the workflow command. The workflow stores durable step state under `.content-studio/workflow/state.json`, uses input/config hashes to invalidate stale steps, and retries transient command failures. `--resume` reuses successful steps; `--reset-step STEP` invalidates a step and descendants. `--status` shows progress.

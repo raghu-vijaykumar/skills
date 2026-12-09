@@ -82,3 +82,49 @@ class ArtifactScoreTests(unittest.TestCase):
         self.assertIn("Lead with the unanswered heat question.", retests)
         self.assertIn("chapter-2.voice — variety (4/5)", retests)
         self.assertIn("02:20 and 02:24", retests)
+
+    def add_scene_review(self):
+        scene = {
+            "id": "wake", "kind": "scene_interaction", "state": "scored", "evidence": "proof.mp4#00:14–00:18",
+            "ratings": {axis: {"score": 5, "observation": "00:14, wake follows the hull"}
+                        for axis in ARTIFACT_AXES["scene_interaction"]},
+        }
+        self.ledger["artifacts"].append(scene)
+        self.ledger["render_sha256"] = "a" * 64
+        return scene
+
+    def test_scene_review_requires_exact_render_and_is_retained_as_required(self):
+        scene = self.add_scene_review()
+        with self.assertRaisesRegex(ValueError, "reviewed render"):
+            summarize(self.ledger, render_sha256="b" * 64)
+        before = summarize(self.ledger, render_sha256=self.ledger["render_sha256"])
+        self.assertIn(scene["id"], before["required_ids"])
+        self.ledger["artifacts"].remove(scene)
+        with self.assertRaisesRegex(ValueError, "Missing required reviews: wake"):
+            summarize(self.ledger, before)
+
+    def test_scene_half_point_floor_and_explicit_axis_exclusion(self):
+        scene = self.add_scene_review()
+        del scene["ratings"]["contact"]
+        with self.assertRaisesRegex(ValueError, "each axis"):
+            summarize(self.ledger, render_sha256=self.ledger["render_sha256"])
+        scene["not_applicable_axes"] = {"contact": "This shot isolates a wind effect before any object contact."}
+        scene["ratings"]["reaction_origin"]["score"] = 4.5
+        scene["ratings"]["reaction_timing_and_settling"]["score"] = 4
+        scene["retest"] = "Check that the motion starts with the gust."
+        report = summarize(self.ledger, render_sha256=self.ledger["render_sha256"])
+        self.assertEqual(report["artifacts"][-1]["below_floor"], ["reaction_timing_and_settling"])
+        self.assertIn("Check that the motion starts with the gust.", retest_checklist(report))
+
+    def test_scene_regression_stays_open_until_restored(self):
+        scene = self.add_scene_review()
+        before = summarize(copy.deepcopy(self.ledger), render_sha256=self.ledger["render_sha256"])
+        scene["ratings"]["reaction_origin"]["score"] = 4.5
+        changed = summarize(copy.deepcopy(self.ledger), before, self.ledger["render_sha256"])
+        repeat = summarize(copy.deepcopy(self.ledger), changed, self.ledger["render_sha256"])
+        self.assertEqual(repeat["artifacts"][-1]["status"], "revise")
+        self.assertIn("Restore reaction_origin to 5/5.", retest_checklist(repeat))
+        scene["ratings"]["reaction_origin"]["score"] = 5
+        fixed = summarize(self.ledger, repeat, self.ledger["render_sha256"])
+        self.assertEqual(fixed["artifacts"][-1]["status"], "ready_for_review")
+        self.assertEqual(retest_checklist(fixed), "# Artifact retests\n\nNo open retests.\n")

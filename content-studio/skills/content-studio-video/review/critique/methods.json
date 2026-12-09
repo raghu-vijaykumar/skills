@@ -83,7 +83,7 @@
       "id": "score-artifacts",
       "script": "scripts/score_artifacts.py",
       "status": "supported",
-      "review": "Use located evidence to rate artifacts and narration beats. Check required review IDs and export retests for low scores and regressions."
+      "review": "Use located evidence to rate artifacts, narration beats, and assembled 3D scenes. Bind 3D scene scores to the reviewed render. Check required review IDs and export retests for low scores and regressions."
     }
   ]
 }

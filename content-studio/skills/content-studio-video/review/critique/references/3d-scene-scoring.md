@@ -1,0 +1,89 @@
+# Score authored 3D scenes
+
+Review the finished composition at proof and exact-master checkpoints. Keep the [per-part object rubric](object-scoring.md#production-checkpoints) for construction and physical motion. This rubric adds the assembled environment, object–environment interactions, the hero in context, and the actual shot. Keep the setting, evidence and timing appropriate to the intended style, including schematic work.
+
+## Environment
+
+Use one `scene_environment` entry per distinct setting. Add a separate entry when a change in viewpoint or scene state could hide a weakness in that setting.
+
+| Axis | Evidence to look for |
+| --- | --- |
+| `place_identity` | The wide shot establishes where the hero is and what it does there. Use recognizable features such as a waterline, landing, or work surface. |
+| `world_scale` | Known dimensions and familiar scale cues agree across the model, environment, and camera views. |
+| `spatial_layout` | Mounts, access, limits of travel, and nearby structure make functional sense. A viewer can trace where an internal part sits. |
+| `grounding_and_support` | Feet, brackets, suspension points, and waterlines meet their support at the expected location, including during movement. |
+| `spatial_depth` | Foreground, midground, and background establish depth. Parallax through a move helps locate the hero and adjoining parts. |
+| `set_materials` | Surface response, texture scale, repetition, and visible detail remain credible in the wide view and close-up. |
+| `shared_lighting` | Hero and setting share a coherent light direction, softness, color, and exposure. Visible or implied sources make sense from both sides of a cut. |
+| `contact_shadows_and_bounce` | Contact shadows anchor the object, track its motion, and agree with the apparent source. Indirect light relates the object to nearby surfaces where visible. |
+| `reflections_and_transparency` | Reflections respond to environment and viewpoint. Transparent surfaces preserve the relevant geometry, boundaries, and intended depth. |
+| `atmosphere_and_medium` | Haze, smoke, air effects, or water depth have a plausible extent and purpose. The action remains visible where the medium crosses it. |
+| `background_motion` | Independent sky, water, traffic, or machinery moves coherently and gives the hero useful speed and direction cues. |
+| `surface_history` | Wear, moisture, seams, paint, and other use marks appear where the material and its history support them. Judge the detail at delivery size. |
+| `visual_hierarchy` | Background dressing establishes use, place, or scale. Contrast, color, and sharpness bring attention to the active part. |
+| `setting_continuity` | Landmarks, materials, weather, light, and motion states remain coherent through the camera path and neighboring cuts. A cutaway keeps the enclosing shape or another clear landmark. |
+
+## Object–environment interactions
+
+Use one `scene_interaction` entry per key contact or environmental effect. Review the pair together, including before, onset, peak, and settled states where applicable.
+
+| Axis | Evidence to look for |
+| --- | --- |
+| `contact` | The correct surfaces meet at the intended point throughout the action. Check approach, contact and release for gaps, sliding or penetration. |
+| `reaction_origin` | Wake, spray, pressure, vibration, moving shadows, or loose material originates where the action causes it. |
+| `reaction_direction_and_scale` | The response follows the plausible direction and relative intensity for the object, movement, load, and medium. Document any illustrative rescaling. |
+| `reaction_timing_and_settling` | The response progresses on the same clock as its cause and carries through the following state or cut. |
+
+## Hero and assembly in context
+
+Use one `scene_object` entry per hero or important assembly. Link its stable part and action IDs from the object inventory.
+
+| Axis | Evidence to look for |
+| --- | --- |
+| `variant_reference` | Exterior and internals match the documented model or disclosed abstraction. Use visual sources for appearance and independent operating evidence for motion. |
+| `silhouette_at_distance` | The wide silhouette identifies the object, the medium view locates the working assembly, and the close-up reveals the named detail. |
+| `geometry_detail` | Thickness, bevels, edges, openings, seams and fasteners read at the planned shot distances and agree with how the object is constructed. |
+| `material_light_response` | Materials remain distinguishable across broad and grazing light. Inspect roughness, reflections, and relief at the close-up distance. |
+| `assembly` | The visible assembly explains how parts connect and where loads or movement travel. Exploded views preserve join alignment. |
+| `motion_constraints` | Pivots, axes, guides, travel limits, and clearances hold through the complete state change. Inspect intermediate frames near the smallest gap. |
+| `weight_and_settling` | Acceleration, braking, resistance, vibration, and recovery give a plausible sense of mass and direction. |
+| `flexible_parts` | Cables, hoses, springs, or cloth stay attached. Bends, slack, and tension agree with motion and load. |
+| `working_contact` | The operative faces meet in the correct order. Their movement and subsequent response remain legible through approach, contact, and release. |
+| `faithful_simplification` | Cutaway, color, altered scale, or slow motion preserves causal order, direction, and relevant relationships. Label approximations that affect interpretation. |
+
+## Narrated shot and delivery
+
+Use one `scene_shot` entry per explanatory shot or camera handoff. Review at normal speed, intended framing, and phone size for Shorts.
+
+| Axis | Evidence to look for |
+| --- | --- |
+| `spatial_path` | The camera establishes context, locates the assembly, and reveals the detail while retaining an identifiable landmark or causal path. Re-establish context when it clarifies the result. |
+| `action_readability` | Establish the start state and keep the named part visible through the trigger, motion, contact, and result. Hold the result long enough to understand it. |
+| `lens_and_focus` | Perspective preserves meaningful proportions. Focus and motion blur keep the contact readable. Inspect clipping, occlusion, and changes of camera direction. |
+| `narration_sync` | Meaningful words and teaching beats align with the visible action, environmental reaction, labels, and resulting state. |
+| `controlled_comparison` | Match framing, starting conditions, lighting, and relevant inputs. Isolate the variable being explained and disclose any illustrative deviations. |
+| `sound_fit` | Action and ambience sound cues have plausible timing, source position, and balance with the narration. |
+| `encoded_stability` | Check thin geometry, water, shadows, reflections, haze, and labels for shimmer, pops, flicker, softening, or compression breakup. Inspect both sides of affected cuts. |
+
+## Feedback loop
+
+1. **Inventory.** Add stable IDs for the settings, contacts, objects, and explanatory shots to the draft plan. Record the expected physical relationship or teaching result and the credible reference. List every planned review ID in `required_ids`. Use one ledger per proof or master with the exact render SHA-256 in `render_sha256`. Keep the audience, scope, IDs, and applicable axes stable when comparing revisions of that ledger.
+2. **Inspect and score.** Capture an establishing still, a detail still for the contact or result, and a playable range containing the action. Review at native speed and use adjacent frames to diagnose short events. Use `pending` with a reason for missing evidence. For each scored entry, record file and time-range evidence and an observation per axis. Rate applicable axes in half-point increments from 1 to 5. Each must reach **4.5/5**. Use `not_applicable_axes` to give individual exclusions a reason, such as a comparison axis in a shot without a comparison.
+3. **Diagnose.** For a low score, visible blocker, or regression, record the ID and axis, timecode, baseline evidence, viewer impact, suspected source cause, bounded change or comparison, and the visible or audible result required to close it. Identify the responsible mesh, transform, shader, light, simulation, camera, cue, or encode setting. When the cause is uncertain, test the suspected cause in a bounded candidate and retain the baseline. Use `blockers` for observed failures even when numeric scores meet the floor. Set `retest` to the specific action and acceptance criterion.
+4. **Retest.** Within the approved production plan, change the smallest affected range. Compare baseline and candidate at the same cue, framing, and playback rate where possible. Recheck neighboring joins and other affected axes. Run the scorer against the preceding report and write new outputs. Keep the review open when a deficit, blocker, or regression persists. If a change legitimately redefines an axis or removes an action, record the change in the plan and start a new comparison scope with the superseded evidence linked.
+5. **Verify the exact master.** Reinspect the same IDs, axes, and affected seams in the encoded file. Carry any proof findings that still need confirmation into the master ledger. A fix closes with passing scores, no material blocker or unresolved regression, and matching evidence from the delivered file. Record any remaining issues and the last tested result with the delivery review.
+
+Example feedback entry:
+
+| Review | Baseline and likely cause | Candidate change and passing retest |
+| --- | --- | --- |
+| Ship wake · `reaction_origin` | At 00:14, foam begins ahead of the hull and slides sideways in the tracking shot. The emitter appears to use the camera transform. | Attach the emitter to the intended hull location. Compare the same approach and tracking pass at normal speed. The wake should originate on the hull, move aft relative to it, and stay continuous across the cut. |
+
+Run the [artifact scorer](artifact-scoring.md#report) for each reviewed file:
+
+```powershell
+python scripts/score_artifacts.py --ledger scene-ledger.json --render proof.mp4 --out scene-report.json --retests scene-retests.md
+python scripts/score_artifacts.py --ledger scene-ledger-r2.json --render proof-r2.mp4 --previous scene-report.json --out scene-report-r2.json --retests scene-retests-r2.md
+```
+
+The scorer checks the render hash, ratings, coverage carried from the prior report, and retest entries. The reviewer supplies the rendered observations and judges whether the proposed correction worked.

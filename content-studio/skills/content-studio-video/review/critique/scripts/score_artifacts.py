@@ -1,11 +1,30 @@
 """Report editorial scores and review coverage for a video package."""
 
 import argparse
+from hashlib import file_digest
 import json
 from pathlib import Path
 
-from score_objects import has_text
+from score_objects import PRODUCTION_MINIMUM, has_text
 
+
+# The scene rubric reviews the assembled shot. Object checkpoints still score each physical part.
+SCENE_3D_AXES = {
+    "scene_environment": (
+        "place_identity", "world_scale", "spatial_layout", "grounding_and_support", "spatial_depth",
+        "set_materials", "shared_lighting", "contact_shadows_and_bounce", "reflections_and_transparency",
+        "atmosphere_and_medium", "background_motion", "surface_history", "visual_hierarchy", "setting_continuity",
+    ),
+    "scene_interaction": ("contact", "reaction_origin", "reaction_direction_and_scale", "reaction_timing_and_settling"),
+    "scene_object": (
+        "variant_reference", "silhouette_at_distance", "geometry_detail", "material_light_response", "assembly",
+        "motion_constraints", "weight_and_settling", "flexible_parts", "working_contact", "faithful_simplification",
+    ),
+    "scene_shot": (
+        "spatial_path", "action_readability", "lens_and_focus", "narration_sync", "controlled_comparison",
+        "sound_fit", "encoded_stability",
+    ),
+}
 
 ARTIFACT_AXES = {
     "script": ("factual_accuracy", "hook", "rehooks", "clarity", "variety", "payoff"),
@@ -21,6 +40,7 @@ ARTIFACT_AXES = {
     "thumbnail": ("legibility", "focal_subject", "promise"),
     "source_project": ("rebuildability", "traceability"),
     "master": ("hook", "rehooks", "variety", "payoff", "continuity"),
+    **SCENE_3D_AXES,
 }
 
 
@@ -29,6 +49,9 @@ def assess_item(item):
     if not has_text(item_id) or item["kind"] not in ARTIFACT_AXES:
         raise ValueError("Each artifact needs a stable ID and a recognized kind")
     state = item["state"]
+    scene_review = item["kind"] in SCENE_3D_AXES
+    if scene_review and state not in ("pending", "scored"):
+        raise ValueError(f"{item_id}: keep a scene review pending until it has rendered evidence")
     if state in ("pending", "not_generated", "not_applicable"):
         if "ratings" in item or not has_text(item.get("reason")):
             raise ValueError(f"{item_id}: an unscored artifact needs a reason and no ratings")
@@ -36,18 +59,28 @@ def assess_item(item):
     if state != "scored" or not has_text(item.get("evidence")):
         raise ValueError(f"{item_id}: score against a specific artifact or record why it is unscored")
     ratings = item["ratings"]
-    if set(ratings) != set(ARTIFACT_AXES[item["kind"]]):
+    excluded = item.get("not_applicable_axes", {}) if scene_review else {}
+    if (not isinstance(excluded, dict) or any(not has_text(reason) for reason in excluded.values())
+            or set(ratings) & set(excluded)):
+        raise ValueError(f"{item_id}: give each excluded axis a reason and no rating")
+    if not ratings or set(ratings) | set(excluded) != set(ARTIFACT_AXES[item["kind"]]):
         raise ValueError(f"{item_id}: supply each axis for {item['kind']}")
     for axis, rating in ratings.items():
         score = rating.get("score")
-        if type(score) is not int or not 1 <= score <= 5 or not has_text(rating.get("observation")):
-            raise ValueError(f"{item_id}/{axis}: supply a score from 1 to 5 and a located observation")
+        valid = (type(score) in (int, float) and 1 <= score <= 5 and score * 2 % 1 == 0
+                 if scene_review else type(score) is int and 1 <= score <= 5)
+        if not valid or not has_text(rating.get("observation")):
+            scale = "in half-point increments" if scene_review else "as a whole number"
+            raise ValueError(f"{item_id}/{axis}: supply a score from 1 to 5 {scale} and a located observation")
     blockers = item.get("blockers", [])
     if not isinstance(blockers, list) or not all(map(has_text, blockers)):
         raise ValueError(f"{item_id}: blockers must list concrete issues")
     # A strong hook or attractive shot cannot compensate for wrong facts or captions.
-    below = [axis for axis, rating in ratings.items()
-             if rating["score"] < (4 if axis in ("factual_accuracy", "text_accuracy") else 3)]
+    below = [
+        axis for axis, rating in ratings.items()
+        if rating["score"] < (PRODUCTION_MINIMUM if scene_review else
+                              4 if axis in ("factual_accuracy", "text_accuracy") else 3)
+    ]
     status = "revise" if below or blockers else "ready_for_review"
     if status == "revise" and not has_text(item.get("retest")):
         raise ValueError(f"{item_id}: specify a correction and a retest")
@@ -55,21 +88,24 @@ def assess_item(item):
             "average": round(sum(rating["score"] for rating in ratings.values()) / len(ratings), 2)}
 
 
-def summarize(ledger, previous=None):
+def summarize(ledger, previous=None, render_sha256=None):
     if not all(has_text(ledger.get(key)) for key in ("audience", "scope")):
         raise ValueError("State the audience and selected review scope")
     rows = [assess_item(item) for item in ledger["artifacts"]]
     if not rows or len({row["id"] for row in rows}) != len(rows):
         raise ValueError("Supply a nonempty inventory of unique artifact IDs")
+    scene_ids = [row["id"] for row in rows if row["kind"] in SCENE_3D_AXES]
+    if scene_ids and (render_sha256 is None or ledger.get("render_sha256") != render_sha256):
+        raise ValueError("Scene reviews require the SHA-256 of the reviewed render supplied with --render")
     previous_required = previous.get("required_ids", []) if previous else []
-    if "required_ids" in ledger or previous_required:
-        required = ledger.get("required_ids", previous_required)
+    if "required_ids" in ledger or previous_required or scene_ids:
+        required = ledger.get("required_ids", previous_required or scene_ids)
         if not isinstance(required, list) or not required or not all(map(has_text, required)):
             raise ValueError("required_ids must list the expected review IDs")
         if len(set(required)) != len(required):
             raise ValueError("required_ids must be unique")
         # Keep planned review windows visible on every rerender of this scope.
-        required = list(dict.fromkeys([*previous_required, *required]))
+        required = list(dict.fromkeys([*previous_required, *required, *scene_ids]))
         missing = sorted(set(required) - {row["id"] for row in rows})
         if missing:
             raise ValueError(f"Missing required reviews: {', '.join(missing)}")
@@ -85,9 +121,25 @@ def summarize(ledger, previous=None):
             if old["kind"] != row["kind"]:
                 raise ValueError(f"{row['id']}: keep the artifact kind stable")
             if row["state"] == old["state"] == "scored":
+                if row["kind"] in SCENE_3D_AXES and set(row["ratings"]) != set(old["ratings"]):
+                    raise ValueError(f"{row['id']}: keep the applicable axes stable for the retest")
                 row["axis_change"] = {
                     axis: rating["score"] - old["ratings"][axis]["score"] for axis, rating in row["ratings"].items()
                 }
+            if row["kind"] in SCENE_3D_AXES:
+                # A repeat render must resolve a regression even if the previous pass had the same defect.
+                targets = dict(old.get("regression_targets", {}))
+                for axis, change in row.get("axis_change", {}).items():
+                    if change < 0:
+                        targets[axis] = max(targets.get(axis, 0), old["ratings"][axis]["score"])
+                targets = {axis: score for axis, score in targets.items()
+                           if row.get("ratings", {}).get(axis, {}).get("score", 0) < score}
+                if targets:
+                    row["regression_targets"] = targets
+                    if row["state"] == "scored":
+                        if targets.keys() - row["ratings"].keys():
+                            raise ValueError(f"{row['id']}: keep unresolved regression axes in the retest")
+                        row["status"] = "revise"
     counts = {state: sum(row["status"] == state for row in rows)
               for state in ("ready_for_review", "revise", "pending", "not_generated", "not_applicable")}
     return {**ledger, "artifacts": rows, "counts": counts}
@@ -96,7 +148,9 @@ def summarize(ledger, previous=None):
 def retest_checklist(report):
     lines = ["# Artifact retests", ""]
     for row in report["artifacts"]:
-        regressed = [axis for axis, change in row.get("axis_change", {}).items() if change < 0]
+        regressed = row.get("regression_targets", [
+            axis for axis, change in row.get("axis_change", {}).items() if change < 0
+        ])
         if row["status"] == "pending":
             lines.append(f"- [ ] {row['id']} — pending. {row['reason']}")
         elif row["status"] == "revise" or (row["status"] == "ready_for_review" and regressed):
@@ -107,6 +161,8 @@ def retest_checklist(report):
             lines.append(f"- [ ] {row['id']} — {', '.join(reasons)}. Evidence: {row['evidence']}")
             for axis in axes:
                 lines.append(f"  - {axis}: {row['ratings'][axis]['observation']}")
+            for axis, target in row.get("regression_targets", {}).items():
+                lines.append(f"  - Restore {axis} to {target}/5.")
             retest = row.get("retest") or "Compare this range with the retained version before replacing it."
             lines.append(f"  - Retest: {retest}")
     if len(lines) == 2:
@@ -117,6 +173,7 @@ def retest_checklist(report):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ledger", required=True, type=Path)
+    parser.add_argument("--render", type=Path, help="Verify the exact proof or master for 3D scene reviews.")
     parser.add_argument("--previous", type=Path)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--retests", type=Path, help="Write a Markdown checklist of deficits, pending reviews, and regressions.")
@@ -124,7 +181,11 @@ def main():
     try:
         ledger = json.loads(args.ledger.read_text(encoding="utf-8-sig"))
         previous = json.loads(args.previous.read_text(encoding="utf-8-sig")) if args.previous else None
-        report = summarize(ledger, previous)
+        render_sha256 = None
+        if args.render:
+            with args.render.open("rb") as stream:
+                render_sha256 = file_digest(stream, "sha256").hexdigest()
+        report = summarize(ledger, previous, render_sha256)
         if args.retests and (args.retests.exists() or args.retests.resolve() == args.out.resolve()):
             raise ValueError("Use a separate new file for the retest checklist")
         with args.out.open("x", encoding="utf-8") as stream:

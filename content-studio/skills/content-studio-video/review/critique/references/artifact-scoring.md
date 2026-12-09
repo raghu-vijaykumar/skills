@@ -16,6 +16,8 @@ Use **1** for missing or misleading, **2** for a material problem, **3** for cle
 
 For a high-school explainer, also run [teaching scoring](teaching-scoring.md) on the mechanisms and keep the learner checks distinct from creative scores.
 
+Use the [3D scene rubric](3d-scene-scoring.md) for the environment, interactions, heroes in context, and rendered shots. These scene entries use half-point scores and a 4.5/5 floor on every applicable axis. Supply their render with `--render` and record its SHA-256 in the ledger.
+
 ## Report
 
 Run `python scripts/score_artifacts.py --ledger artifact-review.json --out artifact-scores.json`. For a revised cut, pass `--previous artifact-scores.json` and a fresh output path. Add `--retests review.md` for a checklist of low scores, pending reviews, and regressions.
