@@ -155,6 +155,7 @@ records the hashes so a second run is a no-op unless `--force`.
 ```powershell
 python scripts/content.py analytics --channel out-of-office --last 5
 python scripts/content.py analytics --channel out-of-office --video VIDEOID
+python scripts/content.py analytics --channel out-of-office --video VIDEOID --first-days 7
 python scripts/content.py analytics --channel out-of-office --provider studio --last 3
 ```
 
@@ -169,11 +170,16 @@ per video.
 - `studio` reuses the browser debug session and harvests the JSON Studio loads for the
   Content tab: retention values, views, average view duration and
   `shortsFeedImpressionsVtr`. No OAuth setup, but undocumented and it may break.
-- Analytics reads local `metadata.json`, so pruned videos are not in the report.
+- The API route can also read a draft's YouTube upload receipt. The YouTube Data API
+  must confirm the video belongs to the configured channel and is public. This lets
+  the report cover a new upload before its archive backup.
+- `--first-days` uses the requested number of Pacific calendar dates, including
+  publication day. Its default output is under `analytics/first-<N>-days/`.
+  Use the date basis and requested window in `metrics.json` when comparing results.
+  YouTube may return fewer processed dates than requested.
 
-The report is numbers only: per-video retention at 25/50/75%, the largest measured drop,
-the same-format median, VTR when available. The API exposes no retention curve for
-Shorts, so those rows carry views, average view duration, average percentage and VTR.
+The report records the same-format median and the measurements the selected provider
+returns. Retention points, the largest measured drop, and VTR appear when available.
 
 ## Insights dataset
 
