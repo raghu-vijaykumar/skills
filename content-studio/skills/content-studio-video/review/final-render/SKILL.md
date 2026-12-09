@@ -29,3 +29,11 @@ create a newly approved timeline revision, rerender once, and rerun this
 inspector on the **new exact master hash**. A remaining or subjective defect
 stays `REVIEW`; successful encoding alone never changes it to `FIX`. Keep the
 old report as evidence of the rejected or superseded candidate.
+
+## Authored package evidence
+
+For a new authored video, write approval evidence to the canonical draft paths while reviewing the exact master. Use the [critique scripts](../critique/SKILL.md) with that same file.
+
+- `frame_trace.py --master <master> --out <draft>/.content-studio/critique/master` writes the hash-bound `frame-trace.json`.
+- `scan_temporal.py --render <master> --out <draft>/research/temporal-audit.json` records frame candidates. Inspect the flagged ranges before signing off.
+- Score the [full object inventory](../critique/references/object-scoring.md#production-checkpoints) against that master with `--checkpoint master`. Write `research/master-object-scores.json` and use the temporal audit above. Keep proofs and superseded review outputs in revision-specific paths.

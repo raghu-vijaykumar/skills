@@ -10,6 +10,7 @@ The long cut planner assembles ordered camera originals after review of technica
 | --- | --- | --- | --- | --- | --- |
 | `long-cut-propose` | Supported | Ordered originals and blur, pan, tilt reports → source-linked candidate proposal | Specialist only | [Workflow and review gates](SKILL.md) | No candidate is an approved removal. |
 | `long-cut-build` | Supported | Complete human decisions and approved plan → versioned delivery timeline proposal | Specialist only | [Long cut tests](tests/test_long_cut.py) | SDR picture only; final render needs separate human timeline approval. |
+| `day6-compatible-review` | Supported | Mixed HLG, rotated or VFR originals and reviewed cuts → SDR picture review render | Specialist only | [Compatibility workflow](#day-6-specialist-route) | Source-specific adapter. Requires human cut decisions and exact-output review. |
 
 ## Evidence note
 

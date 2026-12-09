@@ -11,6 +11,8 @@ Before creating a reusable model for a channel, search that channel's `assets/3d
 
 Run [headless previews and benchmarks](references/headless-preview.md) against an authored scene or the assembly builder. Choose start, action, and result frames to check the intended components, then use the actual render timings and frame sizes in the production plan.
 
+For a camera move or moving mechanism that must keep specific parts in view, run the [camera framing audit](references/headless-preview.md#camera-framing-audit) across the full shot before committing to a long render. Name every part that needs to remain visible together. Use the worst clearance frames to choose bounded proofs, then inspect occlusion and overlay placement in the paced composition.
+
 For a rigged hand, foot, wheel, hull or other mesh expected to touch another mesh, run the [full-frame mesh contact audit](references/headless-preview.md#mesh-contact-audit) on the same builder and action range. A good wrist target or isolated still cannot prove surface contact. Treat triangle overlaps and open/non-manifold targets as review failures; inspect the rendered interaction before scoring it.
 
 For two moving sets of rigid parts, such as gear teeth and pinion staves, run the [moving mesh-pair audit](references/headless-preview.md#moving-mesh-pair-audit) over every frame of the action. It reports proximity and triangle crossings; it does not establish realistic tooth profiles, fluid response, motion quality or a passing visual score. Inspect the native-speed and exact-delivery render after fixing any flagged range.

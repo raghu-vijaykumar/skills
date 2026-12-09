@@ -24,6 +24,12 @@
       "script": "scripts/audit_mesh_pair.py",
       "status": "supported",
       "review": "Inspect every authored frame for near-surface gaps and triangle crossings between two moving part sets; check the rendered mechanism before scoring."
+    },
+    {
+      "id": "camera-framing-audit",
+      "script": "scripts/audit_camera_framing.py",
+      "status": "supported",
+      "review": "Check the full authored shot for edge and clip-plane failures on named mesh parts. Render the worst frames and inspect the composed shot for occlusion and readability."
     }
   ]
 }

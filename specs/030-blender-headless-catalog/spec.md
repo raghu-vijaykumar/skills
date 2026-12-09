@@ -22,6 +22,12 @@ A code-driven video project can register the generated shot as a hashed asset an
 
 **Acceptance**: The handoff contract records source, render settings, and asset hash. The documented route does not claim support in the edited-video delivery timeline.
 
+### P4: Catch framing failures during a move
+
+Before rendering a shot, an author checks which named parts stay in the frame and clear of reserved overlay space throughout the action.
+
+**Acceptance**: A headless check uses the authored camera and all frames in the selected range. It reports the failing part, frame and edge, including failures between the usual preview frames. The report is a geometry diagnostic and remains separate from rendered readability and occlusion review.
+
 ## Requirements
 
 - Pin upstream skill references by immutable commit and adapt useful craft guidance in the existing video animation skill. Retain source and MIT attribution without copying the upstream skill tree.

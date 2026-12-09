@@ -31,3 +31,7 @@ Index the upstream 94 skill names in the existing Content Studio video animation
 ## Verification
 
 Run catalog and renderer unit tests, three Blender 5.3 previews and full renders, FFprobe frame and size checks, visual review of three motion sequences, GIF decode checks, `npm run check:docs`, and `npm run check:capabilities`. Review staged files before commit and verify push to `main`.
+
+## Camera framing follow-up
+
+Use the existing headless scene builder contract. Project each selected part's evaluated bounds or mesh vertices through the active camera on every frame in the shot. Compare the result with frame edges and plan-specified pixel insets. Report the source hashes, worst clearances, and frames to render for a retest. Test between-sample failures, camera changes and evaluated geometry in a synthetic Blender scene. Document early phone-size typography proofs and reuse of verified picture and audio inputs for overlay-only revisions.

@@ -23,7 +23,9 @@ For a project-authored entry point, use `blender --background --factory-startup 
 
 - Synthesize or record complete thoughts. Log the actual spoken cue positions inside the read, then drive scene events from those positions. Splitting at every visual cue can pause a sentence in the middle. Recheck timing after padding, trimming, or time-stretching.
 - Sample each shot at its initial state, main action, and held result with the [headless preview tool](headless-preview.md). Check screen-space labels through lens changes, legibility over lit geometry, and an underside or reverse view when it contains evidence that matters.
+- When the subject and working detail must stay visible together, use the [camera framing audit](headless-preview.md#camera-framing-audit) on the whole shot and preview the worst clearance before rendering.
 - Store independently verified picture segments at one resolution, aspect ratio, frame rate and time base. Match source hashes before reuse. Keep one aligned narration master across all picture segments, then assemble and verify exact frame count and audio duration. Batch image-sequence storage per shot when the whole video would exceed working disk space.
+- For an overlay-only revision, match the approved picture asset, narration and cue-clock hashes before reusing them. Compare the revised composition at the same cues, including the longest caption and every affected cut. Inspect the new encode and bind the relevant evidence to its new master hash.
 - Inspect the frame before and after each cut in the encoded master. Score the exact voice, lesson, model, and motion separately from the first proof.
 
 ## Critique a 3D render

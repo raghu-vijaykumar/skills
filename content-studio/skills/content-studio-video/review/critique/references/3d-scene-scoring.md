@@ -65,6 +65,8 @@ Use one `scene_shot` entry per explanatory shot or camera handoff. Review at nor
 | `sound_fit` | Action and ambience sound cues have plausible timing, source position, and balance with the narration. |
 | `encoded_stability` | Check thin geometry, water, shadows, reflections, haze, and labels for shimmer, pops, flicker, softening, or compression breakup. Inspect both sides of affected cuts. |
 
+When the hero and a working part must remain visible together, list them in the shot's acceptance criteria. Check the full travel and camera move, including the smallest clearance to a frame edge or text band. Use the [Blender camera framing audit](../../../animation/engineering-3d/references/headless-preview.md#camera-framing-audit) to find frames to inspect, and confirm visibility and readability in the playable proof and exact master.
+
 ## Feedback loop
 
 1. **Inventory.** Add stable IDs for the settings, contacts, objects, and explanatory shots to the draft plan. Record the expected physical relationship or teaching result and the credible reference. List every planned review ID in `required_ids`. Use one ledger per proof or master with the exact render SHA-256 in `render_sha256`. Keep the audience, scope, IDs, and applicable axes stable when comparing revisions of that ledger.

@@ -14,6 +14,19 @@ blender --background --factory-startup --python-exit-code 1 --python scripts/hea
 - Inspect `preview.json` for Blender version, engine, frame rate, dimensions, input and rendered file hashes, first-frame time, later-frame median, and sample sizes. Budget working storage for one shot or batch at a time when a whole film’s decoded image sequence would take too much space.
 - Review the generated pictures for contact, clearance, readability, and accurate motion. Compare equivalent states using [video critique](../../../review/critique/SKILL.md), then check the narrated master.
 
+## Camera framing audit
+
+Use the same `make_scene(spec, spec_dir)` builder and active camera as the picture. Use keyframes, drivers or a frame-change handler for the evaluated motion. Select only the mesh parts the viewer needs to see together through this action. Run the audit across the entire affected shot before spending time on a full render.
+
+```powershell
+blender --background --factory-startup --python-exit-code 1 --python scripts/audit_camera_framing.py -- --builder <project-builder.py> --input <scene.json> --target "Moving assembly" --target "Mount" --range 48 143 --inset-px 24 190 24 36 --out <new-framing-audit.json>
+```
+
+- `--range` includes both Blender frame numbers. The report also gives seconds relative to the scene's first frame and the camera used at each frame.
+- Insets are delivery pixels in left, top, right, bottom order and default to zero. Choose them from the approved layout. Use a top inset when the whole upper band is reserved for typography. For text in a narrow column, inspect the actual layout over the render.
+- The default `--geometry bounds` projects each evaluated local bounding box. If a conservative box flags empty corners, rerun with `--geometry mesh` to project evaluated mesh vertices. Supply realized geometry for instanced meshes and account for modifiers whose render settings differ from the viewport. Repeat `--dependency` for imported mesh, cue and camera inputs.
+- The report records input hashes, per-edge clearances, the worst frames, and candidates for clipping or missing geometry. Exit 2 flags a frame for review. Exit 0 gives `GEOMETRY_CHECK_ONLY`. Render the worst pose, adjacent frames and the complete narrated action to judge scene occlusion, overlays, focus and any downstream crop.
+
 ## Mesh contact audit
 
 For a rigged mesh part that should touch a separate mesh, use the same `make_scene(spec, spec_dir)` builder and inspect **every frame** of the expected contact range. The actor mesh needs a named vertex group for the relevant part. The target must be a mesh. Add `--dependency` for every imported GLB, texture and helper Python file so the report fingerprints the proof inputs.

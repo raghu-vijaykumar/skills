@@ -29,3 +29,9 @@
 ## Release
 
 - [x] T013 Run focused tests, documentation and capability checks; inspect exact renders and staged diff; commit and push only this feature on `main`.
+
+## Camera framing follow-up
+
+- [x] T014 Implement and register the headless framing audit for named parts.
+- [x] T015 Test framed and clipped motion, camera changes, insets and evaluated geometry with Blender.
+- [x] T016 Integrate the framing audit, early typography proof and overlay-only revision guidance into the existing production checklist.
