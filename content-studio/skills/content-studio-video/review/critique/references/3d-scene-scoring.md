@@ -6,9 +6,11 @@ Review the finished composition at proof and exact-master checkpoints. Keep the 
 
 Use one `scene_environment` entry per distinct setting. Add a separate entry when a change in viewpoint or scene state could hide a weakness in that setting.
 
+When the setting explains the mechanism, inspect the establishing shot and each close-up that depends on it. Before reading labels or listening to the line, identify the visible cues for place, scale and relevant conditions. For example, a door and mounting pad locate an outdoor unit at house scale, frost makes the cold legible, and a lit lamp locates the indoor unit in a room. Carry a landmark, surface or motivated light source from the wide view into each detail shot. A schematic handoff can show an enclosing shape or continuous path that maps the detail to the established location. Judge each view at delivery size and keep the working part readable against the setting.
+
 | Axis | Evidence to look for |
 | --- | --- |
-| `place_identity` | The wide shot establishes where the hero is and what it does there. Use recognizable features such as a waterline, landing, or work surface. |
+| `place_identity` | The rendered setting establishes where the hero is and what it does there. Recognizable features such as a waterline, landing or work surface support the identification. A label alone leaves this axis below the floor when place matters to the explanation. |
 | `world_scale` | Known dimensions and familiar scale cues agree across the model, environment, and camera views. |
 | `spatial_layout` | Mounts, access, limits of travel, and nearby structure make functional sense. A viewer can trace where an internal part sits. |
 | `grounding_and_support` | Feet, brackets, suspension points, and waterlines meet their support at the expected location, including during movement. |
@@ -21,7 +23,7 @@ Use one `scene_environment` entry per distinct setting. Add a separate entry whe
 | `background_motion` | Independent sky, water, traffic, or machinery moves coherently and gives the hero useful speed and direction cues. |
 | `surface_history` | Wear, moisture, seams, paint, and other use marks appear where the material and its history support them. Judge the detail at delivery size. |
 | `visual_hierarchy` | Background dressing establishes use, place, or scale. Contrast, color, and sharpness bring attention to the active part. |
-| `setting_continuity` | Landmarks, materials, weather, light, and motion states remain coherent through the camera path and neighboring cuts. A cutaway keeps the enclosing shape or another clear landmark. |
+| `setting_continuity` | Landmarks, materials, weather, light, and motion states remain coherent through the camera path and neighboring cuts. Inspect both sides of each handoff and name the visible surroundings that locate the close-up or cutaway in the established world. |
 
 ## Object–environment interactions
 
@@ -58,7 +60,7 @@ Use one `scene_shot` entry per explanatory shot or camera handoff. Review at nor
 | Axis | Evidence to look for |
 | --- | --- |
 | `spatial_path` | The camera establishes context, locates the assembly, and reveals the detail while retaining an identifiable landmark or causal path. Re-establish context when it clarifies the result. |
-| `action_readability` | Establish the start state and keep the named part visible through the trigger, motion, contact, and result. Hold the result long enough to understand it. |
+| `action_readability` | Establish the start state and keep the named part visible through the trigger, motion, contact, and result. At the hook, check that a phrase like “this box” points to one identifiable object. Hold the result long enough to understand it. |
 | `lens_and_focus` | Perspective preserves meaningful proportions. Focus and motion blur keep the contact readable. Inspect clipping, occlusion, and changes of camera direction. |
 | `narration_sync` | Meaningful words and teaching beats align with the visible action, environmental reaction, labels, and resulting state. |
 | `controlled_comparison` | Match framing, starting conditions, lighting, and relevant inputs. Isolate the variable being explained and disclose any illustrative deviations. |
@@ -70,9 +72,9 @@ When the hero and a working part must remain visible together, list them in the 
 ## Feedback loop
 
 1. **Inventory.** Add stable IDs for the settings, contacts, objects, and explanatory shots to the draft plan. Record the expected physical relationship or teaching result and the credible reference. List every planned review ID in `required_ids`. Use one ledger per proof or master with the exact render SHA-256 in `render_sha256`. Keep the audience, scope, IDs, and applicable axes stable when comparing revisions of that ledger.
-2. **Inspect and score.** Capture an establishing still, a detail still for the contact or result, and a playable range containing the action. Review at native speed and use adjacent frames to diagnose short events. Use `pending` with a reason for missing evidence. For each scored entry, record file and time-range evidence and an observation per axis. Rate applicable axes in half-point increments from 1 to 5. Each must reach **4.5/5**. Use `not_applicable_axes` to give individual exclusions a reason, such as a comparison axis in a shot without a comparison.
+2. **Inspect and score.** Capture an establishing still, a detail still for the contact or result, and a playable range containing the action. Review at native speed and use adjacent frames to diagnose short events. For each scored axis, record what the reviewer saw, where in the render they saw it, and how it meets or misses that axis. Rate applicable axes in half-point increments from 1 to 5. **4.5/5** is the passing floor and requires rendered evidence that the criterion is met at delivery size. Reserve 5 for a specifically evidenced strength beyond the floor. Score a visible failure below the floor. Use `pending` with a reason for missing evidence and `not_applicable_axes` with a reason for each axis outside the shot's scope.
 3. **Diagnose.** For a low score, visible blocker, or regression, record the ID and axis, timecode, baseline evidence, viewer impact, suspected source cause, bounded change or comparison, and the visible or audible result required to close it. Identify the responsible mesh, transform, shader, light, simulation, camera, cue, or encode setting. When the cause is uncertain, test the suspected cause in a bounded candidate and retain the baseline. Use `blockers` for observed failures even when numeric scores meet the floor. Set `retest` to the specific action and acceptance criterion.
-4. **Retest.** Within the approved production plan, change the smallest affected range. Compare baseline and candidate at the same cue, framing, and playback rate where possible. Recheck neighboring joins and other affected axes. Run the scorer against the preceding report and write new outputs. Keep the review open when a deficit, blocker, or regression persists. If a change legitimately redefines an axis or removes an action, record the change in the plan and start a new comparison scope with the superseded evidence linked.
+4. **Retest.** Within the approved production plan, change the smallest affected range. Compare baseline and candidate at the same cue, framing, and playback rate where possible. For a setting fix, keep paired frames for each affected view and record its before and after scores and what changed at the matched cue. Recheck neighboring joins and other affected axes. Run the scorer against the preceding report and write new outputs. Keep the review open when a deficit, blocker, or regression persists. If a change legitimately redefines an axis or removes an action, record the change in the plan and start a new comparison scope with the superseded evidence linked.
 5. **Verify the exact master.** Reinspect the same IDs, axes, and affected seams in the encoded file. Carry any proof findings that still need confirmation into the master ledger. A fix closes with passing scores, no material blocker or unresolved regression, and matching evidence from the delivered file. Record any remaining issues and the last tested result with the delivery review.
 
 Example feedback entry:
