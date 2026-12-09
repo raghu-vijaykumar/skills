@@ -7,6 +7,8 @@ import {parse} from 'yaml';
 import {selectMaster} from '../skills/content-studio-video/animation/videogen/scripts/publish-youtube.mjs';
 
 const OBJECT_REVIEW_MINIMUM = 4.5;
+const SCENE_AXES = JSON.parse(fs.readFileSync(new URL(
+  '../skills/content-studio-video/review/critique/references/3d-scene-axes.json', import.meta.url), 'utf8'));
 
 export function readJson(file) { return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}; }
 export function sha256(file) {
@@ -30,7 +32,7 @@ function objectReviewKind(manifest, creative, authored = false) {
   return null;
 }
 
-export function packageFiles(draft, id, {requireCurrentObjectReview = false} = {}) {
+export function packageFiles(draft, id, {requireCurrentObjectReview = false, requireCurrentSceneReview = false} = {}) {
   const title = path.join(draft, 'title.txt');
   const description = path.join(draft, 'description.txt');
   const thumbnail = ['thumbnail.png', 'thumbnail.jpg', 'thumbnail.jpeg']
@@ -51,9 +53,11 @@ export function packageFiles(draft, id, {requireCurrentObjectReview = false} = {
   const manifest = readJson(path.join(draft, 'draft.json'));
   const kind = manifest.production?.kind ?? (fs.existsSync(videoYaml) ? 'remotion' : 'edited');
   const reviewRequired = objectReviewKind(manifest, readJson(creative), requireCurrentObjectReview && kind === 'remotion');
+  const sceneScores = path.join(draft, 'research', 'scene-master-report.json');
   return {title, description, ...(thumbnail ? {thumbnail} : {}), master,
     ...(reviewRequired ? Object.fromEntries(
       Object.entries(review).filter(([, file]) => fs.existsSync(file))) : {}),
+    ...(requireCurrentSceneReview && fs.existsSync(sceneScores) ? {sceneScores} : {}),
     ...(fs.existsSync(creative) ? {creative} : {}),
     ...(fs.existsSync(transcript) ? {transcript} : {}),
     ...(fs.existsSync(subtitles) ? {subtitles} : {}),
@@ -92,7 +96,12 @@ export function validateDraftRecord(draft, files, options = {}) {
   const kind = manifest.production?.kind ?? (files.videoYaml ? 'remotion' : 'edited');
   if (!['edited', 'remotion'].includes(kind)) throw new Error('Unknown draft production kind');
   const reviewKind = objectReviewKind(manifest, creative, options.requireCurrentObjectReview && kind === 'remotion');
-  if (reviewKind) validateObjectReview(files, creative.format, reviewKind, options);
+  const reviewedMaster = reviewKind ? validateObjectReview(files, creative.format, reviewKind, options) : null;
+  if (options.requireCurrentSceneReview) {
+    const details = files.objectInventory && readJson(files.objectInventory).detailed_reviews;
+    const physical3d = Array.isArray(details) && details.some(({representation}) => representation === 'physical3d');
+    if (physical3d || files.sceneScores) validateSceneReview(files, reviewedMaster);
+  }
   if (kind === 'edited' && files.transcript) {
     const transcript = readJson(files.transcript);
     const noSpeech = transcript.speech === false;
@@ -105,6 +114,39 @@ export function validateDraftRecord(draft, files, options = {}) {
     }
   }
   return {kind, creative};
+}
+
+function validateSceneReview(files, reviewedMaster) {
+  if (!files.sceneScores) throw new Error('Authored 3D video needs research/scene-master-report.json');
+  const report = readJson(files.sceneScores);
+  if (report.checkpoint !== 'master' || report.render_sha256 !== (reviewedMaster ?? sha256(files.master)))
+    throw new Error('3D scene scores must match the exact master and its master checkpoint');
+  const hasText = (value) => typeof value === 'string' && Boolean(value.trim());
+  if (!Array.isArray(report.artifacts) || !Array.isArray(report.required_ids) || !report.required_ids.length ||
+      !report.artifacts.every((row) => row && hasText(row.id)) || !report.required_ids.every(hasText))
+    throw new Error('3D scene scores need a required review inventory and scored entries');
+  const rows = new Map(report.artifacts.map((row) => [row.id, row]));
+  const required = new Set(report.required_ids);
+  const scenes = report.artifacts.filter((row) => Object.hasOwn(SCENE_AXES, row.kind));
+  const kinds = new Set(scenes.map((row) => row.kind));
+  if (rows.size !== report.artifacts.length || required.size !== report.required_ids.length ||
+      !report.required_ids.every((id) => rows.has(id)) || !scenes.every(({id}) => required.has(id)) ||
+      !['scene_environment', 'scene_object', 'scene_shot'].every((kind) => kinds.has(kind)))
+    throw new Error('3D scene scores must cover the required inventory, including a setting, hero and shot');
+  for (const row of scenes) {
+    if (row.state !== 'scored' || row.status !== 'ready_for_review' || !hasText(row.evidence) ||
+        row.blockers?.length || row.below_floor?.length || Object.keys(row.regression_targets ?? {}).length)
+      throw new Error(`3D scene review has unresolved findings for ${row.id}`);
+    const ratings = Object.entries(row.ratings ?? {});
+    const exclusions = Object.entries(row.not_applicable_axes ?? {});
+    const axes = SCENE_AXES[row.kind];
+    const covered = new Set([...ratings, ...exclusions].map(([axis]) => axis));
+    if (!ratings.length || ratings.length + exclusions.length !== axes.length ||
+        !axes.every((axis) => covered.has(axis)) || !exclusions.every(([, reason]) => hasText(reason)) ||
+        !ratings.every(([, rating]) => rating && typeof rating.score === 'number' && Number.isInteger(rating.score * 2) &&
+          rating.score >= OBJECT_REVIEW_MINIMUM && rating.score <= 5 && hasText(rating.observation)))
+      throw new Error(`3D scene review needs at least ${OBJECT_REVIEW_MINIMUM}/5 on every applicable axis for ${row.id}`);
+  }
 }
 
 function validateObjectReview(files, format, kind, {requireCurrentObjectReview, approvedObjectScores}) {
@@ -162,6 +204,7 @@ function validateObjectReview(files, format, kind, {requireCurrentObjectReview, 
     if (!files.temporalAudit || readJson(files.temporalAudit).render_sha256 !== master)
       throw new Error(`${kind} needs a temporal scan of the exact master`);
   }
+  return master;
 }
 export function validateChecklist(draft, phase = 'pre_publish') {
   if (!['pre_publish', 'all'].includes(phase)) throw new Error(`Unknown checklist phase: ${phase}`);
@@ -203,9 +246,10 @@ export function validateChecklist(draft, phase = 'pre_publish') {
 }
 export function approvePackage(draft, id, note) {
   if (!note?.trim()) throw new Error('Approval note is required after human review');
-  const files = packageFiles(draft, id, {requireCurrentObjectReview: true});
+  const options = {requireCurrentObjectReview: true, requireCurrentSceneReview: true};
+  const files = packageFiles(draft, id, options);
   if (!files.thumbnail) throw new Error('An approved thumbnail is required');
-  validateDraftRecord(draft, files, {requireCurrentObjectReview: true});
+  validateDraftRecord(draft, files, options);
   validateChecklist(draft, 'pre_publish');
   validatePreflight(draft, 'complete');
   const approval = {approvedAt: new Date().toISOString(), note: note.trim(), files: fingerprint(files)};
@@ -216,8 +260,11 @@ export function verifyPackage(draft, id) {
   const approved = readJson(path.join(draft, 'package-approval.json'));
   if (!approved.approvedAt || !approved.files) throw new Error('Human-reviewed package approval is missing');
   // Preserve the original inputs of approvals issued before the shared gate.
-  const options = {requireCurrentObjectReview: Boolean(approved.files.objectScores) &&
-    Boolean(readJson(path.join(draft, 'research', 'master-object-scores.json')).checkpoint?.minimum_axis_score)};
+  const options = {
+    requireCurrentObjectReview: Boolean(approved.files.objectScores) &&
+      Boolean(readJson(path.join(draft, 'research', 'master-object-scores.json')).checkpoint?.minimum_axis_score),
+    requireCurrentSceneReview: Boolean(approved.files.sceneScores),
+  };
   const files = packageFiles(draft, id, options);
   validateDraftRecord(draft, files, {...options, approvedObjectScores: approved.files.objectScores});
   validateChecklist(draft, 'pre_publish');

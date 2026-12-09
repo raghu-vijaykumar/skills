@@ -421,6 +421,8 @@ def main() -> int:
     p.add_argument("--provider", choices=["api", "studio"], default=None)
     p.add_argument("--last", type=int, default=5)
     p.add_argument("--video")
+    p.add_argument("--first-days", type=int,
+                   help="API only: use the first N Pacific calendar dates including publication day")
     p.add_argument("--out")
     p.add_argument("--reauthorize", action="store_true", help="renew owned-channel Analytics consent")
 

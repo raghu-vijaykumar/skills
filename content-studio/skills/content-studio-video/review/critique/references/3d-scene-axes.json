@@ -1,0 +1,16 @@
+{
+  "scene_environment": [
+    "place_identity", "world_scale", "spatial_layout", "grounding_and_support", "spatial_depth",
+    "set_materials", "shared_lighting", "contact_shadows_and_bounce", "reflections_and_transparency",
+    "atmosphere_and_medium", "background_motion", "surface_history", "visual_hierarchy", "setting_continuity"
+  ],
+  "scene_interaction": ["contact", "reaction_origin", "reaction_direction_and_scale", "reaction_timing_and_settling"],
+  "scene_object": [
+    "variant_reference", "silhouette_at_distance", "geometry_detail", "material_light_response", "assembly",
+    "motion_constraints", "weight_and_settling", "flexible_parts", "working_contact", "faithful_simplification"
+  ],
+  "scene_shot": [
+    "spatial_path", "action_readability", "lens_and_focus", "narration_sync", "controlled_comparison",
+    "sound_fit", "encoded_stability"
+  ]
+}

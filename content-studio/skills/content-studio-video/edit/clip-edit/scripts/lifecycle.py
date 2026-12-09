@@ -38,17 +38,17 @@ def public_archives(root: Path):
                     yield kind, folder, info
 
 
+def upload_receipts(root: Path):
+    for manifest in (root / "drafts").glob("*/draft.json"):
+        if not manifest.is_file():
+            continue
+        data = json.loads(manifest.read_text(encoding="utf-8-sig"))
+        if data.get("youtubeId"):
+            yield manifest.parent, data
+
+
 def draft_for_youtube_id(root: Path, youtube_id: str) -> Path | None:
-    drafts = root / "drafts"
-    if not drafts.exists():
-        return None
-    matches = []
-    for folder in drafts.iterdir():
-        manifest = folder / "draft.json"
-        if folder.is_dir() and manifest.is_file():
-            data = json.loads(manifest.read_text(encoding="utf-8"))
-            if data.get("youtubeId") == youtube_id:
-                matches.append(folder)
+    matches = [folder for folder, receipt in upload_receipts(root) if receipt["youtubeId"] == youtube_id]
     if len(matches) > 1:
         raise ValueError(f"multiple drafts claim YouTube ID {youtube_id}")
     return matches[0] if matches else None

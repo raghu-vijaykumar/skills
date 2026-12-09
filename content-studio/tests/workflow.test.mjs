@@ -295,6 +295,66 @@ test('caption gate rejects overlaps and timestamps beyond the export',()=>{
   } finally {cleanup(workspace);}
 });
 
+test('new physical 3D approvals fingerprint the resolved exact-master scene report',()=>{
+  const {workspace,draft}=fixture('remotion');
+  try {
+    const research=path.join(draft,'research');
+    const trace=path.join(draft,'.content-studio','critique','master');
+    fs.mkdirSync(research,{recursive:true});
+    fs.mkdirSync(trace,{recursive:true});
+    const master=sha256(path.join(draft,'video.mp4'));
+    const inventoryPath=path.join(research,'object-inventory.json');
+    fs.writeFileSync(inventoryPath,JSON.stringify({ids:['mechanism']}));
+    fs.writeFileSync(path.join(trace,'frame-trace.json'),JSON.stringify({
+      inputs:{master:{sha256:master,video_seconds:240}},decoded_frames:{master:7200},
+    }));
+    writeDetailedReviewGate(draft,{
+      checkpoint:{stage:'master',render_sha256:master,ready:true,open_ids:[],minimum_axis_score:4.5},
+      objects:[{id:'mechanism',status:'matched',reference:{motion:null},candidate:{
+        appearance:{form:4.5,material:4.5,staging:4.5},motion:null,
+      }}],
+    });
+    const inventory=JSON.parse(fs.readFileSync(inventoryPath,'utf8'));
+    inventory.detailed_reviews[0].representation='physical3d';
+    fs.writeFileSync(inventoryPath,JSON.stringify(inventory));
+    const approve=()=>approvePackage(draft,'001-test','Reviewed scene and master');
+    assert.throws(approve,/needs research\/scene-master-report\.json/);
+
+    const legacy=packageFiles(draft,'001-test',{requireCurrentObjectReview:true});
+    fs.writeFileSync(path.join(draft,'package-approval.json'),JSON.stringify({
+      approvedAt:'2026-12-01T00:00:00Z',note:'Reviewed before scene gate',files:fingerprint(legacy),
+    }));
+    const axes=JSON.parse(fs.readFileSync(new URL(
+      '../skills/content-studio-video/review/critique/references/3d-scene-axes.json',import.meta.url),'utf8'));
+    const rows=Object.entries(axes).map(([kind,names])=>({
+      id:kind,kind,state:'scored',status:'ready_for_review',evidence:'Master at the narrated cue',
+      ratings:Object.fromEntries(names.map(axis=>[axis,{score:4.5,observation:'Reviewed at the cue'}])),
+    }));
+    const reportPath=path.join(research,'scene-master-report.json');
+    const writeReport=(overrides={})=>fs.writeFileSync(reportPath,JSON.stringify({
+      checkpoint:'master',render_sha256:master,required_ids:rows.map(({id})=>id),artifacts:rows,...overrides,
+    }));
+    writeReport({render_sha256:'c'.repeat(64)});
+    assert.throws(approve,/exact master/);
+    assert.ok(verifyPackage(draft,'001-test').files.objectScores);
+    writeReport({artifacts:rows.slice(1)});
+    assert.throws(approve,/required inventory/);
+    rows[0].regression_targets={shared_lighting:5};
+    writeReport();
+    assert.throws(approve,/unresolved findings/);
+    delete rows[0].regression_targets;
+    rows[0].ratings.shared_lighting.score=4;
+    writeReport();
+    assert.throws(approve,/4\.5\/5 on every applicable axis/);
+    rows[0].ratings.shared_lighting.score=4.5;
+    writeReport();
+    assert.equal(approve().files.sceneScores,sha256(reportPath));
+    assert.equal(verifyPackage(draft,'001-test').files.sceneScores,reportPath);
+    fs.appendFileSync(reportPath,'\n');
+    assert.throws(()=>verifyPackage(draft,'001-test'),/sceneScores changed since package approval/);
+  } finally {cleanup(workspace);}
+});
+
 test('non-speech annotations and garbage are not captions',()=>{
   const segments=transcriptionSegments({transcription:[
     {offsets:{from:0,to:1000},text:'[MUSIC]'},

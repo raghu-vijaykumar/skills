@@ -89,3 +89,5 @@ python scripts/score_artifacts.py --ledger scene-ledger-r2.json --render proof-r
 ```
 
 The scorer checks the render hash, ratings, coverage carried from the prior report, and retest entries. The reviewer supplies the rendered observations and judges whether the proposed correction worked.
+
+For a new authored physical 3D package, set `"checkpoint": "master"` in the final ledger and write the report to `research/scene-master-report.json`. Include the required setting, hero, and shot entries and the applicable interaction entries from the plan. [Package evidence](../../final-render/SKILL.md#authored-package-evidence) defines the companion master files.
