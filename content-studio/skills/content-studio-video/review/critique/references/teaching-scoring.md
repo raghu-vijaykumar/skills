@@ -13,6 +13,10 @@ Use **1** for a missing or misleading lesson, **2** for a lesson that depends on
 
 For a high-school audience, write three short checks per beat. Ask the viewer to **identify** a visible part or state, **predict** the result of a small change, and **explain** the cause in their own words. Set the expected answer before showing the clip. Record actual learner responses only when observed. Keep the check open when reviewing alone. In an iterated cut, keep the objective and questions fixed.
 
+## Controlled demonstrations
+
+When several inputs affect a mechanism, give each input its own spoken and visual beat. Show what changes, what stays fixed, and the resulting state in that order. Keep a visible reference for the relationship being explained. To explain a ship's draft, for example, hold the waterline in place while the hull settles under added load, then show the effect on the bulb's immersion. Use a separate speed beat with the same load. If the final graph or result hides an intermediate change, show that change in a detail view before returning to the result. Review each beat at normal speed and keep design-specific limits with the claim they qualify.
+
 ## Ledger and retest
 
 Run `python scripts/score_teaching.py --ledger teaching.json --out teaching-report.json`. For a new cut add `--previous teaching-report.json` and choose a fresh output path.

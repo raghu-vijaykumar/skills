@@ -29,6 +29,8 @@ When the setting explains the mechanism, inspect the establishing shot and each 
 
 Use one `scene_interaction` entry per key contact or environmental effect. Review the pair together, including before, onset, peak, and settled states where applicable.
 
+Where a solid meets water, spray, or another translucent effect, watch the overlap through the authored camera move. Check that the intended foreground and background surfaces occlude each other correctly and that wake lines or particles stay on their intended side of the solid. Keep opaque materials solid during an ordinary reveal. Use a deliberate section or a clearly staged cutaway when the lesson needs a view through the object. Retest the most oblique view and the frame with the most overlap in the proof and exact master.
+
 | Axis | Evidence to look for |
 | --- | --- |
 | `contact` | The correct surfaces meet at the intended point throughout the action. Check approach, contact and release for gaps, sliding or penetration. |
@@ -44,9 +46,9 @@ Use one `scene_object` entry per hero or important assembly. Link its stable par
 | --- | --- |
 | `variant_reference` | Exterior and internals match the documented model or disclosed abstraction. Use visual sources for appearance and independent operating evidence for motion. |
 | `silhouette_at_distance` | The wide silhouette identifies the object, the medium view locates the working assembly, and the close-up reveals the named detail. |
-| `geometry_detail` | Thickness, bevels, edges, openings, seams and fasteners read at the planned shot distances and agree with how the object is constructed. |
+| `geometry_detail` | Thickness, bevels, edges, openings, seams and fasteners read at the planned shot distances and agree with how the object is constructed. Match the silhouette and proportions to a reference in the story view, then use characteristic structural detail and scale cues that still read in that view. |
 | `material_light_response` | Materials remain distinguishable across broad and grazing light. Inspect roughness, reflections, and relief at the close-up distance. |
-| `assembly` | The visible assembly explains how parts connect and where loads or movement travel. Exploded views preserve join alignment. |
+| `assembly` | The visible assembly explains how parts connect and where loads or movement travel. Exploded views preserve join alignment. Check intermediate states when parts appear or disappear for detached slivers, gaps, or supports that vanish too soon. |
 | `motion_constraints` | Pivots, axes, guides, travel limits, and clearances hold through the complete state change. Inspect intermediate frames near the smallest gap. |
 | `weight_and_settling` | Acceleration, braking, resistance, vibration, and recovery give a plausible sense of mass and direction. |
 | `flexible_parts` | Cables, hoses, springs, or cloth stay attached. Bends, slack, and tension agree with motion and load. |
@@ -63,7 +65,7 @@ Use one `scene_shot` entry per explanatory shot or camera handoff. Review at nor
 | `action_readability` | Establish the start state and keep the named part visible through the trigger, motion, contact, and result. At the hook, check that a phrase like “this box” points to one identifiable object. Hold the result long enough to understand it. |
 | `lens_and_focus` | Perspective preserves meaningful proportions. Focus and motion blur keep the contact readable. Inspect clipping, occlusion, and changes of camera direction. |
 | `narration_sync` | Meaningful words and teaching beats align with the visible action, environmental reaction, labels, and resulting state. |
-| `controlled_comparison` | Match framing, starting conditions, lighting, and relevant inputs. Isolate the variable being explained and disclose any illustrative deviations. |
+| `controlled_comparison` | Match framing, starting conditions, lighting, and relevant inputs. For several inputs, review each [controlled teaching beat](teaching-scoring.md#controlled-demonstrations) on its own. Disclose illustrative deviations that change how to interpret the result. |
 | `sound_fit` | Action and ambience sound cues have plausible timing, source position, and balance with the narration. |
 | `encoded_stability` | Check thin geometry, water, shadows, reflections, haze, and labels for shimmer, pops, flicker, softening, or compression breakup. Inspect both sides of affected cuts. |
 

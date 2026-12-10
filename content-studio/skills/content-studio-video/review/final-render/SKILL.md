@@ -22,6 +22,8 @@ The inspector records container, video/audio codec, dimensions, frame-rate and c
 
 For authored portrait masters, review the [default portrait layout](../../SKILL.md#default-portrait-video-layout) at phone size. Sample chapter boundaries, long captions, close-ups and labels. Confirm the title and captions stay at their top anchors and each additional label contributes information.
 
+For a picture-only revision with approved audio, retain the soundtrack and cue clock. Compare decoded audio against the prior master for sample identity when the mix is intended to match exactly. Review the revised picture against the same cues and check playback through affected joins on the new encode.
+
 Close each finding as an issue-specific feedback loop: record the affected
 time, baseline signal and acceptance criterion; mark intentional content
 `SKIP`, or make one bounded timeline fix and preview it. Review side effects,
@@ -33,6 +35,8 @@ old report as evidence of the rejected or superseded candidate.
 ## Authored package evidence
 
 For a new authored video, write approval evidence to the canonical draft paths while reviewing the exact master. Use the [critique scripts](../critique/SKILL.md) with that same file.
+
+Verify the manifest in the checkout used for handoff after a rebase or worktree transfer. If line-ending conversion changes a hash, compare the files and preserve the reviewed bytes where possible. When handing off different bytes, rerun the affected checks and follow the existing approval workflow for any changed approval inputs.
 
 - `frame_trace.py --master <master> --out <draft>/.content-studio/critique/master` writes the hash-bound `frame-trace.json`.
 - `scan_temporal.py --render <master> --out <draft>/research/temporal-audit.json` records frame candidates. Inspect the flagged ranges before signing off.
