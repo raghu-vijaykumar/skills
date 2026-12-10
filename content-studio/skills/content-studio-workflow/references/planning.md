@@ -29,6 +29,13 @@ AI upscale time is **unknown** until a short model pilot on this machine. Time a
 
 For color, use `enhance analyze` and representative source-linked frames before planning a correction. Compare a bounded candidate with the untouched source; assess temporal consistency and side effects. `SKIP` clean footage. For streaming frame review, use a disposable local preview or a small bounded frame sequence with timestamps, plus saved key frames or a short clip for later verification. A stream alone cannot prove the delivered export.
 
+## Temporary file cleanup
+
+- **At precheck**, give the run a dedicated scratch location and record the output and temp volumes. On Windows use `$env:TEMP\content-studio\<task-id>\<run-id>` and pass its absolute path to the tools that generate scratch. Estimate headroom from the selected render route and concurrent jobs.
+- **During production**, check free space before full renders and whenever a proof or candidate is superseded. Keep the comparison clips, key frames, logs, and reports needed for review or recovery. Clear rejected candidate encodes, redundant bundles, extracted frame sequences, and other reproducible scratch once you verify that active processes, resume records, editable projects, and retained evidence have stopped using them. Keep the latest resumable state while a render is active.
+- **At delivery and after an authorized upload or archive**, verify the final export and keep required evidence with the draft or archive. Clear the remaining obsolete scratch for that run as soon as the dependency check passes. Retain source media, reusable assets, and the exact master and editable package until any intended local offload has a verified, restorable backup. Review, delivery, and publication are each opportunities to clean up the scratch that has become unnecessary.
+- Resolve and verify deletion targets within the run's own scratch scope, including reparse points on Windows. Use native literal paths for removal and Git's worktree command for a clean, disposable registered checkout after its contents are accounted for. Record reclaimed bytes and any large files retained for a named dependency.
+
 ## Review and execution commands
 
 ```powershell

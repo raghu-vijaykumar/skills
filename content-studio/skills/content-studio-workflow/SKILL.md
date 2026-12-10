@@ -12,6 +12,8 @@ Before any Content Studio editing or production, run the integrated precheck in 
 
 For every video plan, resolve and record the creator's [watermark choice](../content-studio-video/SKILL.md#video-watermark) during intake.
 
+Plan [temporary file cleanup](references/planning.md#temporary-file-cleanup) during production, at delivery, and after release. Check free space before a long render and clear confirmed obsolete scratch at each checkpoint.
+
 For a draft under a channel with [Published Video Insights](../content-studio-video/planning/video-insights/SKILL.md), `init` records the channel note path and hash in the plan. Read that note and relevant published-video notes before making story or edit suggestions. Cite the supporting published IDs and apply a suggestion only through the reviewed plan and timeline. Do not copy the insight history into the draft.
 
 After approval, `preflight.py` generates the exact step checklist from the reviewed plan. Run `verify --phase start` before editing, update each step with evidence, and run `verify --phase complete` before package approval. A plan edit invalidates approval and requires another human review. The lifecycle checklist and publish authorization remain separate gates. Direct specialist editing calls also start here.
