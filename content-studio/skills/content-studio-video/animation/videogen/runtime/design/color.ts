@@ -1,14 +1,12 @@
-// Revise Labs house color tokens — the single source of truth for color across
-// every video, in every medium.
+// Core Revise Labs color tokens. Projects may extend these with a named,
+// reviewed palette for a subject-specific treatment such as bright 3D Shorts.
 //
 // `src/components/theme.ts` and `src/three/materials.ts` re-export from here so
-// the 2D and 3D systems share one foundation. Video sources must select from
-// these tokens (or re-export them) instead of hard-coding hex values, so the
-// channel keeps one recognizable identity regardless of rendering technique.
+// the 2D and 3D systems share the established dark foundation. Video sources
+// select these or project-owned design tokens instead of ad hoc hues.
 //
-// Direction (identity pivot, 2026-10): keep the dark cinematic base, but make
-// the accents bold and saturated so the channel reads high-energy and
-// high-contrast rather than muted. See DESIGN.md "Color".
+// The dark foundation remains available. A project's design system may also
+// select a light ground when it helps its hero and active states read clearly.
 
 // Foundation: near-black cinematic background, light readable foreground.
 export const BG = '#05070a';
