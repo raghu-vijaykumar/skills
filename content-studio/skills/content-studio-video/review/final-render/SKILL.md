@@ -24,6 +24,8 @@ For authored portrait masters, review the [default portrait layout](../../SKILL.
 
 For a picture-only revision with approved audio, retain the soundtrack and cue clock. Compare decoded audio against the prior master for sample identity when the mix is intended to match exactly. Review the revised picture against the same cues and check playback through affected joins on the new encode.
 
+When providing a review player, confirm it opens the complete exact master. Test pause and seeking, and verify that Stop returns to the first frame when the player offers that control. If the review surface fails, record which viewing or listening checks remain open and retain independently verified evidence for the checks that were possible.
+
 Close each finding as an issue-specific feedback loop: record the affected
 time, baseline signal and acceptance criterion; mark intentional content
 `SKIP`, or make one bounded timeline fix and preview it. Review side effects,
@@ -39,6 +41,6 @@ For a new authored video, write approval evidence to the canonical draft paths w
 Verify the manifest in the checkout used for handoff after a rebase or worktree transfer. If line-ending conversion changes a hash, compare the files and preserve the reviewed bytes where possible. When handing off different bytes, rerun the affected checks and follow the existing approval workflow for any changed approval inputs.
 
 - `frame_trace.py --master <master> --out <draft>/.content-studio/critique/master` writes the hash-bound `frame-trace.json`.
-- `scan_temporal.py --render <master> --out <draft>/research/temporal-audit.json` records frame candidates. Inspect the flagged ranges before signing off.
+- `scan_temporal.py --render <master> --out <draft>/research/temporal-audit.json` records frame candidates. Inspect flagged frames with their encoded neighbors. Record observed defects and explain intentional holds, cuts, or false positives in separate review findings while retaining the raw audit.
 - Score the [full object inventory](../critique/references/object-scoring.md#production-checkpoints) against that master with `--checkpoint master`. Write `research/master-object-scores.json` and use the temporal audit above. Keep proofs and superseded review outputs in revision-specific paths.
 - For authored physical 3D, score the [scene inventory](../critique/references/3d-scene-scoring.md) with `score_artifacts.py --render <master>`. Set `"checkpoint": "master"` in the ledger and write `research/scene-master-report.json`. New package approvals fingerprint this report and check its master hash, required IDs, and resolved 4.5/5 scores.

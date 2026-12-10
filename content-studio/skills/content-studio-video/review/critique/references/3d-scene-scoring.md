@@ -22,7 +22,7 @@ When the setting explains the mechanism, inspect the establishing shot and each 
 | `atmosphere_and_medium` | Haze, smoke, air effects, or water depth have a plausible extent and purpose. The action remains visible where the medium crosses it. |
 | `background_motion` | Independent sky, water, traffic, or machinery moves coherently and gives the hero useful speed and direction cues. |
 | `surface_history` | Wear, moisture, seams, paint, and other use marks appear where the material and its history support them. Judge the detail at delivery size. |
-| `visual_hierarchy` | Background dressing establishes use, place, or scale. Contrast, color, and sharpness bring attention to the active part. |
+| `visual_hierarchy` | Background dressing establishes use, place, or scale. The hero, its working surfaces, and any teaching accent stay distinguishable from the setting at delivery size. For a palette revision, compare matching wide and detail shots with overlays to check whether a dominant hue or bright background reduces the contrast needed to follow the action. |
 | `setting_continuity` | Landmarks, materials, weather, light, and motion states remain coherent through the camera path and neighboring cuts. Inspect both sides of each handoff and name the visible surroundings that locate the close-up or cutaway in the established world. |
 
 ## Object–environment interactions
@@ -30,6 +30,8 @@ When the setting explains the mechanism, inspect the establishing shot and each 
 Use one `scene_interaction` entry per key contact or environmental effect. Review the pair together, including before, onset, peak, and settled states where applicable.
 
 Where a solid meets water, spray, or another translucent effect, watch the overlap through the authored camera move. Check that the intended foreground and background surfaces occlude each other correctly and that wake lines or particles stay on their intended side of the solid. Keep opaque materials solid during an ordinary reveal. Use a deliberate section or a clearly staged cutaway when the lesson needs a view through the object. Retest the most oblique view and the frame with the most overlap in the proof and exact master.
+
+When liquid or air drives the mechanism, review the resting level, the connected path, and the changes at solid and fluid boundaries against the documented device. Show a continuous liquid body where the mechanism requires one, with tracers carried by the flow when they help. Use a cutaway if the geometry hides a passage needed for the explanation. Verify the onset, intentional breaks, and recovery in native-speed picture.
 
 | Axis | Evidence to look for |
 | --- | --- |
@@ -70,6 +72,8 @@ Use one `scene_shot` entry per explanatory shot or camera handoff. Review at nor
 | `encoded_stability` | Check thin geometry, water, shadows, reflections, haze, and labels for shimmer, pops, flicker, softening, or compression breakup. Inspect both sides of affected cuts. |
 
 When the hero and a working part must remain visible together, list them in the shot's acceptance criteria. Check the full travel and camera move, including the smallest clearance to a frame edge or text band. Use the [Blender camera framing audit](../../../animation/engineering-3d/references/headless-preview.md#camera-framing-audit) to find frames to inspect, and confirm visibility and readability in the playable proof and exact master.
+
+When one part triggers another, carry the connecting part or path in a recognizable screen position until the receiving part is clear. For a grip or other small contact, choose an angle and light that show the gap closing and the contact edge through the result. Check for glare in motion at delivery size and compare softer lighting or a less reflective material if the edge disappears.
 
 ## Feedback loop
 
