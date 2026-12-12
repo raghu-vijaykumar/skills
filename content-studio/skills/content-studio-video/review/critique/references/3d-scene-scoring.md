@@ -75,6 +75,14 @@ When the hero and a working part must remain visible together, list them in the 
 
 When one part triggers another, carry the connecting part or path in a recognizable screen position until the receiving part is clear. For a grip or other small contact, choose an angle and light that show the gap closing and the contact edge through the result. Check for glare in motion at delivery size and compare softer lighting or a less reflective material if the edge disappears.
 
+### Story and physical detail
+
+Build the explanation into the story through visual action, narration, or both. Open on a recognizable subject and an action that sets up the teaching question. Let the viewer follow the change through the visible mechanism to an outcome that answers the opening question. A return to the opening situation can show the change. Spoken lines can carry the story where they help the viewer follow it.
+
+When a human detail helps the viewer feel the event, choose whose view to show and keep their reaction brief. A hand stopping mid-task, a reflection crossing a window, or liquid settling in a cup can do the work within one shot. Give each emphasized detail a plausible visible cause and carry its state across cuts. When the tone supports humor, a small visual gag, a short spoken line, or a prop callback can land inside the existing beat. Keep the hook immediate and the main explanation easy to follow.
+
+At proof and exact master, watch the beat at delivery size and normal speed. Check that the first shot and any visual callback read on mute, then listen to verify the question, answer, and timing. Use the existing contact, reaction, continuity, and sound criteria for the shots and interactions that carry the beat. Record timecodes when a detail obscures the cause, implies an unsupported effect, or distracts from the payoff, then revise and retest that range.
+
 ## Feedback loop
 
 1. **Inventory.** Add stable IDs for the settings, contacts, objects, and explanatory shots to the draft plan. Record the expected physical relationship or teaching result and the credible reference. List every planned review ID in `required_ids`. Use one ledger per proof or master with the exact render SHA-256 in `render_sha256`. Keep the audience, scope, IDs, and applicable axes stable when comparing revisions of that ledger.
