@@ -1,6 +1,7 @@
 # Voice cloning capability matrix
 
-Use consented voice profiles to synthesize English or Indian-language narration locally.
+Use consented voice profiles to synthesize supported-language Qwen3-TTS or
+Kannada IndicF5 narration locally. Chatterbox Turbo is deprecated for new work.
 The gallery includes a synthetic-voice inference sample that failed the
 round-trip text gate. Bundled consented profiles are already tracked in Git;
 new workspace profiles and model weights are not gallery assets.
@@ -11,8 +12,8 @@ new workspace profiles and model weights are not gallery assets.
 
 | Capability | Status | Input → Output | Delivery timeline | Evidence | Limits |
 | --- | --- | --- | --- | --- | --- |
-| `enroll-and-synthesize` | Supported | Consented samples + internally validated script + IndicF5 model → segment WAVs + manifest + assembled narration | Specialist only | [Actual inference sample and commands](previews/example-synthesis.md) | A Kannada/Latin mixed cue needs phonetic Kannada TTS text or a bounded reviewed override; the gallery sample failed transcription and is not approved narration. Assembly requires a frame-reviewed cue manifest and keeps voice at 1.0x; approve the complete heard audio before video placement. `--duration` still needs exact-picture verification later. |
-| `english-voice-synthesize` | Supported | Consented `en-raghu` take 2 or 3 or `en-rakshitha` take 2 + internally validated English script + local Chatterbox Turbo → segment WAVs + manifest | Specialist only | [Raghu profile](profiles/en-raghu/README.md); [Rakshitha profile](profiles/en-rakshitha/README.md); [backend guidance](references/chatterbox-turbo.md) | Optional Python 3.11 runtime and local model weights are required. Select a named reference, review each generated line, and approve the full assembled audio by listening before production use. |
+| `enroll-and-synthesize` | Supported | Consented samples + internally validated script + Qwen3-TTS for supported languages, or IndicF5 for Kannada → segment WAVs + manifest + assembled narration | Specialist only | [Qwen default](references/qwen3-tts.md); [IndicF5 sample](previews/example-synthesis.md) | A Kannada/Latin mixed cue needs phonetic Kannada TTS text or a bounded reviewed override; the gallery sample failed transcription and is not approved narration. Assembly requires a frame-reviewed cue manifest and keeps voice at 1.0x; approve the complete heard audio before video placement. `--duration` still needs exact-picture verification later. |
+| `english-voice-synthesize` | Supported | Consented `en-raghu` take 2 or 3 or `en-rakshitha` take 2 + internally validated English script + local Qwen3-TTS 0.6B Base → segment WAVs + manifest | Specialist only | [Raghu profile](profiles/en-raghu/README.md); [Rakshitha profile](profiles/en-rakshitha/README.md); [backend guidance](references/qwen3-tts.md) | Local model weights and an exact reference transcript are required. Take 3 needs an explicit transcript. Review each generated line and approve the full assembled audio by listening before production use. Kannada remains on IndicF5. |
 | `compare-indic-mio-emotion` | Supported | Consented Rakshitha profile + cached Indic-Mio LiteRT bundle → paired neutral/emotion WAVs + manifest | Specialist only | [Local comparison script](scripts/indic_mio_compare.py) writes to `%LOCALAPPDATA%/ContentStudio/voice-tests/indic-mio-rakshitha/` by default | Preview-only local sidecar; short utterances, fixed seed, no production mux. Check wording and speaker resemblance by listening before selecting this backend. |
 
 ## Evidence note

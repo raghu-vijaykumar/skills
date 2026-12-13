@@ -1,7 +1,15 @@
-# Chatterbox Turbo English narration backend
+# Chatterbox Turbo legacy narration backend
 
-`en-raghu` and `en-rakshitha` use the local [Chatterbox Turbo](https://github.com/resemble-ai/chatterbox)
-English checkpoint. Their consented reference WAVs are bundled in
+Deprecated for new voice cloning. The Qwen3-TTS 0.6B Base checkpoint is the
+default for supported languages. This backend remains available only to
+reproduce old projects with `--allow-deprecated-chatterbox` and a profile that
+still declares `ChatterboxTurbo`.
+
+Older `en-raghu` and `en-rakshitha` projects used the local
+[Chatterbox Turbo](https://github.com/resemble-ai/chatterbox) English
+checkpoint. Their current profiles default to Qwen3-TTS and retain the old
+model identity under `legacy_backends` solely for explicit reproduction.
+Their consented reference WAVs are bundled in
 [`profiles/en-raghu`](../profiles/en-raghu/README.md) and
 [`profiles/en-rakshitha`](../profiles/en-rakshitha/README.md). The model's
 [MIT-licensed weights](https://huggingface.co/ResembleAI/chatterbox-turbo)
@@ -38,8 +46,8 @@ audio. Run the CLI with the isolated environment's `python.exe`.
 
 ```powershell
 $voicePy = 'content-studio/skills/content-studio-video/audio/voice-cloning/scripts/voice.py'
-& (Join-Path $voiceEnv 'Scripts\python.exe') $voicePy --workspace '<draft>' synthesize --profile en-raghu --script '<approved-script.json>' --model-dir '<local-model-folder>' --reference-variant take2 --device cpu --dry-run
-& (Join-Path $voiceEnv 'Scripts\python.exe') $voicePy --workspace '<draft>' synthesize --profile en-raghu --script '<approved-script.json>' --model-dir '<local-model-folder>' --reference-variant take2 --device cpu
+& (Join-Path $voiceEnv 'Scripts\python.exe') $voicePy --workspace '<draft>' synthesize --profile en-raghu --script '<approved-script.json>' --model-dir '<local-model-folder>' --reference-variant take2 --device cpu --allow-deprecated-chatterbox --dry-run
+& (Join-Path $voiceEnv 'Scripts\python.exe') $voicePy --workspace '<draft>' synthesize --profile en-raghu --script '<approved-script.json>' --model-dir '<local-model-folder>' --reference-variant take2 --device cpu --allow-deprecated-chatterbox
 ```
 
 Choose `take3` for Raghu's other approved reference. For Rakshitha's selected

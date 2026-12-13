@@ -23,18 +23,26 @@
     }
   ],
   "total_duration_seconds": 721.02,
+  "references": {
+    "default": {
+      "file": "reference.wav",
+      "sha256": "66980687bd631e47b532989ce25e91b428a8863df6a565a85e2326cdaa427de6",
+      "text": "I'll explain as we go through the video. We are still in the Dubai Frame Museum."
+    }
+  },
   "consent": {
     "affirmed": true,
     "note": "I am Raghu, the speaker in these three recordings, and I authorize cloning my voice for my own vlogs and narration.",
     "recorded_at": "2026-11-08T10:55:07.414341+00:00"
   },
   "backend": {
-    "name": "IndicF5",
-    "configured": false,
+    "name": "Qwen3TTS",
+    "model_id": "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+    "model_weights_sha256": "180b3b10eb1c9f1b4db7806d5475bae3071c0243c299d49926bab1da3b6946f6",
+    "speech_tokenizer_weights_sha256": "836b7b357f5ea43e889936a3709af68dfe3751881acefe4ecf0dbd30ba571258",
+    "configured": true,
     "defaults": {
-      "nfe_step": 32,
-      "cfg_strength": 2.0,
-      "speed": 1.0
+      "seed_base": 20261201
     }
   },
   "synthesis_ready": true

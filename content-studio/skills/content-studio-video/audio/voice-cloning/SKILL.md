@@ -1,6 +1,6 @@
 ---
 name: content-studio-video-voice-cloning
-description: Use consented voice profiles for local English Chatterbox Turbo or Indian-language IndicF5 narration.
+description: Use consented voice profiles with Qwen3-TTS by default or IndicF5 for Kannada narration.
 ---
 # Content Studio Voice
 
@@ -8,12 +8,12 @@ Before changing production material, complete the mandatory human-reviewed prech
 
 For every new narration, finish the [default story and scene review](../../review/critique/references/narration-scoring.md#default-narration-quality-standard) before a full synthesis batch. Use the most recent creator-approved voice settings as a candidate only when the speaker, language, consent and backend match the new plan; verify the saved configuration and audition varied cues first. A liked pilot is evidence for that cue, not approval of every generated line. If the preferred backend is unavailable, record the limitation and compare a bounded alternative before production.
 
-This skill uses a consented profile's declared backend: Chatterbox Turbo for the bundled English-only `en-raghu` and `en-rakshitha` profiles, or IndicF5 for existing Indian-language profiles. It does not write scripts; use `content-studio-video-understand` for evidence-linked narration and internal factual, scene, and timing validation before synthesis. Assemble the complete candidate audio and obtain the editor's listening approval before placing it on a video; the editor need not review written text. Weights, virtual environments, workspace reference audio, and production renders stay outside Git. Bundled profile references enter Git only after the requester records the speaker's cloning consent and authorizes the repository addition. Backend setup and quality gates are in [Chatterbox Turbo](references/chatterbox-turbo.md) and [IndicF5](references/indicf5.md).
+Use Qwen3-TTS 0.6B Base by default for its supported languages, including the bundled `en-raghu` and `en-rakshitha` English profiles. Kannada is not supported by Qwen; keep IndicF5 for Kannada profiles. Chatterbox Turbo is deprecated and needs an explicit legacy opt-in. This skill does not write scripts; use `content-studio-video-understand` for evidence-linked narration and internal factual, scene, and timing validation before synthesis. Assemble the complete candidate audio and obtain the editor's listening approval before placing it on a video; the editor need not review written text. Weights, virtual environments, workspace reference audio, and production renders stay outside Git. Bundled profile references enter Git only after the requester records the speaker's cloning consent and authorizes the repository addition. Backend setup and quality gates are in [Qwen3-TTS](references/qwen3-tts.md), [IndicF5](references/indicf5.md), and the [legacy Chatterbox guide](references/chatterbox-turbo.md).
 
 ## Enroll (after the user supplies samples)
 
 ```bash
-python content-studio/skills/content-studio-video/audio/voice-cloning/scripts/voice.py --workspace "/path/to/vlog-draft" enroll --profile my-voice --samples "/private/voice/sample1.wav" "/private/voice/sample2.m4a" --language kn-en --consent --consent-note "I am the speaker and authorize cloning my voice for my vlogs"
+python content-studio/skills/content-studio-video/audio/voice-cloning/scripts/voice.py --workspace "/path/to/vlog-draft" enroll --profile my-voice --samples "/private/voice/sample1.wav" "/private/voice/sample2.m4a" --language en --consent --consent-note "I am the speaker and authorize cloning my voice for my vlogs"
 ```
 
 Check enrollment:
@@ -56,27 +56,25 @@ python content-studio/skills/content-studio-video/audio/voice-cloning/scripts/vo
   that is round-trip transcribed and heard. A matching text hash or words/sec
   report proves timing and provenance, not intelligible speech.
 
-## Synthesize English with a bundled profile
+## Synthesize supported languages with Qwen3-TTS
 
 `en-raghu` retains take 2 and take 3; select one for each render. `en-rakshitha`
 uses the selected take 2. The same approved script and timeline format applies:
 
 ```powershell
 python content-studio/skills/content-studio-video/audio/voice-cloning/scripts/voice.py --workspace "<draft>" status --profile en-raghu
-python content-studio/skills/content-studio-video/audio/voice-cloning/scripts/voice.py --workspace "<draft>" synthesize --profile en-raghu --script "<approved-script.json>" --model-dir "<local-chatterbox-turbo-checkpoint>" --reference-variant take2 --device cpu
+python content-studio/skills/content-studio-video/audio/voice-cloning/scripts/voice.py --workspace "<draft>" synthesize --profile en-raghu --script "<approved-script.json>" --model-dir "<local-qwen3-tts-0.6b-base>" --reference-variant take2 --device cpu
 ```
 
-Use `--reference-variant take3` for the other approved clip. The profile binds
-each choice to its committed SHA-256; a missing or changed clip stops before
-model load. Chatterbox uses the audio reference directly, so English renders
-do not take `--reference-text`. It needs an optional local Python 3.11
-environment and official checkpoint outside Git; see
-[setup and model requirements](references/chatterbox-turbo.md). Keep an English
-script in Latin text. `--dry-run` validates the selection and reports reuse
-without loading model weights. Chatterbox output is stored in the same
-resumable segment manifest and uses the same review and assembly gates below.
-For Rakshitha's selected English voice, substitute `--profile en-rakshitha`
-and keep `--reference-variant take2`.
+Use `--reference-variant take3 --reference-text '<exact transcript>'` for the
+other approved Raghu clip. The take 2 transcripts are recorded in the bundled
+profiles. The profile binds each reference and the selected model weights to
+their SHA-256; a missing or changed asset stops before model load. Keep an
+English script in Latin text. `--dry-run` checks the selection and reports
+reuse without loading weights. Qwen output uses the same resumable segment
+manifest and review and assembly gates below. See [setup and supported
+languages](references/qwen3-tts.md). For Rakshitha's selected English voice,
+substitute `--profile en-rakshitha --reference-variant take2`.
 
 ## Assemble
 

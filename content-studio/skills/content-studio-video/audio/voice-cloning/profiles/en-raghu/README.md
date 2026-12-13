@@ -9,14 +9,14 @@ script can choose the delivery that fits its narration.
 | --- | --- |
 | Profile | `en-raghu` |
 | Language | English (`en`) |
-| Backend | Local Chatterbox Turbo |
+| Backend | Local Qwen3-TTS 0.6B Base; Chatterbox is legacy only |
 | References | `take2` and `take3`, 9.7 s each |
-| Model weights | External to Git; official revision recorded in `profile.json` |
+| Model weights | External to Git; approved weight hash recorded in `profile.json` |
 
 Use `voice.py status --profile en-raghu` to inspect the profile. For a reviewed
-English script, pass `--reference-variant take2` or `take3` to `voice.py
-synthesize`. The full commands and optional environment setup are in
-[Chatterbox Turbo guidance](../../references/chatterbox-turbo.md).
+English script, pass `--reference-variant take2` to `voice.py synthesize`.
+Take 3 also requires `--reference-text` with the exact spoken words. The
+full command and model setup are in [Qwen3-TTS guidance](../../references/qwen3-tts.md).
 
 The WAV files contain biometric voice data. They are committed only because
 the speaker explicitly requested this repository addition. Removing files in

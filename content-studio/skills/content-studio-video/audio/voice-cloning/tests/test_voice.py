@@ -25,21 +25,21 @@ class VoiceBootstrapTests(unittest.TestCase):
                 "take3": {"file": third.name, "sha256": voice.sha(third)},
             }}
             with self.assertRaisesRegex(SystemExit, "Choose --reference-variant"):
-                voice.select_chatterbox_reference(root, profile, "")
+                voice.select_named_reference(root, profile, "")
             self.assertEqual(
-                voice.select_chatterbox_reference(root, profile, "take2"),
+                voice.select_named_reference(root, profile, "take2"),
                 (second, "take2"),
             )
             self.assertEqual(
-                voice.select_chatterbox_reference(root, profile, "take3"),
+                voice.select_named_reference(root, profile, "take3"),
                 (third, "take3"),
             )
             second.write_bytes(b"altered")
             with self.assertRaisesRegex(SystemExit, "hash does not match"):
-                voice.select_chatterbox_reference(root, profile, "take2")
+                voice.select_named_reference(root, profile, "take2")
             third.unlink()
             with self.assertRaisesRegex(SystemExit, "Reference audio not found"):
-                voice.select_chatterbox_reference(root, profile, "take3")
+                voice.select_named_reference(root, profile, "take3")
 
     def test_unknown_voice_backend_is_rejected(self):
         with self.assertRaisesRegex(SystemExit, "Unsupported voice backend"):
@@ -55,7 +55,7 @@ class VoiceBootstrapTests(unittest.TestCase):
                 "outside": {"file": "../outside.wav", "sha256": voice.sha(outside)}
             }}
             with self.assertRaisesRegex(SystemExit, "inside its profile folder"):
-                voice.select_chatterbox_reference(root, profile, "outside")
+                voice.select_named_reference(root, profile, "outside")
 
     def test_english_profile_dry_run_binds_selected_reference(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -80,7 +80,11 @@ class VoiceBootstrapTests(unittest.TestCase):
                                    allow_mixed_script=False, reference=None,
                                    reference_text="", reference_variant="take2",
                                    dry_run=True, nfe_step=32, cfg_strength=2.0,
-                                   speed=1.0)
+                                   speed=1.0, allow_deprecated_chatterbox=False)
+            with patch.object(voice, "profile_dir", return_value=profile):
+                with self.assertRaisesRegex(SystemExit, "Chatterbox Turbo is deprecated"):
+                    voice.cmd_synthesize(root, args)
+            args.allow_deprecated_chatterbox = True
             with patch.object(voice, "profile_dir", return_value=profile), \
                  patch("builtins.print") as output:
                 voice.cmd_synthesize(root, args)
@@ -93,6 +97,72 @@ class VoiceBootstrapTests(unittest.TestCase):
             with patch.object(voice, "profile_dir", return_value=profile):
                 with self.assertRaisesRegex(SystemExit, "IndicF5 synthesis options"):
                     voice.cmd_synthesize(root, args)
+
+    def test_qwen_dry_run_binds_model_reference_transcript_and_language(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            profile = root / "profile"
+            profile.mkdir()
+            reference = profile / "take2.wav"
+            reference.write_bytes(b"consented voice")
+            model = root / "model"
+            for name in ("model.safetensors", "speech_tokenizer/config.json",
+                         "speech_tokenizer/model.safetensors"):
+                file = model / name
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_bytes(b"fixture")
+            (model / "config.json").write_text(json.dumps({
+                "model_type": "qwen3_tts", "tts_model_type": "base",
+                "tts_model_size": "0b6",
+            }), encoding="utf-8")
+            (profile / "profile.json").write_text(json.dumps({
+                "language": "en", "consent": {"affirmed": True},
+                "samples": [{"file": reference.name}],
+                "references": {"take2": {"file": reference.name,
+                                         "sha256": voice.sha(reference),
+                                         "text": "Exact reference words."}},
+                "backend": {"name": "Qwen3TTS",
+                            "model_id": "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+                            "model_weights_sha256": voice.sha(model / "model.safetensors")},
+                "legacy_backends": {"chatterboxturbo": {
+                    "model_id": "legacy/model", "revision": "legacy-revision",
+                    "defaults": {"seed_base": 7}}},
+            }), encoding="utf-8")
+            script = root / "script.json"
+            script.write_text(json.dumps({"segments": [
+                {"id": "en01", "start": 0, "end": 4, "text": "Hello there."}
+            ]}), encoding="utf-8")
+            args = SimpleNamespace(profile="en-rakshitha", script=str(script),
+                                   model_dir=str(model), only="", reference=None,
+                                   reference_text="", reference_variant="take2",
+                                   allow_mixed_script=False, dry_run=True,
+                                   nfe_step=32, cfg_strength=2.0, speed=1.0,
+                                   device="cpu")
+            with patch.object(voice, "profile_dir", return_value=profile), \
+                 patch("builtins.print") as output:
+                voice.cmd_synthesize(root, args)
+            plan = json.loads(output.call_args.args[0])
+            self.assertEqual(plan["params"]["backend"], "qwen3-tts")
+            self.assertEqual(plan["params"]["language"], "English")
+            self.assertEqual(plan["params"]["reference_sha256"], voice.sha(reference))
+            self.assertEqual(plan["params"]["reference_text_sha256"],
+                             voice.narration.sha256_text("Exact reference words."))
+            self.assertFalse((root / ".content-studio" / "voice" / "narration").exists())
+            args.allow_deprecated_chatterbox = True
+            with patch.object(voice, "profile_dir", return_value=profile), \
+                 patch("builtins.print") as output:
+                voice.cmd_synthesize(root, args)
+            legacy_plan = json.loads(output.call_args.args[0])
+            self.assertEqual(legacy_plan["params"]["backend"], "chatterbox-turbo")
+            self.assertEqual(legacy_plan["params"]["model_id"], "legacy/model")
+
+    def test_unlabeled_english_profile_defaults_to_qwen(self):
+        self.assertEqual(voice.profile_backend({"language": "en"}), "qwen3tts")
+        self.assertEqual(voice.profile_backend({"language": "kn-en"}), "indicf5")
+        self.assertEqual(voice.default_backend_for_language("en")["name"], "Qwen3TTS")
+        self.assertEqual(voice.default_backend_for_language("kn-en")["name"], "IndicF5")
+        with self.assertRaisesRegex(SystemExit, "No supported voice-cloning backend"):
+            voice.default_backend_for_language("ar")
 
     def test_english_script_rejects_non_latin_letters(self):
         self.assertEqual(

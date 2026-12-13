@@ -23,7 +23,8 @@
     "take2": {
       "file": "reference-take2.wav",
       "sha256": "9cdceaf2b339630902badb621643356f3ead10fe04a2121805544e15ff2c1437",
-      "duration_seconds": 9.7
+      "duration_seconds": 9.7,
+      "text": "Could you please move the blue jacket from the chair? I think a small silver zipper is stuck. Let's check it together before we leave."
     },
     "take3": {
       "file": "reference-take3.wav",
@@ -37,12 +38,20 @@
     "recorded_at": "2026-11-19T08:23:34+00:00"
   },
   "backend": {
-    "name": "ChatterboxTurbo",
-    "model_id": "ResembleAI/chatterbox-turbo",
-    "revision": "749d1c1a46eb10492095d68fbcf55691ccf137cd",
+    "name": "Qwen3TTS",
+    "model_id": "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+    "model_weights_sha256": "180b3b10eb1c9f1b4db7806d5475bae3071c0243c299d49926bab1da3b6946f6",
+    "speech_tokenizer_weights_sha256": "836b7b357f5ea43e889936a3709af68dfe3751881acefe4ecf0dbd30ba571258",
     "configured": true,
     "defaults": {
-      "seed_base": 2025
+      "seed_base": 20261201
+    }
+  },
+  "legacy_backends": {
+    "chatterboxturbo": {
+      "model_id": "ResembleAI/chatterbox-turbo",
+      "revision": "749d1c1a46eb10492095d68fbcf55691ccf137cd",
+      "defaults": {"seed_base": 2025}
     }
   },
   "synthesis_ready": true,

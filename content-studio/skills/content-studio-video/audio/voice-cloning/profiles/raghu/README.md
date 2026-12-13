@@ -10,7 +10,7 @@ owner's request.
 | Samples | 3 WAV files, 721.02 s total |
 | Consent | Affirmed 2026-11-08 by the speaker/owner |
 | Source | Three local dictation recordings supplied by the owner |
-| Backend | IndicF5, `nfe_step=32`, `cfg_strength=2.0`, `speed=1.0` |
+| Backend | Qwen3-TTS 0.6B Base for English |
 
 `profile.json` records the SHA-256 and duration of every sample. Do not edit a
 sample without updating its hash.
@@ -28,18 +28,13 @@ python content-studio/skills/content-studio-video/audio/voice-cloning/scripts/vo
   --workspace "/path/to/draft" synthesize \
   --profile raghu \
   --script narration.json \
-  --model-dir "/path/to/IndicF5" \
-  --reference "content-studio/skills/content-studio-video/audio/voice-cloning/profiles/raghu/reference.wav" \
-  --reference-text "$(cat content-studio/skills/content-studio-video/audio/voice-cloning/profiles/raghu/reference.txt)" \
-  --nfe-step 32
+  --model-dir "/path/to/Qwen3-TTS-0.6B-Base" \
+  --reference-variant default
 ```
 
-On PowerShell, read the transcript as UTF-8:
-
-```powershell
-$ref = "content-studio/skills/content-studio-video/audio/voice-cloning/profiles/raghu"
-$text = [System.IO.File]::ReadAllText("$ref/reference.txt", [System.Text.Encoding]::UTF8).TrimEnd("`r", "`n")
-```
+The selected reference and exact transcript are bound in `profile.json`.
+For an old IndicF5 project, use a workspace copy of its prior profile
+configuration; the bundled English default now selects Qwen3-TTS.
 
 ## Files
 

@@ -118,18 +118,42 @@ def require_consent(profile_root):
 
 
 def profile_backend(profile_data):
-    """Keep older profiles on IndicF5 while rejecting unknown backend labels."""
-    backend = profile_data.get("backend", {}).get("name", "IndicF5").lower()
-    if backend not in {"indicf5", "chatterboxturbo"}:
+    """Use Qwen for supported new profiles while honoring pinned legacy ones."""
+    declared = profile_data.get("backend", {}).get("name")
+    if not declared:
+        declared = default_backend_for_language(profile_data.get("language"))["name"]
+    backend = declared.lower()
+    if backend not in {"indicf5", "chatterboxturbo", "qwen3tts"}:
         raise SystemExit("Unsupported voice backend: " + backend)
     return backend
 
 
-def select_chatterbox_reference(profile_root, profile_data, variant):
-    """Bind a named, hash-checked profile clip before loading the model."""
+def default_backend_for_language(language):
+    """Choose the new-profile route; Kannada has an explicit fallback."""
+    import qwen_backend
+
+    language = str(language or "").lower()
+    if language in qwen_backend.LANGUAGES:
+        return {
+            "name": "Qwen3TTS",
+            "model_id": "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+            "configured": False,
+            "defaults": {"seed_base": 20261201},
+        }
+    if language in {"kn", "kn-en"}:
+        return {
+            "name": "IndicF5",
+            "configured": False,
+            "defaults": {"nfe_step": 32, "cfg_strength": 2.0, "speed": 1.0},
+        }
+    raise SystemExit("No supported voice-cloning backend for language: " + language)
+
+
+def select_named_reference(profile_root, profile_data, variant):
+    """Bind a named, hash-checked profile clip before loading a clone model."""
     references = profile_data.get("references") or {}
     if not isinstance(references, dict) or not references:
-        _fail("Chatterbox Turbo profile has no reference variants")
+        _fail("Profile has no named reference variants")
     if not variant:
         if len(references) != 1:
             _fail("Choose --reference-variant from: " + ", ".join(sorted(references)))
@@ -147,6 +171,36 @@ def select_chatterbox_reference(profile_root, profile_data, variant):
     if not expected or sha(reference) != expected:
         _fail("Reference audio hash does not match profile: " + variant)
     return reference, variant
+
+
+def select_qwen_reference(profile_root, profile_data, args):
+    """Pair a consented reference with its exact transcript for Qwen."""
+    references = profile_data.get("references") or {}
+    if references:
+        if args.reference:
+            _fail("Use --reference-variant for this profile's named clips")
+        reference, variant = select_named_reference(
+            profile_root, profile_data, args.reference_variant
+        )
+        entry = references[variant]
+        saved_text = str(entry.get("text", "")).strip()
+        supplied_text = args.reference_text.strip()
+        if saved_text and supplied_text and supplied_text != saved_text:
+            _fail("--reference-text differs from this profile's reviewed transcript")
+        reference_text = saved_text or supplied_text
+    else:
+        if args.reference_variant:
+            _fail("This profile has no named reference variants")
+        if not args.reference:
+            _fail("Qwen3-TTS requires --reference and --reference-text")
+        reference = Path(args.reference).expanduser().resolve()
+        if not reference.is_file():
+            _fail("Reference audio not found: " + str(reference))
+        variant = "supplied"
+        reference_text = args.reference_text.strip()
+    if not reference_text:
+        _fail("Qwen3-TTS requires the exact --reference-text for this clip")
+    return reference, variant, reference_text
 
 
 def non_latin_script_ids(segments):
@@ -170,6 +224,19 @@ def cmd_synthesize(workspace, args):
     profile_root = profile_dir(workspace, args.profile)
     profile_data = require_consent(profile_root)
     backend = profile_backend(profile_data)
+    backend_settings = profile_data.get("backend", {})
+    if backend == "qwen3tts" and getattr(args, "allow_deprecated_chatterbox", False):
+        # Bundled profiles retain the old model identity for reproducible
+        # historical renders, but never select it without an explicit flag.
+        backend_settings = profile_data.get("legacy_backends", {}).get("chatterboxturbo")
+        if not backend_settings:
+            _fail("This profile has no legacy Chatterbox Turbo configuration")
+        backend = "chatterboxturbo"
+    if backend == "chatterboxturbo":
+        if not getattr(args, "allow_deprecated_chatterbox", False):
+            _fail("Chatterbox Turbo is deprecated; select a Qwen3-TTS profile "
+                  "or pass --allow-deprecated-chatterbox for an old project")
+        print("Warning: using deprecated Chatterbox Turbo for legacy reproduction", file=sys.stderr)
 
     script_path = Path(args.script).expanduser().resolve()
     if not script_path.is_file():
@@ -213,7 +280,7 @@ def cmd_synthesize(workspace, args):
             "seed_base": 20261107,
             "reference_sha256": narration.sha256_file(reference),
         }
-    else:
+    elif backend == "chatterboxturbo":
         if profile_data.get("language") != "en":
             _fail("Chatterbox Turbo profile must declare language en")
         if args.reference:
@@ -230,10 +297,10 @@ def cmd_synthesize(workspace, args):
         non_latin = non_latin_script_ids(segments)
         if non_latin:
             _fail("English voice script contains non-Latin text: " + ", ".join(non_latin))
-        reference, variant = select_chatterbox_reference(
+        reference, variant = select_named_reference(
             profile_root, profile_data, args.reference_variant
         )
-        model = profile_data.get("backend", {})
+        model = backend_settings
         params = {
             "backend": "chatterbox-turbo",
             "model_id": model.get("model_id"),
@@ -241,6 +308,50 @@ def cmd_synthesize(workspace, args):
             "seed_base": model.get("defaults", {}).get("seed_base", 20261119),
             "reference_variant": variant,
             "reference_sha256": narration.sha256_file(reference),
+        }
+    else:
+        import qwen_backend
+
+        # The Base checkpoint has a finite language list; unsupported scripts
+        # stop before any model load or generated file is written.
+        language = qwen_backend.language_name(profile_data.get("language", ""))
+        if args.allow_mixed_script or getattr(args, "allow_partial_weights", False):
+            _fail("IndicF5 synthesis overrides are unsupported for Qwen3-TTS")
+        if (args.nfe_step, args.cfg_strength, args.speed) != (32, 2.0, 1.0):
+            _fail("Qwen3-TTS uses natural speed; IndicF5 controls are unsupported")
+        if language == "English":
+            non_latin = non_latin_script_ids(segments)
+            if non_latin:
+                _fail("English voice script contains non-Latin text: " + ", ".join(non_latin))
+        reference, variant, reference_text = select_qwen_reference(
+            profile_root, profile_data, args
+        )
+        model_root = qwen_backend.validate_model_dir(Path(args.model_dir))
+        weights_sha256 = sha(model_root / "model.safetensors")
+        tokenizer_sha256 = sha(model_root / "speech_tokenizer" / "model.safetensors")
+        model = backend_settings
+        expected = model.get("model_weights_sha256")
+        if expected and expected != weights_sha256:
+            _fail("Qwen3-TTS model weights changed from this profile's approved checkpoint")
+        expected_tokenizer = model.get("speech_tokenizer_weights_sha256")
+        if expected_tokenizer and expected_tokenizer != tokenizer_sha256:
+            _fail("Qwen3-TTS speech tokenizer changed from this profile's approved checkpoint")
+        model_id = model.get("model_id", "Qwen/Qwen3-TTS-12Hz-0.6B-Base")
+        if model_id != "Qwen/Qwen3-TTS-12Hz-0.6B-Base":
+            _fail("Qwen3-TTS requires the 0.6B Base model ID")
+        params = {
+            "backend": "qwen3-tts",
+            "model_id": model_id,
+            "model_weights_sha256": weights_sha256,
+            "speech_tokenizer_weights_sha256": tokenizer_sha256,
+            "dtype": "float32",
+            "attention": "sdpa",
+            "device": args.device,
+            "seed_base": model.get("defaults", {}).get("seed_base", 20261201),
+            "language": language,
+            "reference_variant": variant,
+            "reference_sha256": narration.sha256_file(reference),
+            "reference_text_sha256": narration.sha256_text(reference_text),
         }
     narration_root = voice_root / "narration"
     segments_dir = narration_root / "segments"
@@ -285,11 +396,16 @@ def cmd_synthesize(workspace, args):
         reference_audio, reference_text = indicf5_backend.prepare_reference(
             reference, args.reference_text
         )
-    else:
+    elif backend == "chatterboxturbo":
         import chatterbox_backend
 
         print("Loading Chatterbox Turbo...", flush=True)
         model = chatterbox_backend.load_backend(Path(args.model_dir), args.device)
+    else:
+        import qwen_backend
+
+        print("Loading Qwen3-TTS Base...", flush=True)
+        model = qwen_backend.load_backend(Path(args.model_dir), args.device)
     segments_dir.mkdir(parents=True, exist_ok=True)
 
     failures = []
@@ -334,9 +450,14 @@ def cmd_synthesize(workspace, args):
                     device=args.device,
                     seed=params["seed_base"] + index,
                 )
-            else:
+            elif backend == "chatterboxturbo":
                 audio, sample_rate = chatterbox_backend.synthesize(
                     model, reference, segment["text"], params["seed_base"] + index
+                )
+            else:
+                audio, sample_rate = qwen_backend.synthesize(
+                    model, reference, reference_text, segment["text"], language,
+                    params["seed_base"] + index,
                 )
             peak = float(np.max(np.abs(audio))) if audio.size else 0.0
             if peak > 0.99:
@@ -608,7 +729,7 @@ def main():
     init = sub.add_parser("enroll")
     init.add_argument("--samples", nargs="+", required=True)
     init.add_argument("--profile", default="my-voice")
-    init.add_argument("--language", default="kn-en")
+    init.add_argument("--language", default="en")
     init.add_argument(
         "--consent",
         action="store_true",
@@ -636,6 +757,8 @@ def main():
     synth.add_argument("--dry-run", action="store_true")
     synth.add_argument("--allow-mixed-script", action="store_true",
                        help="Permit mixed Kannada/Latin TTS only for a reviewed sample")
+    synth.add_argument("--allow-deprecated-chatterbox", action="store_true",
+                       help="Reproduce an old Chatterbox project; not a new default")
 
     assemble = sub.add_parser("assemble")
     assemble.add_argument("--script", required=True)
@@ -670,7 +793,9 @@ def main():
                 {
                     "profile": args.profile,
                     "path": str(root),
-                    "backend": data.get("backend", {}).get("name", "IndicF5"),
+                    "backend": {"qwen3tts": "Qwen3TTS", "indicf5": "IndicF5",
+                                "chatterboxturbo": "ChatterboxTurbo"}[profile_backend(data)],
+                    "backend_deprecated": profile_backend(data) == "chatterboxturbo",
                     "reference_variants": sorted(data.get("references", {})),
                     "samples": len(data["samples"]),
                     "duration_seconds": data["total_duration_seconds"],
@@ -707,6 +832,8 @@ def main():
         raise SystemExit("Each sample must contain at least 3 seconds of audio")
     if sum(durations) < 20:
         raise SystemExit("Provide at least 20 seconds of total speech samples")
+    # Reject unsupported languages before creating a partially enrolled profile.
+    default_backend = default_backend_for_language(args.language)
     root.mkdir(parents=True, exist_ok=True)
     records = []
     try:
@@ -754,15 +881,7 @@ def main():
                     datetime.timezone.utc
                 ).isoformat(),
             },
-            "backend": {
-                "name": "IndicF5",
-                "configured": False,
-                "defaults": {
-                    "nfe_step": 32,
-                    "cfg_strength": 2.0,
-                    "speed": 1.0,
-                },
-            },
+            "backend": default_backend,
             "synthesis_ready": True,
         }
         narration.write_json(root / "profile.json", data)
