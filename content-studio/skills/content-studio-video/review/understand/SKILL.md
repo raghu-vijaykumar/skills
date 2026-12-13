@@ -30,9 +30,13 @@ Use `--start`/`--end` for a range, `--no-grid` to skip sheets, and `--frame-widt
 
 Open the contact sheets first, then individual frames for ambiguous moments. Write `observations.json` as an array of `{start,end,description,confidence,frame_ids}` using only observed evidence. Cite frame IDs, not guessed timestamps. Mark uncertainty. Never infer a landmark, identity, exhibit text, or event from a filename.
 
+For museum, heritage, collection or installation footage, make an object-level inventory before narration. Inspect each sustained exhibit shot at full resolution and any readable label or sign. Record its timecode, distinguishing features, proposed identity, confidence and direct catalogue or official artwork match. Seek a nearby frame or original clip if sparse sheets miss the label. Do not convert a venue-level source into a claim about a particular sculpture, coin, plate, manuscript or digital installation. Leave the identity unresolved when the image and source cannot be matched.
+
 Use `context.json` for human-supplied names, itinerary, language, tone, pronunciation, and personal experiences. Treat it as the source of truth for facts the footage cannot prove.
 
 Before drafting the script prompt, list any needed specifics that neither the footage nor creator context establishes as literal `unknown` values, for example `specifics.ticket_status: unknown`. Do not infer a booking or admission outcome from arrival footage. If a proposed line depends on an unknown, omit that claim or mark the draft cue `needs_review: true` with the missing field in `notes`; resolve or remove it before voice generation. Always try internet research for each named place, attraction, performance or activity in the edit. Prefer official sources; identify the filmed season or version before using show details. Record attempted searches, exact source claims and direct URLs. An official summary is not a full show script, and current attraction details may differ from the visit. If the story remains unverified, do not invent it from sparse frames; plan an open beat for original sound or music.
+
+When the picture lingers on identified objects, narrate a concise, verified fact or a genuine creator reaction anchored to that object. Reject a chapter that mostly says the setting, color, scale or category changed while its exhibits go unexplained. Score factual integrity and added value from the actual frame-to-source match; the script checker cannot make that editorial judgment.
 
 ## 2. Draft and validate every cue against picture
 
@@ -52,6 +56,8 @@ python content-studio/skills/content-studio-video/review/understand/scripts/scen
 ```
 
 Open **every** cue sheet, inspect individual frames around ambiguous transitions, and set `visual_start`, `visual_end`, `visual_description`, and `scene_match` in `scene-review.json`. These bounds come from the picture, not an evenly spaced narration grid. A line may start up to 0.5 seconds before its visual beat, but its spoken end must stay inside the reviewed visual end. Mark mismatches `rewrite` or `pending`, then rewrite/shorten the cue or move it to the correct scene. Regenerate the review after any script timing/text change; exact script and picture hashes prevent stale approval. The tool extracts evidence automatically but cannot infer whether Kannada-English wording describes the scene. A vision-capable reviewer must make that judgment for each cue.
+
+If the current creator explicitly permits a thought to finish over adjacent shots on the same subject, set and review a truthful visual span that covers those shots. The spoken line must begin when its subject first appears and remain meaningful across the complete span; do not force rushed delivery to fit a single cut.
 
 Before rendering listening proof, audit each location across adjacent cues. Replace repeated descriptions of the same movement, displays, or shopping with a distinct creator moment or a useful, verified fact about the place, craft, history, transport, or visit. Source facts outside the footage and creator context from a reliable primary source; record the URL in the cue's `notes`. A place fact must not imply the travelers saw, bought, or did something unsupported by the edit. When no relevant fact improves a long shot, shorten the narration and leave room for its original sound. Record changed cues and any open fact checks in the internal review notes; resolve factual flags before synthesis.
 

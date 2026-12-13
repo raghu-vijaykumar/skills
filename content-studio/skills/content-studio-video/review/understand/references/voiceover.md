@@ -9,6 +9,12 @@
 - Mark uncertain claims `needs_review: true`. If exhibit text, a sign, or a
   landmark is unreadable at the sampled resolution, describe only what is
   visible or ask the creator.
+- For exhibit-heavy footage, inspect full-resolution frames or source clips
+  around each sustained object shot. Record timecode, visible features, label
+  text if readable, proposed object identity, confidence, and the exact
+  catalogue or official installation page used to check the match. Research
+  the depicted item before giving its period, maker, origin, meaning or title.
+  A museum overview establishes the venue, not the identity of a visible item.
 - Do not invent history, statistics, dialogue, or an event that happened between
   two samples.
 - Always try internet research for each named place, attraction, performance,
@@ -40,6 +46,13 @@
 ## Scene variety pass
 
 Use this as the default for every new narrated vlog. State the viewer's question for each location, what the visit revealed, how the creator actually experienced it, and what changed by the end. Compare a weak chapter with the strongest chapter in that same video; carry over its curiosity and payoff, not its exact wording. A line must advance the visit, add a verified insight or offer a genuine creator reaction. A shot being visible does not by itself earn a literal description. Do not narrate routine walking, holding, looking, repeated stall changes or generic morals such as an unsupported lesson about money or time. Do not say "in this video," "in this footage," or "now you see" in an immersive vlog. Keep a visible object unnamed when the frames cannot identify it; find a relevant sourced fact only if it adds value. Otherwise let the scene's original sound or music breathe.
+
+In a museum chapter, do not use repeated lines such as "the display changes,"
+"we move to sculptures," or "there are objects from many cultures" while
+distinct, identifiable items are on screen. Explain one relevant fact about
+each meaningful verified subject and vary its role in the visit. If an item
+cannot be identified reliably, state that in the research notes rather than
+guessing in narration.
 
 - Map the edited master into locations and meaningful beats before drafting.
   Inspect closer frames or audio when a long stretch has too little evidence.
@@ -156,6 +169,10 @@ frames cannot prove:
 - Treat frame-reviewed visual start/end as hard cue bounds. The approved
   speaking speed is 1.0x; a generated take that overruns those bounds needs
   shorter wording and a fresh take, not `atempo`.
+- When the current creator allows a line to finish over adjacent same-topic
+  shots, review that entire visual span as one cue. Begin on the subject,
+  confirm the rest of the line still fits the picture, and retain natural
+  delivery instead of rushing it to end at a cut.
 - Keep a segment within one scene or one clear visual idea. A 60-second segment
   is usually too broad; 8–25 seconds is easier to review and retime.
 - For a silent master, the voiceover can cover the whole timeline. For a master
