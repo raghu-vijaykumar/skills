@@ -480,6 +480,8 @@ def frame_times(source: Path) -> list[float]:
 
 
 def sharpness_scores(source: Path, video: dict) -> list[float]:
+    from collections import deque
+    from threading import Thread
     import numpy as np
 
     width = 320
@@ -490,6 +492,16 @@ def sharpness_scores(source: Path, video: dict) -> list[float]:
                              "-vf", f"scale={width}:{height},format=gray", "-fps_mode", "passthrough",
                              "-f", "rawvideo", "-"], stdout=subprocess.PIPE,
                             stderr=subprocess.PIPE)
+    # Drain error output while reading raw frames. A damaged source can print
+    # enough FFmpeg errors to fill the pipe and otherwise deadlock both sides.
+    error_tail = deque(maxlen=8)
+
+    def drain_errors() -> None:
+        for chunk in iter(lambda: proc.stderr.read(4096), b""):
+            error_tail.append(chunk)
+
+    error_thread = Thread(target=drain_errors, daemon=True)
+    error_thread.start()
     scores = []
     try:
         while True:
@@ -506,13 +518,18 @@ def sharpness_scores(source: Path, video: dict) -> list[float]:
             laplace = (4 * center - image[:-2, 1:-1] - image[2:, 1:-1]
                        - image[1:-1, :-2] - image[1:-1, 2:])
             scores.append(float(laplace.var()))
-        error = proc.stderr.read().decode("utf-8", errors="replace")
-        if proc.wait() != 0:
+        result = proc.wait()
+        error_thread.join()
+        if result != 0:
+            error = b"".join(error_tail).decode("utf-8", errors="replace")
             raise ProcessingError("blur analysis failed: " + "\n".join(error.splitlines()[-5:]))
     finally:
         if proc.poll() is None:
             proc.kill()
             proc.wait()
+        error_thread.join(timeout=1)
+        proc.stdout.close()
+        proc.stderr.close()
     return scores
 
 

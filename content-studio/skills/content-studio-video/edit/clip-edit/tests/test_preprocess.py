@@ -1,5 +1,6 @@
 import csv
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -154,6 +155,20 @@ class PreprocessTest(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual((rows[0]["start"], rows[0]["end"]), (0.25, 0.45))
         self.assertEqual(rows[0]["remove"], "")
+
+    def test_blur_reader_drains_large_ffmpeg_error_output(self):
+        # The child fills stderr before sending frames, reproducing the pipe
+        # pressure from a damaged camera clip without needing damaged media.
+        child = ("import sys; "
+                 "sys.stderr.buffer.write(b'e' * 200000); sys.stderr.flush(); "
+                 "sys.stdout.buffer.write(bytes([0, 255]) * 57600); sys.stdout.flush()")
+        real_popen = subprocess.Popen
+        with patch.object(preprocess.subprocess, "Popen",
+                          side_effect=lambda _argv, **kwargs: real_popen(
+                              [sys.executable, "-c", child], **kwargs)):
+            scores = preprocess.sharpness_scores(
+                Path("synthetic.mov"), {"width": 320, "height": 180, "index": 0})
+        self.assertEqual(len(scores), 2)
 
     def test_review_requires_explicit_yes(self):
         with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as scratch:
