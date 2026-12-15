@@ -124,9 +124,12 @@ class Day6CompatibilityTests(unittest.TestCase):
         self.review.write_text(json.dumps(selected), encoding="utf-8")
         out = self.internal / "long-cut" / "picture-v001.mp4"
         cache = Path(self.temp.name) / "render-cache"
-        with patch.object(compat, "MIN_FREE_BYTES", 0):
+        # A per-job reviewed floor overrides the normal conservative default.
+        with patch.object(compat, "MIN_FREE_BYTES", 10**15), \
+             patch.object(compat.shutil, "disk_usage", return_value=type("Space", (), {"free": 2 * 1024**3})()):
             result = compat.build(self.draft, self.review, 1920, 1080, 30,
-                                  "blur", "hlg-to-bt709-mobius", out, cache)
+                                  "blur", "hlg-to-bt709-mobius", out, cache,
+                                  min_free_gib=1.5)
         self.assertEqual(result["sha256"], compat.digest(out))
         info = compat.probe(out)
         self.assertEqual((info["display_width"], info["display_height"]), (1920, 1080))

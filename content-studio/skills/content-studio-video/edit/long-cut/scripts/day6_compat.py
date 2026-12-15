@@ -482,7 +482,8 @@ def reviewed_sources(review_path: Path) -> tuple[dict, list[dict]]:
 
 
 def build(draft: Path, review: Path, width: int, height: int, fps: int,
-          fit: str, color: str, out: Path, cache_dir: Path | None = None) -> dict:
+          fit: str, color: str, out: Path, cache_dir: Path | None = None,
+          min_free_gib: float | None = None) -> dict:
     draft = draft.resolve(strict=True)
     review = review.resolve(strict=True)
     out = out.resolve()
@@ -494,8 +495,15 @@ def build(draft: Path, review: Path, width: int, height: int, fps: int,
         raise ValueError("Review belongs to another draft")
     if out == review or any(out == item["source"] for item in selections):
         raise ValueError("Output would overwrite evidence or source")
-    if shutil.disk_usage(out.parent if out.parent.exists() else draft).free < MIN_FREE_BYTES:
-        raise ValueError("Less than 5 GiB free before long render")
+    # A reviewed per-job floor can use available space on separate cache/output
+    # volumes while keeping the default conservative threshold for other jobs.
+    if min_free_gib is not None and (not math.isfinite(min_free_gib) or min_free_gib < 1):
+        raise ValueError("--min-free-gib must be a finite value of at least 1")
+    min_free_bytes = (MIN_FREE_BYTES if min_free_gib is None
+                      else int(min_free_gib * 1024**3))
+    floor_label = ("5 GiB" if min_free_gib is None else f"{min_free_gib:g} GiB")
+    if shutil.disk_usage(out.parent if out.parent.exists() else draft).free < min_free_bytes:
+        raise ValueError(f"Less than {floor_label} free before long render")
     # A caller-supplied cache keeps render intermediates in the task's TEMP
     # directory while preserving the old resume location for prior projects.
     cache = (cache_dir.resolve() if cache_dir is not None else
@@ -509,8 +517,8 @@ def build(draft: Path, review: Path, width: int, height: int, fps: int,
         raise ValueError("Render cache belongs to a different review revision")
     segments = []
     for index, item in enumerate(selections, 1):
-        if shutil.disk_usage(cache).free < MIN_FREE_BYTES:
-            raise ValueError("Less than 5 GiB free; stopped before next segment")
+        if shutil.disk_usage(cache).free < min_free_bytes:
+            raise ValueError(f"Less than {floor_label} free; stopped before next segment")
         segment = cache / f"{index:04d}.mp4"
         if segment.is_file():
             prior = next((row for row in log["segments"] if row["index"] == index), None)
@@ -570,6 +578,7 @@ def main(argv: list[str] | None = None) -> int:
     render.add_argument("--color", required=True)
     render.add_argument("--out", type=Path, required=True)
     render.add_argument("--cache-dir", type=Path)
+    render.add_argument("--min-free-gib", type=float)
     args = parser.parse_args(argv)
     try:
         if args.action == "isolate":
@@ -579,7 +588,8 @@ def main(argv: list[str] | None = None) -> int:
                           args.tilt_sample_fps, args.tilt_threshold_deg, args.out)
         else:
             result = build(args.draft, args.review, args.width, args.height,
-                           args.fps, args.fit, args.color, args.out, args.cache_dir)
+                           args.fps, args.fit, args.color, args.out, args.cache_dir,
+                           args.min_free_gib)
         print(json.dumps(result, indent=2))
         return 0
     except (ValueError, OSError, KeyError, TypeError, json.JSONDecodeError,
