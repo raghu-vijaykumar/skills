@@ -347,12 +347,14 @@ def normalized_segment(source: Path, sidecar: Path | None, target: Path,
                                           ("color_primaries", "color_transfer", "color_space"))
                        else "")
         if color_policy == "hlg" and not hdr:
-            if (video.get("color_primaries"), video.get("color_space")) != ("bt709", "bt709"):
-                raise EditError("SDR-to-HLG insert needs tagged BT.709 source")
-            # Map SDR reference white into the HLG canvas through linear light.
+            if any(video.get(key) in {None, "unknown"} for key in
+                   ("color_primaries", "color_transfer", "color_space")):
+                raise EditError("SDR-to-HLG insert needs explicit source color tags")
+            # Let zscale interpret the tagged camera primaries, matrix and range
+            # (including full-range Display P3), then map SDR reference white.
             color_filter = ("zscale=transfer=linear:npl=100,format=gbrpf32le,"
                             "zscale=primaries=bt2020:transfer=arib-std-b67:"
-                            "matrix=bt2020nc:npl=203,")
+                            "matrix=bt2020nc:range=limited:npl=203,")
         elif color_policy == "sdr":
             color_filter = tone_map(video) if hdr else sdr_convert
         else:

@@ -27,7 +27,7 @@ def media(path: Path, size: str = "160x90", duration: float = 1.2) -> None:
                     "-c:a", "aac", str(path)], check=True, capture_output=True)
 
 
-def tagged_media(path: Path, *, hdr: bool) -> None:
+def tagged_media(path: Path, *, hdr: bool, p3: bool = False) -> None:
     """Exercise the actual 8-bit SDR and 10-bit HLG FFmpeg filter paths."""
     codec = (["-c:v", "libx265", "-pix_fmt", "yuv420p10le",
               "-x265-params", "colorprim=bt2020:transfer=arib-std-b67:"
@@ -35,9 +35,12 @@ def tagged_media(path: Path, *, hdr: bool) -> None:
               "-color_primaries", "bt2020", "-color_trc", "arib-std-b67",
               "-colorspace", "bt2020nc"] if hdr else
              ["-c:v", "libx264", "-pix_fmt", "yuv420p",
-              "-x264-params", "colorprim=bt709:transfer=bt709:colormatrix=bt709",
-              "-color_primaries", "bt709", "-color_trc", "bt709",
-              "-colorspace", "bt709"])
+              "-x264-params", ("colorprim=smpte432:transfer=bt709:colormatrix=smpte170m"
+                               if p3 else "colorprim=bt709:transfer=bt709:colormatrix=bt709"),
+              "-color_primaries", "smpte432" if p3 else "bt709",
+              "-color_trc", "bt709",
+              "-colorspace", "smpte170m" if p3 else "bt709",
+              *(["-color_range", "pc"] if p3 else [])])
     subprocess.run(["ffmpeg", "-nostdin", "-y", "-hide_banner", "-loglevel", "error",
                     "-f", "lavfi", "-i", "testsrc2=size=160x90:rate=30:duration=1.2",
                     "-f", "lavfi", "-i", "sine=frequency=440:duration=1.2",
@@ -227,6 +230,19 @@ class Day6CompatibilityTests(unittest.TestCase):
                                   str(joined), "-f", "null", "-"],
                                  capture_output=True, text=True)
         self.assertEqual(decoded.returncode, 0, decoded.stderr[-400:])
+
+    def test_full_range_display_p3_sdr_insert_converts_to_hlg(self):
+        source = Path(self.temp.name) / "display-p3.mp4"
+        output = Path(self.temp.name) / "display-p3-hlg.mp4"
+        tagged_media(source, hdr=False, p3=True)
+        compat.editing.normalized_segment(source, None, output,
+                                          size=(160, 90), fit="blur",
+                                          color_policy="hlg")
+        _, video, audio = compat.editing.probe(output)
+        self.assertTrue(audio)
+        self.assertEqual(video["pix_fmt"], "yuv420p10le")
+        self.assertEqual(video["color_transfer"], "arib-std-b67")
+        self.assertEqual(video["color_primaries"], "bt2020")
 
 
 if __name__ == "__main__":
