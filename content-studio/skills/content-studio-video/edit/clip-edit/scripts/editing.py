@@ -413,19 +413,24 @@ def join_normalized(sources: list[Path], target: Path, scratch: Path | None = No
     if target.suffix.lower() != ".mp4":
         raise EditError("joined output must use an .mp4 filename")
     width, height = size
+    video_durations = []
     for source in sources:
-        _, video, audio = probe(source)
+        duration, video, audio = probe(source)
         if not audio or video.get("width") != width or video.get("height") != height:
             raise EditError(f"clip is not a normalized {width}x{height} export: {source.name}")
+        video_durations.append(float(video.get("duration") or duration))
     target.parent.mkdir(parents=True, exist_ok=True)
     scratch_root = scratch or target.parent
     scratch_root.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="vlog-join-", dir=scratch_root) as scratch_dir:
         work = Path(scratch_dir)
         manifest = work / "concat.txt"
+        # Concat otherwise offsets the next video by the AAC-padded container
+        # duration, producing a small frame gap and a false 60 fps stream hint.
         manifest.write_text("".join(
-            "file '" + str(p.resolve()).replace("\\", "/").replace("'", "'\\''") + "'\n"
-            for p in sources), encoding="utf-8")
+            "file '" + str(p.resolve()).replace("\\", "/").replace("'", "'\\''")
+            + f"'\nduration {video_duration:.6f}\n"
+            for p, video_duration in zip(sources, video_durations)), encoding="utf-8")
         output = work / "joined.mp4"
         command(["ffmpeg", "-nostdin", "-y", "-hide_banner", "-loglevel", "error",
                  "-f", "concat", "-safe", "0", "-i", str(manifest), "-c", "copy",

@@ -407,6 +407,8 @@ class EditingTest(unittest.TestCase):
             actual, video, audio = editing.probe(joined)
             self.assertAlmostEqual(actual, 1.0, delta=0.2)
             self.assertEqual((video["width"], video["height"]), (1920, 1080))
+            self.assertEqual(video["r_frame_rate"], "30/1")
+            self.assertEqual(video["avg_frame_rate"], "30/1")
             self.assertTrue(audio)
 
     def test_normalized_segment_can_render_a_larger_canvas(self):
