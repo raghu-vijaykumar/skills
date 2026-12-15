@@ -19,11 +19,11 @@ compat = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(compat)
 
 
-def media(path: Path, size: str = "160x90") -> None:
+def media(path: Path, size: str = "160x90", duration: float = 1.2) -> None:
     subprocess.run(["ffmpeg", "-nostdin", "-y", "-hide_banner", "-loglevel", "error",
                     "-f", "lavfi", "-i", f"testsrc2=size={size}:rate=30",
                     "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000",
-                    "-t", "1.2", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                    "-t", str(duration), "-c:v", "libx264", "-pix_fmt", "yuv420p",
                     "-c:a", "aac", str(path)], check=True, capture_output=True)
 
 
@@ -80,6 +80,22 @@ class Day6CompatibilityTests(unittest.TestCase):
         self.assertEqual(first["excluded"], 1)
         self.assertTrue(second["resumed"])
 
+    def test_mixed_extension_isolation_leaves_long_mp4_and_moves_short_mov(self):
+        short_mov = self.original / "003 - IMG_3.MOV"
+        long_mp4 = self.original / "004 - IMG_4.MP4"
+        media(short_mov, duration=0.7)
+        media(long_mp4, duration=3.5)
+        with (self.internal / "_timeline.csv").open("a", newline="", encoding="utf-8") as stream:
+            writer = csv.DictWriter(stream, fieldnames=["order", "new_name", "original_name"])
+            writer.writerows([
+                {"order": 3, "new_name": short_mov.name, "original_name": "IMG_3.MOV"},
+                {"order": 4, "new_name": long_mp4.name, "original_name": "IMG_4.MP4"},
+            ])
+        result = compat.isolation(self.draft, "*", 3, self.excluded)
+        self.assertEqual(result["excluded"], 3)
+        self.assertTrue(long_mp4.is_file())
+        self.assertTrue((self.internal / "live-captures-review" / short_mov.name).is_file())
+
     def test_review_requires_human_and_detects_tampering(self):
         selected = self.make_proposal()
         with self.assertRaisesRegex(ValueError, "Source still needs review"):
@@ -107,14 +123,17 @@ class Day6CompatibilityTests(unittest.TestCase):
                                      reviewer="Raghu", review_note="Keep natural shot")
         self.review.write_text(json.dumps(selected), encoding="utf-8")
         out = self.internal / "long-cut" / "picture-v001.mp4"
+        cache = Path(self.temp.name) / "render-cache"
         with patch.object(compat, "MIN_FREE_BYTES", 0):
             result = compat.build(self.draft, self.review, 1920, 1080, 30,
-                                  "blur", "hlg-to-bt709-mobius", out)
+                                  "blur", "hlg-to-bt709-mobius", out, cache)
         self.assertEqual(result["sha256"], compat.digest(out))
         info = compat.probe(out)
         self.assertEqual((info["display_width"], info["display_height"]), (1920, 1080))
         self.assertTrue(info["audio"])
         self.assertTrue(out.with_suffix(".mp4.render.json").is_file())
+        self.assertTrue((cache / "complete.txt").is_file())
+        self.assertFalse((self.internal / "tmp").exists())
 
 
 if __name__ == "__main__":

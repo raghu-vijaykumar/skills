@@ -130,7 +130,7 @@ def isolation(draft: Path, extension: str, max_seconds: float, out: Path) -> dic
     entries = []
     for row in rows:
         name = row["new_name"]
-        if Path(name).suffix.casefold() != extension.casefold():
+        if extension != "*" and Path(name).suffix.casefold() != extension.casefold():
             continue
         source = draft / "original" / name
         target = review_root / name
@@ -139,6 +139,10 @@ def isolation(draft: Path, extension: str, max_seconds: float, out: Path) -> dic
             raise ValueError(f"Missing short capture: {name}")
         info = probe(current)
         if info["duration_s"] > max_seconds:
+            # Mixed-camera days can contain long videos with the same extension
+            # as Live Captures. Leave those in the ordered long cut.
+            if extension == "*":
+                continue
             raise ValueError(f"Capture exceeds isolation bound: {name}")
         entries.append({"order": int(row["order"]), "name": name,
                         "source": str(source), "review_path": str(target),
@@ -478,7 +482,7 @@ def reviewed_sources(review_path: Path) -> tuple[dict, list[dict]]:
 
 
 def build(draft: Path, review: Path, width: int, height: int, fps: int,
-          fit: str, color: str, out: Path) -> dict:
+          fit: str, color: str, out: Path, cache_dir: Path | None = None) -> dict:
     draft = draft.resolve(strict=True)
     review = review.resolve(strict=True)
     out = out.resolve()
@@ -492,7 +496,10 @@ def build(draft: Path, review: Path, width: int, height: int, fps: int,
         raise ValueError("Output would overwrite evidence or source")
     if shutil.disk_usage(out.parent if out.parent.exists() else draft).free < MIN_FREE_BYTES:
         raise ValueError("Less than 5 GiB free before long render")
-    cache = draft / ".content-studio" / "tmp" / (out.stem + "-segments")
+    # A caller-supplied cache keeps render intermediates in the task's TEMP
+    # directory while preserving the old resume location for prior projects.
+    cache = (cache_dir.resolve() if cache_dir is not None else
+             draft / ".content-studio" / "tmp" / (out.stem + "-segments"))
     cache.mkdir(parents=True, exist_ok=True)
     log_path = cache / "render-log.json"
     review_hash = digest(review)
@@ -562,6 +569,7 @@ def main(argv: list[str] | None = None) -> int:
     render.add_argument("--fit", required=True)
     render.add_argument("--color", required=True)
     render.add_argument("--out", type=Path, required=True)
+    render.add_argument("--cache-dir", type=Path)
     args = parser.parse_args(argv)
     try:
         if args.action == "isolate":
@@ -571,7 +579,7 @@ def main(argv: list[str] | None = None) -> int:
                           args.tilt_sample_fps, args.tilt_threshold_deg, args.out)
         else:
             result = build(args.draft, args.review, args.width, args.height,
-                           args.fps, args.fit, args.color, args.out)
+                           args.fps, args.fit, args.color, args.out, args.cache_dir)
         print(json.dumps(result, indent=2))
         return 0
     except (ValueError, OSError, KeyError, TypeError, json.JSONDecodeError,

@@ -46,6 +46,10 @@ class PreflightTest(unittest.TestCase):
                          preflight._method_components("fastpan-scan"))
         self.assertEqual(preflight._method_components("long-cut-propose"), [])
         self.assertEqual(preflight._method_components("long-cut-build"), [])
+        self.assertIn(("filter", "tonemap"),
+                      preflight._method_components("day6-compatible-review"))
+        self.assertIn(("encoder", "libx264"),
+                      preflight._method_components("day6-compatible-review"))
 
     @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg tools unavailable")
     def test_profile_reports_all_audio_streams_and_hash(self):

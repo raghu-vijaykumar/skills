@@ -165,6 +165,13 @@ def _method_components(method: str) -> list[tuple[str, str]] | None:
         return [("filter", "fps"), ("filter", "scale"), ("filter", "format")]
     if method in {"long-cut-propose", "long-cut-build"}:
         return []
+    if method == "day6-compatible-review":
+        # This specialist route normalizes mixed HDR and rotated sources,
+        # preserves camera audio, and can stabilize only reviewed ranges.
+        return [("filter", name) for name in
+                ("zscale", "tonemap", "gblur", "overlay", "fps", "format",
+                 "trim", "atrim", "concat", "vidstabdetect", "vidstabtransform")] + [
+                    ("encoder", "libx264"), ("encoder", "aac")]
     picture = {"crop": "crop", "lens-correction": "lenscorrection",
                "denoise-light": "hqdn3d", "denoise-medium": "hqdn3d",
                "deflicker": "deflicker", "upscale-lanczos": "scale",

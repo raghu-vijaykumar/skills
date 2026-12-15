@@ -20,6 +20,8 @@ The skill's tests use synthetic media and source-linked decisions. A passing pla
 
 `scripts/day6_compat.py` is a narrow picture-review adapter for the mixed iPhone Day 6 source set. It uses timestamped proposals for VFR clips and preserves the HLG/Dolby Vision originals while the existing clip editor tone maps the reviewed picture to BT.709 SDR. It handles display rotation, 1080p/30 normalization, original camera audio, and moving blurred sides for portrait sources. The 4-second HLG, rotated, and portrait pilots passed format and audio probes; subjective color and continuity still need editor review. The current native timeline remains unsupported for these source picture cuts.
 
+The adapter also accepts `isolate --extension '*' --max-seconds 3` for later mixed-camera days. This leaves longer `.MP4` and `.MOV` clips available for review while isolating short captures of either type. Pass `build --cache-dir <task-specific Windows TEMP path>` to keep resumable render segments outside the draft. The source and cut review gates remain the same.
+
 | Action | Input → output | Gate |
 | --- | --- | --- |
 | `isolate` | Short captures in `original/` → hashed review folder and exclusion manifest | Reviewed plan; originals remain accessible in the review folder |
