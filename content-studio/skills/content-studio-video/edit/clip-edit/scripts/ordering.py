@@ -188,14 +188,13 @@ def new_row(path: Path, offset: timedelta, prior: list[dict]) -> dict:
 def planned_rows(files: list[Path], prior: list[dict], offset: timedelta,
                  refresh: bool = False) -> tuple[list[dict], list[tuple[Path, Path]], int]:
     old = {r["new_name"].casefold(): r for r in prior}
-    old_by_original = {r["original_name"].casefold(): r for r in prior}
     entries = []
     additions = 0
     for path in files:
         row = None if refresh else old.get(path.name.casefold())
-        if row is None and not refresh:
-            row = old_by_original.get(original_name(path.name).casefold())
         if row is None:
+            # A replacement with the same camera basename is new media: probe
+            # its real duration and capture time instead of reusing stale data.
             row = new_row(path, offset, prior)
             additions += 1
         entries.append((path, dict(row)))
@@ -239,7 +238,9 @@ def apply_order(draft: Path, rows: list[dict], renames: list[tuple[Path, Path]])
             current[source] = target
         temp_csv = draftlayout.internal_dir(draft) / f".order-{token}.csv"
         with temp_csv.open("w", newline="", encoding="utf-8") as fh:
-            writer = csv.DictWriter(fh, FIELDS)
+            # Preserve editor-added columns such as notes through renumbering.
+            extra = sorted({key for row in rows for key in row if key not in FIELDS})
+            writer = csv.DictWriter(fh, [*FIELDS, *extra])
             writer.writeheader()
             writer.writerows(rows)
         os.replace(temp_csv, draftlayout.timeline_path(draft))

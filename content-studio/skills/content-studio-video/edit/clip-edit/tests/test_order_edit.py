@@ -70,6 +70,38 @@ class LayoutTest(unittest.TestCase):
 
 
 class OrderingTest(unittest.TestCase):
+    def test_replacement_reprobes_media_and_preserves_editor_note_column(self):
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as scratch:
+            draft = Path(scratch)
+            original = draft / "original"
+            original.mkdir()
+            (original / "001 - IMG_1001.MOV").write_bytes(b"first")
+            (original / "IMG_1002.MOV").write_bytes(b"playable replacement")
+            internal = draft / ".content-studio"
+            internal.mkdir()
+            with (internal / "_timeline.csv").open("w", newline="", encoding="utf-8") as stream:
+                writer = csv.DictWriter(stream, [*ordering.FIELDS, "note"])
+                writer.writeheader()
+                writer.writerows([
+                    {"order": 1, "new_name": "001 - IMG_1001.MOV",
+                     "original_name": "IMG_1001.MOV", "start_local": "2026-01-16 11:00:00",
+                     "end_local": "2026-01-16 11:00:01", "duration_seconds": "1",
+                     "device": "iPhone", "time_estimated": "no", "note": "keep this note"},
+                    {"order": 2, "new_name": "002 - IMG_1002.MOV",
+                     "original_name": "IMG_1002.MOV", "start_local": "2026-01-16 11:01:00",
+                     "end_local": "2026-01-16 11:01:00", "duration_seconds": "0",
+                     "device": "iPhone", "time_estimated": "yes", "note": "stale estimate"},
+                ])
+            created = datetime(2026, 1, 16, 8, 0, tzinfo=timezone.utc)
+            with patch.object(ordering, "probe", return_value=(3.5, created)):
+                rows = ordering.ensure_current(draft, lambda _: None, utc_offset="+04:00")
+            self.assertEqual(rows[1]["duration_seconds"], "3.5")
+            self.assertEqual(rows[1]["start_local"], "2026-01-16 12:00:00")
+            with (internal / "_timeline.csv").open(newline="", encoding="utf-8") as stream:
+                written = list(csv.DictReader(stream))
+            self.assertEqual(written[0]["note"], "keep this note")
+            self.assertEqual(written[1]["note"], "")
+
     def test_legacy_processed_folder_follows_original_camera_name(self):
         with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as scratch:
             root = Path(scratch)
