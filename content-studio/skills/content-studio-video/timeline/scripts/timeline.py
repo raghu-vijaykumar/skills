@@ -45,7 +45,7 @@ def main(argv: list[str] | None = None) -> int:
     init.add_argument("--width", type=int, default=1920)
     init.add_argument("--height", type=int, default=1080)
     init.add_argument("--preserve-picture", action="store_true",
-                      help="Copy a finished SDR or HDR picture while mixing reviewed audio")
+                      help="Copy a finished picture while mixing reviewed audio (automatic for HDR)")
     hash_asset = commands.add_parser("hash", help="Hash an input asset for a timeline")
     hash_asset.add_argument("--file", type=Path, required=True)
     for name in ("validate", "fingerprint", "preview", "render"):
@@ -83,9 +83,15 @@ def main(argv: list[str] | None = None) -> int:
             info = media_info(args.source)
             if not info["video"] or info["duration"] <= 0:
                 raise ValueError("Input must contain a video stream")
-            if args.preserve_picture:
+            video = info["video"]
+            is_hdr = (video.get("color_transfer") in {"arib-std-b67", "smpte2084"}
+                      or video.get("color_primaries") == "bt2020"
+                      or any("dovi" in json.dumps(side).lower()
+                             for side in video.get("side_data_list", [])))
+            if args.preserve_picture or is_hdr:
                 from fractions import Fraction
-                video = info["video"]
+                # HDR packet copying is the safe default for an uncut picture.
+                # Any later picture edit must select a verified HDR renderer.
                 timeline["video_policy"] = "copy_source"
                 timeline["color_policy"] = "preserve"
                 timeline["width"] = int(video["width"])

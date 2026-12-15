@@ -27,6 +27,24 @@ def media(path: Path, size: str = "160x90", duration: float = 1.2) -> None:
                     "-c:a", "aac", str(path)], check=True, capture_output=True)
 
 
+def tagged_media(path: Path, *, hdr: bool) -> None:
+    """Exercise the actual 8-bit SDR and 10-bit HLG FFmpeg filter paths."""
+    codec = (["-c:v", "libx265", "-pix_fmt", "yuv420p10le",
+              "-x265-params", "colorprim=bt2020:transfer=arib-std-b67:"
+              "colormatrix=bt2020nc:log-level=error",
+              "-color_primaries", "bt2020", "-color_trc", "arib-std-b67",
+              "-colorspace", "bt2020nc"] if hdr else
+             ["-c:v", "libx264", "-pix_fmt", "yuv420p",
+              "-x264-params", "colorprim=bt709:transfer=bt709:colormatrix=bt709",
+              "-color_primaries", "bt709", "-color_trc", "bt709",
+              "-colorspace", "bt709"])
+    subprocess.run(["ffmpeg", "-nostdin", "-y", "-hide_banner", "-loglevel", "error",
+                    "-f", "lavfi", "-i", "testsrc2=size=160x90:rate=30:duration=1.2",
+                    "-f", "lavfi", "-i", "sine=frequency=440:duration=1.2",
+                    *codec, "-c:a", "aac", "-shortest", str(path)],
+                   check=True, capture_output=True)
+
+
 class Day6CompatibilityTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -158,6 +176,57 @@ class Day6CompatibilityTests(unittest.TestCase):
                              "blur", "hlg-to-bt709-mobius", out, cache)
         self.assertTrue((cache / "0001.mp4").is_file())
         self.assertFalse(out.exists())
+
+    def test_hdr_policy_rejects_unsupported_sources(self):
+        sdr = {"color_transfer": "bt709", "color_primaries": "bt709",
+               "color_space": "bt709", "pix_fmt": "yuv420p"}
+        hlg = {"color_transfer": "arib-std-b67", "color_primaries": "bt2020",
+               "color_space": "bt2020nc", "pix_fmt": "yuv420p10le"}
+        self.assertEqual(compat.editing.output_color_policy([sdr, hlg]), "hlg")
+        self.assertEqual(compat.editing.output_color_policy([sdr]), "sdr")
+        dovi = {**hlg, "side_data_list": [{"side_data_type": "DOVI configuration record",
+                                          "dv_profile": 8,
+                                          "dv_bl_signal_compatibility_id": 4}]}
+        self.assertEqual(compat.editing.output_color_policy([dovi]), "hlg")
+        with self.assertRaisesRegex(compat.editing.EditError, "profile 8.4"):
+            compat.editing.output_color_policy([{**dovi, "side_data_list": [
+                {"side_data_type": "DOVI configuration record", "dv_profile": 5}]}])
+        with self.assertRaisesRegex(compat.editing.EditError, "PQ HDR"):
+            compat.editing.output_color_policy([{**hlg, "color_transfer": "smpte2084"}])
+        with self.assertRaisesRegex(compat.editing.EditError, "unknown"):
+            compat.editing.output_color_policy([{**sdr, "color_transfer": "unknown"}])
+
+    def test_mixed_hdr_picture_is_ten_bit_hlg_after_join(self):
+        encoder = subprocess.run(["ffmpeg", "-hide_banner", "-encoders"],
+                                 capture_output=True, text=True)
+        if "libx265" not in encoder.stdout:
+            self.skipTest("libx265 required for HDR fixture")
+        hlg = Path(self.temp.name) / "hlg.mp4"
+        sdr = Path(self.temp.name) / "sdr.mp4"
+        tagged_media(hlg, hdr=True)
+        tagged_media(sdr, hdr=False)
+        outputs = []
+        for index, source in enumerate((hlg, sdr)):
+            target = Path(self.temp.name) / f"normalized-{index}.mp4"
+            compat.editing.normalized_segment(source, None, target,
+                                              size=(160, 90), fit="blur",
+                                              color_policy="hlg")
+            outputs.append(target)
+        joined = Path(self.temp.name) / "joined.mp4"
+        compat.editing.join_normalized(outputs, joined, size=(160, 90),
+                                       color_policy="hlg")
+        duration, video, audio = compat.editing.probe(joined)
+        self.assertTrue(audio)
+        self.assertAlmostEqual(duration, 2.4, delta=.15)
+        self.assertEqual(video["codec_name"], "hevc")
+        self.assertEqual(video["pix_fmt"], "yuv420p10le")
+        self.assertEqual(video["color_transfer"], "arib-std-b67")
+        self.assertEqual(video["color_primaries"], "bt2020")
+        self.assertEqual(video["color_space"], "bt2020nc")
+        decoded = subprocess.run(["ffmpeg", "-v", "error", "-xerror", "-i",
+                                  str(joined), "-f", "null", "-"],
+                                 capture_output=True, text=True)
+        self.assertEqual(decoded.returncode, 0, decoded.stderr[-400:])
 
 
 if __name__ == "__main__":

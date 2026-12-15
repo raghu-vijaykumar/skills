@@ -406,6 +406,17 @@ Dialogue: 0,0:00:00.20,0:00:00.60,Default,,0,0,0,,Reviewed graphic
         self.assertEqual(result.returncode, 0, result.stderr[-800:])
         self.assertEqual(compiler.media_info(source)["video"].get("color_transfer"),
                          "arib-std-b67")
+        automatic = self.root / "hdr-auto-v001.json"
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.main([
+                "init", "--plan", str(self.plan), "--source", str(source),
+                "--output", str(self.root / "hdr-auto.mp4"),
+                "--timeline", str(automatic)]), 0)
+        automatic_timeline = model.load(automatic)
+        self.assertEqual(automatic_timeline["video_policy"], "copy_source")
+        self.assertEqual(automatic_timeline["color_policy"], "preserve")
+        self.assertEqual(automatic_timeline["width"], 160)
+        self.assertEqual(automatic_timeline["fps"], 10)
         self.timeline["picture"] = [{"id": "p1", "source": source.name,
                                       "sha256": model.sha256_file(source),
                                       "source_in": 0, "source_out": 2}]

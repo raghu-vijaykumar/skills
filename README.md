@@ -39,7 +39,7 @@ Copy the [full vlog form](content-studio/prompts/full-vlog.md) and choose **Auto
 
 ## Timeline and render support
 
-The target for edited video is one versioned timeline containing approved cuts, enhancements, graphics, transitions, and audio, followed by one final render. The [delivery-timeline pilot](content-studio/skills/content-studio-video/timeline/SKILL.md) covers a bounded set of SDR methods and an audio-only picture-copy route for supplied HDR/Dolby Vision edits. AI upscale, HDR/Dolby Vision picture operations, and several specialist effects still use separate paths. Validate method coverage before approval; unsupported operations must stop before export.
+The target for edited video is one versioned timeline containing approved cuts, enhancements, graphics, transitions, and audio, followed by one final render. Source-aware HDR preservation is the default: the [delivery-timeline pilot](content-studio/skills/content-studio-video/timeline/SKILL.md) copies an uncut HDR/Dolby Vision picture for audio-only edits, while the mixed-camera [Long Cut specialist](content-studio/skills/content-studio-video/edit/long-cut/SKILL.md) can render reviewed HLG and SDR footage as 10-bit HLG. Native timeline picture processing remains SDR only; it stops on HDR sources rather than silently converting them. AI upscale, other HDR picture operations, and several specialist effects still use separate paths. Validate method coverage before approval; unsupported operations must stop before export.
 
 ## Repository checks and detailed guides
 

@@ -50,6 +50,8 @@ class PreflightTest(unittest.TestCase):
                       preflight._method_components("day6-compatible-review"))
         self.assertIn(("encoder", "libx264"),
                       preflight._method_components("day6-compatible-review"))
+        self.assertIn(("encoder", "libx265"),
+                      preflight._method_components("day6-compatible-review"))
 
     @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg tools unavailable")
     def test_profile_reports_all_audio_streams_and_hash(self):
@@ -71,6 +73,7 @@ class PreflightTest(unittest.TestCase):
             self.assertEqual(media["display"], {"width": 160, "height": 90, "rotation": 0})
             self.assertEqual(media["frame_timing"]["status"], "sampled")
             self.assertEqual(report["capabilities"]["methods"]["loudnorm"]["status"], "available")
+            self.assertEqual(report["default_color_policy"], "source-aware-preserve")
 
     def test_sampled_frame_timing_distinguishes_variable_windows(self):
         def rows(interval, start):

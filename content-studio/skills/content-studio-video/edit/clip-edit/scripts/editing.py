@@ -122,6 +122,38 @@ def is_dolby(video: dict) -> bool:
                for s in video.get("side_data_list", []))
 
 
+def output_color_policy(videos: list[dict], requested: str = "auto") -> str:
+    """Choose one truthful delivery color space for a joined picture."""
+    if requested not in {"auto", "sdr", "hlg"}:
+        raise EditError(f"unknown color policy: {requested}")
+    transfers = {video.get("color_transfer") for video in videos}
+    if requested == "auto":
+        if None in transfers or "unknown" in transfers:
+            raise EditError("source transfer is unknown; choose a reviewed color route")
+        if "smpte2084" in transfers:
+            raise EditError("PQ HDR needs a reviewed HDR delivery route")
+        requested = "hlg" if "arib-std-b67" in transfers else "sdr"
+    if requested == "hlg" and "smpte2084" in transfers:
+        raise EditError("PQ-to-HLG conversion needs a reviewed color route")
+    for video in videos:
+        transfer = video.get("color_transfer")
+        if is_dolby(video):
+            dovi = next(side for side in video["side_data_list"]
+                        if side.get("side_data_type") == "DOVI configuration record")
+            if (requested == "hlg" and (transfer != "arib-std-b67"
+                    or dovi.get("dv_profile") != 8
+                    or dovi.get("dv_bl_signal_compatibility_id") != 4)):
+                raise EditError("Only Dolby Vision profile 8.4's HLG base layer is supported")
+        if requested == "hlg" and transfer not in {"arib-std-b67", "bt709"}:
+            raise EditError(f"Cannot preserve {transfer!r} in HLG output")
+        if requested == "hlg" and transfer == "arib-std-b67" and (
+                video.get("color_primaries") != "bt2020"
+                or video.get("color_space") != "bt2020nc"
+                or "10" not in str(video.get("pix_fmt", ""))):
+            raise EditError("HLG source needs tagged BT.2020 10-bit base layer")
+    return requested
+
+
 def tone_map(video: dict) -> str:
     transfer = video.get("color_transfer")
     if transfer not in {"arib-std-b67", "smpte2084"}:
@@ -261,17 +293,18 @@ def parse_size(value: str) -> tuple[int, int]:
     return width, height
 
 
-def fit_graph(label: str, width: int, height: int, fit: str, out: str) -> list[str]:
+def fit_graph(label: str, width: int, height: int, fit: str, out: str,
+              pixel_format: str = "yuv420p") -> list[str]:
     if width <= 0 or height <= 0 or width % 2 or height % 2:
         raise EditError("target size must be positive even dimensions")
     fit = fit.lower()
     if fit == "pad":
         return [f"{label}scale={width}:{height}:force_original_aspect_ratio=decrease:"
                 f"force_divisible_by=2,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,"
-                f"fps=30,format=yuv420p{out}"]
+                f"fps=30,format={pixel_format}{out}"]
     if fit == "crop":
         return [f"{label}scale={width}:{height}:force_original_aspect_ratio=increase:"
-                f"force_divisible_by=2,crop={width}:{height},fps=30,format=yuv420p{out}"]
+                f"force_divisible_by=2,crop={width}:{height},fps=30,format={pixel_format}{out}"]
     if fit == "blur":
         return [
             f"{label}split=2[bg][fg]",
@@ -279,7 +312,8 @@ def fit_graph(label: str, width: int, height: int, fit: str, out: str) -> list[s
             f"force_divisible_by=2,crop={width}:{height},gblur=sigma=20[bgblur]",
             f"[fg]scale={width}:{height}:force_original_aspect_ratio=decrease:"
             f"force_divisible_by=2[fgfit]",
-            f"[bgblur][fgfit]overlay=(W-w)/2:(H-h)/2,fps=30,format=yuv420p{out}",
+            f"[bgblur][fgfit]overlay=(W-w)/2:(H-h)/2:format=auto,"
+            f"fps=30,format={pixel_format}{out}",
         ]
     raise EditError(f"unknown fit mode: {fit}")
 
@@ -294,23 +328,35 @@ def detect_stabilization(source: Path, work: Path) -> None:
 def normalized_segment(source: Path, sidecar: Path | None, target: Path,
                        ranges: list[tuple[float, float]] | None = None,
                        size: tuple[int, int] = (1920, 1080),
-                       fit: str = "blur", stabilize: bool = False) -> None:
+                       fit: str = "blur", stabilize: bool = False,
+                       color_policy: str = "sdr") -> None:
     duration, video, has_audio = probe(source)
     hdr = video.get("color_transfer") in {"arib-std-b67", "smpte2084"}
     if is_dolby(video) and not hdr:
         raise EditError(f"Dolby Vision clip has no supported HDR base layer: {source.name}")
+    color_policy = output_color_policy([video], color_policy)
     work = None
     try:
         if stabilize:
             work = Path(tempfile.mkdtemp(prefix="vlog-stab-", dir=target.parent))
             detect_stabilization(source, work)
-        # The joined master is deliberately BT.709 SDR. Convert tagged SDR camera
-        # gamuts as well as HDR rather than just changing the output metadata.
+        # Convert only when the chosen output space differs from the source.
+        # Edited Dolby Vision uses its 10-bit HLG base layer, not its RPU.
         sdr_convert = ("zscale=primaries=bt709:transfer=bt709:matrix=bt709,"
                        if not hdr and all(video.get(k) not in (None, "unknown") for k in
                                           ("color_primaries", "color_transfer", "color_space"))
                        else "")
-        color_filter = tone_map(video) if hdr else sdr_convert
+        if color_policy == "hlg" and not hdr:
+            if (video.get("color_primaries"), video.get("color_space")) != ("bt709", "bt709"):
+                raise EditError("SDR-to-HLG insert needs tagged BT.709 source")
+            # Map SDR reference white into the HLG canvas through linear light.
+            color_filter = ("zscale=transfer=linear:npl=100,format=gbrpf32le,"
+                            "zscale=primaries=bt2020:transfer=arib-std-b67:"
+                            "matrix=bt2020nc:npl=203,")
+        elif color_policy == "sdr":
+            color_filter = tone_map(video) if hdr else sdr_convert
+        else:
+            color_filter = ""
         width, height = size
         kept = ranges or [(0.0, duration)]
         if not kept or any(end <= start or start < 0 or end > duration + 0.05
@@ -333,7 +379,8 @@ def normalized_segment(source: Path, sidecar: Path | None, target: Path,
             video_in = "[stab]"
         if full_clip:
             graph.append(f"{video_in}{color_filter.rstrip(',') if color_filter else 'null'}[src]")
-            graph += fit_graph("[src]", width, height, fit, "[v]")
+            graph += fit_graph("[src]", width, height, fit, "[v]",
+                               "yuv420p10le" if color_policy == "hlg" else "yuv420p")
             cmd += ["-filter_complex", ";".join(graph), "-map", "[v]",
                     "-map", f"{audio_index}:a:0", "-t", f"{duration:.6f}"]
         else:
@@ -349,17 +396,29 @@ def normalized_segment(source: Path, sidecar: Path | None, target: Path,
             else:
                 video_label, audio_label = "[v0]", "[a0]"
             graph.append(f"{video_label}{color_filter.rstrip(',') if color_filter else 'null'}[src]")
-            graph += fit_graph("[src]", width, height, fit, "[v]")
+            graph += fit_graph("[src]", width, height, fit, "[v]",
+                               "yuv420p10le" if color_policy == "hlg" else "yuv420p")
             cmd += ["-filter_complex", ";".join(graph), "-map", "[v]", "-map", audio_label,
                     "-t", f"{expected:.6f}"]
-        cmd += ["-c:v", "libx264", "-preset", "medium",
-                "-crf", "18", "-pix_fmt", "yuv420p", "-r", "30",
-                "-color_primaries", "bt709", "-color_trc", "bt709",
-                "-colorspace", "bt709", "-c:a", "aac", "-b:a", "192k",
+        if color_policy == "hlg":
+            cmd += ["-c:v", "libx265", "-preset", "fast", "-crf", "20",
+                    "-pix_fmt", "yuv420p10le", "-r", "30",
+                    "-color_primaries", "bt2020", "-color_trc", "arib-std-b67",
+                    "-colorspace", "bt2020nc", "-x265-params",
+                    "colorprim=bt2020:transfer=arib-std-b67:colormatrix=bt2020nc:log-level=error"]
+        else:
+            cmd += ["-c:v", "libx264", "-preset", "medium",
+                    "-crf", "18", "-pix_fmt", "yuv420p", "-r", "30",
+                    "-color_primaries", "bt709", "-color_trc", "bt709",
+                    "-colorspace", "bt709", "-x264-params",
+                    "colorprim=bt709:transfer=bt709:colormatrix=bt709"]
+        cmd += ["-c:a", "aac", "-b:a", "192k",
                 "-ar", "48000", "-ac", "2", "-movflags", "+faststart", str(target)]
         command(cmd, cwd=work)
         actual, rendered, audio = probe(target)
         if not audio or rendered.get("width") != width or rendered.get("height") != height \
+                or rendered.get("color_transfer") != ("arib-std-b67" if color_policy == "hlg" else "bt709") \
+                or rendered.get("pix_fmt") != ("yuv420p10le" if color_policy == "hlg" else "yuv420p") \
                 or abs(actual - expected) > max(0.25, expected * 0.005):
             raise EditError(f"normalized clip failed duration/audio/size validation: {source.name}")
     finally:
@@ -377,6 +436,14 @@ def join(sources: list[tuple[Path, Path | None]], target: Path, log,
     if target.exists() or any(source.resolve() == target.resolve() for source, _ in sources):
         raise EditError(f"output already exists or matches an input: {target}")
     width, height = size
+    videos = [probe(source)[1] for source, _ in sources]
+    # Legacy untagged 8-bit camera joins remain SDR; a known HDR input still
+    # selects the source-aware route, while mixed unknown/HDR fails closed.
+    untagged_sdr = all(video.get("color_transfer") in {None, "unknown"}
+                       and video.get("pix_fmt") == "yuv420p"
+                       and video.get("color_primaries") in {None, "unknown"}
+                       and not is_dolby(video) for video in videos)
+    color_policy = "sdr" if untagged_sdr else output_color_policy(videos)
     target.parent.mkdir(parents=True, exist_ok=True)
     scratch_root = scratch or target.parent
     scratch_root.mkdir(parents=True, exist_ok=True)
@@ -385,7 +452,8 @@ def join(sources: list[tuple[Path, Path | None]], target: Path, log,
         segments = []
         for index, (source, sidecar) in enumerate(sources, 1):
             segment = work / f"{index:05d}.mp4"
-            normalized_segment(source, sidecar, segment, size=size, fit=fit)
+            normalized_segment(source, sidecar, segment, size=size, fit=fit,
+                               color_policy=color_policy)
             segments.append(segment)
             log(f"join: normalized {index}/{len(sources)} {source.name}")
         manifest = work / "concat.txt"
@@ -406,19 +474,32 @@ def join(sources: list[tuple[Path, Path | None]], target: Path, log,
 
 
 def join_normalized(sources: list[Path], target: Path, scratch: Path | None = None,
-                    size: tuple[int, int] = (1920, 1080)) -> None:
-    """Concatenate already-normalized SDR clips without re-encoding."""
+                    size: tuple[int, int] = (1920, 1080),
+                    color_policy: str = "auto") -> None:
+    """Concatenate clips with one checked SDR or HDR output format."""
     if not sources:
         raise EditError("no clips to join")
     if target.suffix.lower() != ".mp4":
         raise EditError("joined output must use an .mp4 filename")
     width, height = size
     video_durations = []
+    first_format = None
     for source in sources:
         duration, video, audio = probe(source)
         if not audio or video.get("width") != width or video.get("height") != height:
             raise EditError(f"clip is not a normalized {width}x{height} export: {source.name}")
+        signature = tuple(video.get(key) for key in
+                          ("codec_name", "pix_fmt", "color_primaries",
+                           "color_transfer", "color_space", "avg_frame_rate"))
+        if first_format is None:
+            first_format = signature
+        elif signature != first_format:
+            raise EditError(f"normalized segments have mixed picture formats: {source.name}")
         video_durations.append(float(video.get("duration") or duration))
+    expected_transfer = {"auto": first_format[3], "hlg": "arib-std-b67",
+                         "sdr": "bt709"}.get(color_policy)
+    if expected_transfer is None or first_format[3] != expected_transfer:
+        raise EditError("normalized segment color does not match requested output")
     target.parent.mkdir(parents=True, exist_ok=True)
     scratch_root = scratch or target.parent
     scratch_root.mkdir(parents=True, exist_ok=True)
@@ -438,6 +519,9 @@ def join_normalized(sources: list[Path], target: Path, scratch: Path | None = No
         expected = sum(probe(p)[0] for p in sources)
         actual, video, audio = probe(output)
         if not audio or video.get("width") != width or video.get("height") != height \
+                or tuple(video.get(key) for key in
+                         ("codec_name", "pix_fmt", "color_primaries",
+                          "color_transfer", "color_space", "avg_frame_rate")) != first_format \
                 or abs(actual - expected) > max(0.5, len(sources) * 0.08):
             raise EditError(f"joined export failed validation: {actual:.3f}s vs {expected:.3f}s")
         os.replace(output, target)

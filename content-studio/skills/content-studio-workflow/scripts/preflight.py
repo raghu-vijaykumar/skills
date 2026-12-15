@@ -171,7 +171,8 @@ def _method_components(method: str) -> list[tuple[str, str]] | None:
         return [("filter", name) for name in
                 ("zscale", "tonemap", "gblur", "overlay", "fps", "format",
                  "trim", "atrim", "concat", "vidstabdetect", "vidstabtransform")] + [
-                    ("encoder", "libx264"), ("encoder", "aac")]
+                    ("encoder", "libx264"), ("encoder", "libx265"),
+                    ("encoder", "aac")]
     picture = {"crop": "crop", "lens-correction": "lenscorrection",
                "denoise-light": "hqdn3d", "denoise-medium": "hqdn3d",
                "deflicker": "deflicker", "upscale-lanczos": "scale",
@@ -195,7 +196,8 @@ def _method_components(method: str) -> list[tuple[str, str]] | None:
         # Clipping hands selected picture/audio ranges and crop windows to one export.
         return ([("filter", name) for name in ("trim", "atrim", "crop", "scale", "concat")]
                 + [("encoder", "libx264"), ("encoder", "aac")])
-    if method == "hdr-audio-only":
+    if method in {"hdr-audio-only", "picture-copy-audio-replace"}:
+        # Both routes copy coded picture packets and encode only the audio mix.
         return [("encoder", "aac")]
     if method == "inspect-exact-master":
         return [("filter", name) for name in
@@ -359,6 +361,7 @@ def profile(draft: Path, sample: Path | None, planned_minutes: float | None,
               "cpu_logical": os.cpu_count(), "memory_gib": memory_gib(),
               "free_disk_gib": round(disk.free / 2**30, 1)}, "tools": tools,
               "sample": None, "benchmarks": {}, "estimates": {}, "recommendations": [],
+              "default_color_policy": "source-aware-preserve",
               "capabilities": capability_report(methods or [])}
     if tools["nvidia-smi"]:
         gpu = run_quiet([tools["nvidia-smi"], "--query-gpu=name,memory.total", "--format=csv,noheader"], timeout=10)
@@ -388,7 +391,11 @@ def profile(draft: Path, sample: Path | None, planned_minutes: float | None,
                 if bench.get("ok"):
                     report["estimates"][key.replace("_2s", "_hours")] = round(bench["seconds"] * planned_minutes * 60 / bench["sample_seconds"] / 3600, 2)
         if media["hdr_or_dv"]:
-            report["recommendations"].append("HDR/Dolby Vision: preserve source; decide tone mapping before any upscale or color render.")
+            report["recommendations"].append(
+                "HDR/Dolby Vision: preserve source HDR and bit depth by default; "
+                "use packet copy for audio-only edits or a verified 10-bit HDR "
+                "picture route. Edited Dolby Vision needs a truthful base-layer "
+                "label; never convert to SDR without an explicit reviewed choice.")
         elif (media["width"] or 0) < 3840:
             report["recommendations"].append("If the completed edited video needs 4K, compare short Lanczos and live-action AI previews on that master; do not upscale the raw clips.")
         else:

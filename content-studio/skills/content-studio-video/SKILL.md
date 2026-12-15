@@ -42,7 +42,7 @@ The [delivery timeline](timeline/SKILL.md) is the new approved plan -> timeline
 range-targeted FFmpeg denoise/deflicker, finite retiming, Lanczos scale, basic color/sharpening,
 a subset of transitions, titles, source audio, timed voice/music/SFX, and basic
 audio filters. It does not yet support every specialist method, AI upscale,
-HDR/Dolby Vision picture processing, or every motion-graphics preset. An audio-only supplied HDR/Dolby Vision edit can copy verified picture packets while mixing approved audio. Validate a proposed timeline
+HDR/Dolby Vision picture processing, or every motion-graphics preset. Source-aware preservation is the default: an audio-only supplied HDR/Dolby Vision edit copies verified picture packets, and the specialist Long Cut can render mixed HLG/SDR sources as 10-bit HLG. Edited Dolby Vision retains the HLG base layer only; its dynamic metadata does not survive picture changes. Validate a proposed timeline
 before approval; an unsupported method must stop before export. The specialist
 scripts remain available for diagnosis and bounded previews while their
 delivery adapters are added. A revision repeats the same approval/render path.

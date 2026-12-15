@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Review and assemble Day 6's mixed HDR/VFR camera sources.
+"""Review and assemble mixed HDR/VFR camera sources.
 
-This specialist picture-review route uses the clip editor's existing SDR
-normalizer. It does not claim that the native timeline supports these sources.
+This specialist picture-review route selects a truthful source-aware color
+space before encoding. It does not claim native timeline HDR picture support.
 Every source decision and cut remains pending until a human reviews it.
 """
 
@@ -488,13 +488,17 @@ def build(draft: Path, review: Path, width: int, height: int, fps: int,
     review = review.resolve(strict=True)
     out = out.resolve()
     if (out.exists() or width != 1920 or height != 1080 or fps != 30
-            or fit != "blur" or color != "hlg-to-bt709-mobius"):
-        raise ValueError("Day 6 build requires a new 1080p/30 SDR blurred-fit output")
+            or fit != "blur" or color not in {"auto", "hlg", "sdr",
+                                            "hlg-to-bt709-mobius"}):
+        raise ValueError("Long Cut build requires a new 1080p/30 blurred-fit output")
     manifest, selections = reviewed_sources(review)
     if Path(manifest["draft"]).resolve() != draft:
         raise ValueError("Review belongs to another draft")
     if out == review or any(out == item["source"] for item in selections):
         raise ValueError("Output would overwrite evidence or source")
+    requested = "sdr" if color == "hlg-to-bt709-mobius" else color
+    policy = editing.output_color_policy(
+        [editing.probe(item["source"])[1] for item in selections], requested)
     # A reviewed per-job floor can use available space on separate cache/output
     # volumes while keeping the default conservative threshold for other jobs.
     if min_free_gib is not None and (not math.isfinite(min_free_gib) or min_free_gib < 1):
@@ -512,8 +516,10 @@ def build(draft: Path, review: Path, width: int, height: int, fps: int,
     log_path = cache / "render-log.json"
     review_hash = digest(review)
     log = read_json(log_path) if log_path.is_file() else {"review_sha256": review_hash,
+                                                       "color_policy": policy,
                                                        "segments": []}
-    if log["review_sha256"] != review_hash:
+    if (log["review_sha256"] != review_hash
+            or log.get("color_policy") != policy):
         raise ValueError("Render cache belongs to a different review revision")
     segments = []
     for index, item in enumerate(selections, 1):
@@ -531,7 +537,8 @@ def build(draft: Path, review: Path, width: int, height: int, fps: int,
             temporary.unlink(missing_ok=True)
             editing.normalized_segment(item["source"], None, temporary,
                                        ranges=item["ranges"], size=(width, height),
-                                       fit=fit, stabilize=item["stabilize"])
+                                       fit=fit, stabilize=item["stabilize"],
+                                       color_policy=policy)
             os.replace(temporary, segment)
             log["segments"].append({"index": index, "name": item["name"],
                                     "source_sha256": item["source_sha256"],
@@ -548,10 +555,13 @@ def build(draft: Path, review: Path, width: int, height: int, fps: int,
     if shutil.disk_usage(out.parent).free < required_output_bytes + min_free_bytes:
         raise ValueError(f"Less than {floor_label} free after estimated joined output; "
                          "keep resumable segments and choose a roomier staging volume")
-    editing.join_normalized(segments, out, scratch=cache, size=(width, height))
+    editing.join_normalized(segments, out, scratch=cache, size=(width, height),
+                            color_policy=policy)
     record = {"schema": SCHEMA, "kind": "render-record", "review": str(review),
               "review_sha256": review_hash, "output": str(out),
               "output_sha256": digest(out), "bytes": out.stat().st_size,
+              "color_policy": policy,
+              "dolby_vision_rpu_preserved": False,
               "segments": log["segments"]}
     write_new(out.with_suffix(out.suffix + ".render.json"), record)
     (cache / "complete.txt").write_text(record["output_sha256"] + "\n", encoding="utf-8")
@@ -581,7 +591,8 @@ def main(argv: list[str] | None = None) -> int:
     render.add_argument("--height", type=int, required=True)
     render.add_argument("--fps", type=int, required=True)
     render.add_argument("--fit", required=True)
-    render.add_argument("--color", required=True)
+    render.add_argument("--color", default="auto",
+                        choices=["auto", "hlg", "sdr", "hlg-to-bt709-mobius"])
     render.add_argument("--out", type=Path, required=True)
     render.add_argument("--cache-dir", type=Path)
     render.add_argument("--min-free-gib", type=float)
