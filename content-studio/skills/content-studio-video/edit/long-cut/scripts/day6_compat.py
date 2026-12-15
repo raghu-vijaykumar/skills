@@ -542,6 +542,12 @@ def build(draft: Path, review: Path, width: int, height: int, fps: int,
             write_atomic(log_path, log)
         segments.append(segment)
         print(f"rendered {index}/{len(selections)}: {item['name']}", flush=True)
+    # The packet-concatenated master duplicates the segment bytes on the output
+    # volume until verification, so reserve its full size before starting join.
+    required_output_bytes = sum(segment.stat().st_size for segment in segments)
+    if shutil.disk_usage(out.parent).free < required_output_bytes + min_free_bytes:
+        raise ValueError(f"Less than {floor_label} free after estimated joined output; "
+                         "keep resumable segments and choose a roomier staging volume")
     editing.join_normalized(segments, out, scratch=cache, size=(width, height))
     record = {"schema": SCHEMA, "kind": "render-record", "review": str(review),
               "review_sha256": review_hash, "output": str(out),

@@ -138,6 +138,27 @@ class Day6CompatibilityTests(unittest.TestCase):
         self.assertTrue((cache / "complete.txt").is_file())
         self.assertFalse((self.internal / "tmp").exists())
 
+    def test_build_reserves_space_for_joined_master(self):
+        selected = self.make_proposal()
+        item = selected["sources"][0]
+        item.update(source_decision="include", source_actor="human",
+                    source_reviewer="Raghu", source_note="Keep the opening")
+        item["candidates"][0].update(decision="keep", actor="human",
+                                     reviewer="Raghu", review_note="Keep natural shot")
+        self.review.write_text(json.dumps(selected), encoding="utf-8")
+        out = self.internal / "long-cut" / "picture-v001.mp4"
+        cache = Path(self.temp.name) / "render-cache"
+        enough = type("Space", (), {"free": 10 * 1024**3})()
+        exhausted = type("Space", (), {"free": 0})()
+        with patch.object(compat, "MIN_FREE_BYTES", 0), \
+             patch.object(compat.shutil, "disk_usage",
+                          side_effect=[enough, enough, exhausted]):
+            with self.assertRaisesRegex(ValueError, "estimated joined output"):
+                compat.build(self.draft, self.review, 1920, 1080, 30,
+                             "blur", "hlg-to-bt709-mobius", out, cache)
+        self.assertTrue((cache / "0001.mp4").is_file())
+        self.assertFalse(out.exists())
+
 
 if __name__ == "__main__":
     unittest.main()
