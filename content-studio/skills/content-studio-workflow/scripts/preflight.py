@@ -439,15 +439,31 @@ def default_steps(kind: str, stage: str | None = None) -> list[dict]:
             {"id": "S05", "title": "Render approved timeline once", "route": "Compile all supported approved picture and audio operations into one delivery export; refuse unsupported operations before encode", "estimated_time": "Estimate from used frames, inference pilot, and one encode", "output": "final master and render record", "acceptance": "One delivery encode with all approved operations and no full intermediate master", "required": True},
             {"id": "S06", "title": "Review exact final render", "route": "Watch affected ranges and full delivered picture and audio; check timing, sync, quality, and side effects", "estimated_time": "At least full runtime plus inspection", "output": "reviewed master and evidence", "acceptance": "Delivered master matches approval and has no unchecked side effects", "required": True},
         ]
-    production = "Author scenes and narration-timed visuals"
+    # Decide what belongs in the film before spending time refining individual objects.
+    # Keep this in new authored plans only. Approved checklists and manual edits keep their own order.
     return [
         {"id": "S01", "title": "Review sources and rights", "route": "Inspect source, channel rules, existing work and approvals", "estimated_time": "Estimate after intake", "output": "source and rights notes", "acceptance": "Source and usage constraints recorded", "required": True},
         {"id": "S02", "title": "Approve story and visual treatment", "route": "Set teaching beats, framing, style, deliverables and human review points", "estimated_time": "Estimate after outline", "output": "approved brief or outline", "acceptance": "Creative direction agreed", "required": True},
-        {"id": "S03", "title": "Create and inspect edit", "route": production, "estimated_time": "Estimate from footage or scene count", "output": "reviewable cut or scene preview", "acceptance": "Timing and key visuals reviewed", "required": True},
-        {"id": "S04", "title": "Diagnose upscale and color", "route": "Use system profile and short source-linked previews; choose SKIP/FIX/REVIEW per issue; favor used timeline ranges", "estimated_time": "See system profile; AI unknown until pilot", "output": "comparison frames/clips and decision report", "acceptance": "Measured gains and side effects reviewed; HDR/DV handled explicitly", "required": True},
-        {"id": "S05", "title": "Review audio and music", "route": "Diagnose, compare bounded candidates, verify selected master", "estimated_time": "Estimate after audio diagnosis", "output": "audio review evidence", "acceptance": "Listening and loudness checks complete", "required": True},
-        {"id": "S06", "title": "Review exact final render", "route": "Watch the complete export and affected ranges", "estimated_time": "At least full runtime plus inspection", "output": "final master and review note", "acceptance": "Human reviewed delivered frames and audio", "required": True},
-        {"id": "S07", "title": "Prepare publication package", "route": "Derive metadata from evidence; review thumbnail, rights, credits and package", "estimated_time": "Estimate after metadata review", "output": "title, description, thumbnail and package review", "acceptance": "Publication candidate reviewed; publishing separately authorized", "required": True},
+        {"id": "S03", "title": "Build the complete first cut",
+         "route": "Author all scenes on the approved audio clock. Check representative heroes and technical blockers. Log polish for later.",
+         "estimated_time": "Estimate from scene and cue counts", "output": "editable full timeline and object inventory",
+         "acceptance": "Every planned beat has picture and intended audio", "required": True},
+        {"id": "S04", "title": "Render the full review copy",
+         "route": "Render every shot and join with continuous narration where applicable. Keep the existing master separate.",
+         "estimated_time": "Use measured seconds per frame and remaining frame count", "output": "versioned review MP4 and SHA-256",
+         "acceptance": "Verify complete duration, decoded picture, audio and sync against the timeline", "required": True},
+        {"id": "S05", "title": "Review the whole cut with the creator",
+         "route": "Share the playable copy. Watch and listen at normal speed. Wait for creator feedback unless this review was explicitly delegated.",
+         "estimated_time": "Full runtime plus feedback", "output": "timecoded decisions tied to the review hash",
+         "acceptance": "Resolve narration, pacing, story, framing and missing or unnecessary objects before detailed visual fixes", "required": True},
+        {"id": "S06", "title": "Revise the cut and refine visuals",
+         "route": "Update narration, cue timing, scenes and inventory first. Repeat whole-cut review after structural changes. Then score isolated assets and narrated actions, fix and retest affected ranges and joins.",
+         "estimated_time": "Estimate from changed shots and comparison renders", "output": "updated cut, proof scores and retests",
+         "acceptance": "All applicable object and scene axes meet 4.5/5 with no unresolved defects", "required": True},
+        {"id": "S07", "title": "Diagnose upscale and color", "route": "Use system profile and short source-linked previews; choose SKIP/FIX/REVIEW per issue; favor used timeline ranges", "estimated_time": "See system profile; AI unknown until pilot", "output": "comparison frames/clips and decision report", "acceptance": "Measured gains and side effects reviewed; HDR/DV handled explicitly", "required": True},
+        {"id": "S08", "title": "Review audio and music", "route": "Diagnose, compare bounded candidates, verify selected mix", "estimated_time": "Estimate after audio diagnosis", "output": "audio review evidence", "acceptance": "Listening and loudness checks complete", "required": True},
+        {"id": "S09", "title": "Review exact final render", "route": "Render the revised master, watch and listen at normal speed, rescore the inventory and check affected ranges", "estimated_time": "Render estimate plus full runtime and inspection", "output": "final master and review note", "acceptance": "Human reviewed delivered frames and audio", "required": True},
+        {"id": "S10", "title": "Prepare publication package", "route": "Derive metadata from evidence; review thumbnail, rights, credits and package", "estimated_time": "Estimate after metadata review", "output": "title, description, thumbnail and package review", "acceptance": "Publication candidate reviewed; publishing separately authorized", "required": True},
     ]
 
 

@@ -2,6 +2,7 @@
 // The CLI reads one project contract and resolves composition metadata through
 // Remotion itself; source text and repository names never identify a render.
 import fs from 'node:fs';
+import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {spawn, spawnSync} from 'node:child_process';
@@ -104,6 +105,12 @@ function copyTree(from, to) {
   fs.cpSync(from, to, {recursive: true});
 }
 async function main() {
+  // A review uses the entire intended cut but can never select a delivery path.
+  const review = command === 'render' && hasFlag('review');
+  if (review && (hasFlag('delivery') || hasFlag('trailer') ||
+    ['from', 'to', 'phase', 'phases'].some((name) => flag(name) !== null))) {
+    die('Full review cannot be combined with delivery, trailer or range selection');
+  }
   if (command === 'init') {
     const target = path.resolve(cwd, id ?? '.');
     if (fs.existsSync(target) && fs.readdirSync(target).length) die(`Target must be empty: ${target}`);
@@ -298,9 +305,10 @@ async function main() {
       to = String(cues[last - 1].endSeconds);
     }
     if ((from == null) !== (to == null)) die('Use --from and --to together');
-    if (!hasFlag('delivery') && (from == null || to == null)) die('A development render needs --from and --to; full delivery requires --delivery');
+    if (!review && !hasFlag('delivery') && from == null) die('Use --from and --to for a range, --review for the complete cut or --delivery for delivery');
     const remotion = path.resolve(cwd, 'node_modules', '@remotion', 'cli', 'remotion-cli.js');
-    const outputDir = path.join(item.dir, 'assets', 'generated', 'video');
+    // Preserve earlier feedback and keep review files outside master discovery.
+    const outputDir = review ? path.join(item.dir, '.content-studio', 'review') : path.join(item.dir, 'assets', 'generated', 'video');
     fs.mkdirSync(outputDir, {recursive: true});
     const range = from == null ? null : {start: Number(from), end: Number(to)};
     if (range && (!Number.isFinite(range.start) || !Number.isFinite(range.end) || range.start < 0 || range.end <= range.start || range.end > comp.durationInFrames / comp.fps)) die('Invalid render range');
@@ -324,10 +332,16 @@ async function main() {
       }
     }
     const frames = range ? ['--frames', `${Math.floor(range.start * comp.fps)}-${Math.min(comp.durationInFrames - 1, Math.ceil(range.end * comp.fps) - 1)}`] : endFrame < comp.durationInFrames - 1 ? ['--frames', `0-${endFrame}`] : [];
-    const name = `${id}${isTrailer ? '-trailer' : ''}-${effWidth}x${effHeight}-${comp.fps}${range ? `-${range.start}-${range.end}` : ''}${hasFlag('follow-us') ? '-follow' : ''}.mp4`;
+    const name = review ? `${id}-review-${Date.now()}.mp4` :
+      `${id}${isTrailer ? '-trailer' : ''}-${effWidth}x${effHeight}-${comp.fps}${range ? `-${range.start}-${range.end}` : ''}${hasFlag('follow-us') ? '-follow' : ''}.mp4`;
     const browser = browserExecutable(config);
     run(process.execPath, [remotion, 'render', config.entryPoint, comp.id, path.join(outputDir, name), ...resolution, ...frames,
       ...(browser ? ['--browser-executable', browser] : []), '--log=error'], 'Remotion render');
+    if (review) {
+      const hash = createHash('sha256');
+      for await (const chunk of fs.createReadStream(path.join(outputDir, name))) hash.update(chunk);
+      fs.writeFileSync(path.join(outputDir, name + '.sha256'), `${hash.digest('hex')}  ${name}\n`, {flag: 'wx'});
+    }
     console.log(path.join(outputDir, name));
     return;
   }

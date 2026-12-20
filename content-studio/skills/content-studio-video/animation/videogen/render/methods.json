@@ -8,6 +8,12 @@
       "review": "Inspect the exact output and compare it with the approved plan"
     },
     {
+      "id": "full-review",
+      "script": "scripts/full-review.mjs",
+      "status": "supported",
+      "review": "Watch the entire cut with sound and record timecoded decisions against its hash before detailed visual revisions"
+    },
+    {
       "id": "delivery",
       "script": "scripts/delivery.mjs",
       "status": "supported",

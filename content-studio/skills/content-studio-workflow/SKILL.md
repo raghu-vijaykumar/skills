@@ -12,6 +12,8 @@ Before any Content Studio editing or production, run the integrated precheck in 
 
 For every video plan, resolve and record the creator's [watermark choice](../content-studio-video/SKILL.md#video-watermark) during intake.
 
+For authored video, default to [a complete first cut](references/planning.md#first-full-cut) with narration when applicable. Schedule creator feedback before detailed visual scoring and fixes. Keep the review copy separate from the exact master.
+
 Plan [temporary file cleanup](references/planning.md#temporary-file-cleanup) during production, at delivery, and after release. Check free space before a long render and clear confirmed obsolete scratch at each checkpoint.
 
 For a draft under a channel with [Published Video Insights](../content-studio-video/planning/video-insights/SKILL.md), `init` records the channel note path and hash in the plan. Read that note and relevant published-video notes before making story or edit suggestions. Cite the supporting published IDs and apply a suggestion only through the reviewed plan and timeline. Do not copy the insight history into the draft.

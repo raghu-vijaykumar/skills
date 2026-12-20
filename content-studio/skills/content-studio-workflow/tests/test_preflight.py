@@ -232,6 +232,22 @@ class PreflightTest(unittest.TestCase):
             self.assertIn("differs from the approved plan", result.stderr)
             self.assertFalse(sentinel.exists())
 
+    def test_authored_cut_gets_whole_film_feedback_before_visual_fixes(self):
+        steps = preflight.default_steps("remotion")
+        preflight.validate_plan(dict(schema_version=1, kind="remotion", goal="explainer",
+                                     inputs=["script"], deliverables=["film"], steps=steps,
+                                     system_profile={"profile": "test"}))
+        titles = [s["title"] for s in steps if s["required"]]
+        render = titles.index("Render the full review copy")
+        review = titles.index("Review the whole cut with the creator")
+        revise = titles.index("Revise the cut and refine visuals")
+        self.assertLess(render, review)
+        self.assertLess(review, revise)
+        self.assertLess(revise, titles.index("Review exact final render"))
+        self.assertIn("SHA-256", steps[render]["output"])
+        self.assertIn("narration", steps[review]["acceptance"])
+        self.assertIn("4.5/5", steps[revise]["acceptance"])
+
     def test_supplied_render_plan_requires_timeline_approval_and_one_render(self):
         steps = preflight.default_steps("edited", "edited-render")
         self.assertIn("timeline-ready adapters", steps[1]["route"])

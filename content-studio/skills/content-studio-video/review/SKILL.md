@@ -9,4 +9,6 @@ Use [understand](understand/SKILL.md) for evidence linked to a supplied render, 
 
 Use [critique](critique/SKILL.md) for creative reference matching, including partial reconstructions and cuts with different timing. It produces timecoded findings and retests for the next revision.
 
+For authored videos, [review the whole cut](../../content-studio-workflow/references/planning.md#first-full-cut) with its audio and resolve structural feedback before detailed visual critique.
+
 Use the [3D checkpoints](../animation/engineering-3d/references/code-first-explainer.md#workflow-in-order) to review assembly and mechanism proofs, then check the same action in the narrated cut and exact master.

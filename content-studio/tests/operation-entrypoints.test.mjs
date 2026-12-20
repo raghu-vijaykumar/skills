@@ -28,3 +28,12 @@ test('Remotion preview entrypoint requires an explicit bounded range', () => {
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /requires --from and --to/);
 });
+
+test('whole-cut review rejects delivery, trailers and partial selections before loading the project', () => {
+  const script = path.join(root, 'animation', 'videogen', 'render', 'scripts', 'full-review.mjs');
+  for (const flags of [['--delivery'], ['--trailer'], ['--from', '0', '--to', '2'], ['--phase=1'], ['--phases=1-2']]) {
+    const result = spawnSync(process.execPath, [script, 'example', ...flags], {encoding: 'utf8'});
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /Full review cannot be combined/);
+  }
+});

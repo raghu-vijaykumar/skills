@@ -9,7 +9,7 @@ For evidence-led STEM stories with a continuous camera world, use the [cinematic
 
 The [Blender director guide](blender/director.md) turns a brief into a reviewable shot proposal inside this existing animation route.
 
-For narrated animation, validate and produce the complete narration audio first. Give the editor the playable track for listening approval before authoring visual scenes. Build the storyboard and cue clock from that approved voice, then animate, preview, score, fix, and rescore hero elements and their narrated shots. Review the full rendered video, apply requested edits, and review the revised exact master. A changed voice requires renewed listening approval and visual retiming.
+For narrated animation, validate and produce the complete narration audio first. Give the editor the playable track for listening approval before authoring visual scenes. Build the storyboard and cue clock from that approved voice, then animate all shots and [review the full cut](../../content-studio-workflow/references/planning.md#first-full-cut) with the creator. Resolve changes to the narration and object list before detailed scoring and visual fixes. Rescore the revised shots and exact master. A changed voice requires renewed listening approval and visual retiming.
 
 Run `python blender/scripts/audit_roadmap.py --output <report.json>` before updating the [Blender README showcase](blender/README.md); it validates every score record and decodes all selected GIFs.
 
