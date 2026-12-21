@@ -3,7 +3,35 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {test} from 'node:test';
-import {publicationPlan, publishYoutube, selectMaster} from '../scripts/publish-youtube.mjs';
+import {publicationPlan, publishYoutube, selectMaster, uploadBody} from '../scripts/publish-youtube.mjs';
+
+test('upload progress follows fetch consumption and distinguishes streaming from confirmation', async t => {
+  t.mock.timers.enable({apis: ['setInterval']});
+  const logs = [];
+  let ms = 0;
+  const chunks = [Buffer.alloc(1048576, 1), Buffer.alloc(1048576, 2)];
+  const body = uploadBody(chunks, 2097152, line => logs.push(line), () => ms);
+  assert.equal((await body.next()).value, chunks[0]);
+  assert.match(logs[0], /0% streamed/);
+  ms = 10000;
+  t.mock.timers.tick(ms);
+  assert.match(logs[1], /50% streamed .*1.00 \/ 2.00 MiB .*0.10 MiB\/s .*ETA 0m 10s/);
+  assert.equal((await body.next()).value, chunks[1]);
+  assert.equal((await body.next()).done, true);
+  t.mock.timers.tick(ms);
+  assert.equal(logs.length, 3);
+  assert.match(logs[2], /100% streamed, waiting for YouTube confirmation/);
+});
+
+test('cancelled upload ends progress without reporting completion', async t => {
+  t.mock.timers.enable({apis: ['setInterval']});
+  const logs = [];
+  const body = uploadBody([Buffer.from('a'), Buffer.from('b')], 2, line => logs.push(line));
+  await body.next();
+  await body.return();
+  t.mock.timers.tick(20000);
+  assert.equal(logs.length, 1);
+});
 
 const tempRoot = path.resolve('tmp');
 fs.mkdirSync(tempRoot, {recursive: true});

@@ -1,5 +1,7 @@
 # Publishing a finished video
 
+Confirmed YouTube uploads report the percentage streamed, MiB transferred, average speed and estimated time remaining on stderr every ten seconds. Redirect stderr to a log for background jobs. The 100% message means the request body has been streamed. Wait for the YouTube ID and the final JSON receipt on stdout to confirm scheduling. Dry runs and retries that reuse an existing video ID skip transfer reporting.
+
 Use this workflow only for an explicitly requested upload or schedule. `videogen publish` defaults to a dry run. Review the complete encoded master and run `videogen check <id>` before `--confirm`; the CLI repeats project checks for confirmed actions. Commit authored source and publishing metadata before upload. Keep generated MP4s and credentials out of Git.
 
 | Action | Command |

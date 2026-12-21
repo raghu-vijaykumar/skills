@@ -89,7 +89,35 @@ async function accessToken(cwd, config, fetchImpl) {
   return body.access_token;
 }
 
-async function upload(plan, token, fetchImpl) {
+// Count only chunks consumed by fetch. A local read is not a YouTube receipt.
+export async function* uploadBody(stream, size, report, now = () => performance.now()) {
+  const start = now();
+  let bytes = 0;
+  const mib = n => (n / 1048576).toFixed(2);
+  function progress() {
+    const percent = Math.min(99, Math.floor(bytes * 100 / size));
+    const seconds = (now() - start) / 1000;
+    const rate = seconds > 0 ? bytes / seconds : 0;
+    const eta = rate ? Math.ceil((size - bytes) / rate) : null;
+    const remaining = eta === null ? 'estimating' : Math.floor(eta / 60) + 'm ' + eta % 60 + 's';
+    report(`YouTube upload: ${percent}% streamed | ${mib(bytes)} / ${mib(size)} MiB | ${mib(rate)} MiB/s | ETA ${remaining}`);
+  }
+  progress();
+  // Keep logs useful even if the connection stops consuming data.
+  const timer = setInterval(progress, 10000);
+  timer.unref();
+  try {
+    for await (const chunk of stream) {
+      bytes += chunk.length;
+      yield chunk;
+    }
+    if (bytes === size) report('YouTube upload: 100% streamed, waiting for YouTube confirmation');
+  } finally {
+    clearInterval(timer);
+  }
+}
+
+async function upload(plan, token, fetchImpl, report = console.error) {
   const size = fs.statSync(plan.render).size;
   const resource = {snippet: {title: plan.title, description: plan.description, tags: plan.tags, categoryId: plan.categoryId},
     status: {privacyStatus: plan.publishAt ? 'private' : 'public', selfDeclaredMadeForKids: false,
@@ -101,7 +129,7 @@ async function upload(plan, token, fetchImpl) {
   const location = init.headers.get('location');
   if (!location) throw new Error('YouTube did not return a resumable upload URL');
   const response = await fetchImpl(location, {method: 'PUT', headers: {'Content-Type': 'video/mp4', 'Content-Length': String(size)},
-    body: fs.createReadStream(plan.render), duplex: 'half'});
+    body: uploadBody(fs.createReadStream(plan.render), size, report), duplex: 'half'});
   const result = await json(response);
   if (!result.id) throw new Error('YouTube upload returned no video ID');
   return result.id;
@@ -151,7 +179,7 @@ export async function publishYoutube(item, config, options = {}, fetchImpl = fet
       manifest.renderSha256 !== await sha256(plan.render))) throw new Error('Recorded upload differs from current title, description, or render; restore the uploaded inputs before resuming');
   const sourceCommit = manifest.youtubeId ? manifest.sourceCommit : committedSource(cwd, item.dir);
   const token = await accessToken(cwd, config, fetchImpl);
-  const id = manifest.youtubeId ?? await upload(plan, token, fetchImpl);
+  const id = manifest.youtubeId ?? await upload(plan, token, fetchImpl, options.onProgress);
   if (!manifest.youtubeId) {
     Object.assign(manifest, {sourceId: path.basename(item.dir), youtubeId: id, sourceCommit,
       renderSha256: await sha256(plan.render), thumbnailSha256: await sha256(plan.thumbnail),
