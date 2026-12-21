@@ -52,7 +52,7 @@ Fill the brackets and change **No** to **Yes** for the options you want.
 
 5. **Add approved narration to the video** — Place the approved audio on the locked picture timeline, keeping requested dialogue and ambience. Preview the voiced video and check cue boundaries, speech clarity, music balance, loudness, and true peak. Keep an acceptable mix as `SKIP`; preview a needed correction and verify the exact delivered audio before marking it `FIX`. **Human review · Voiced video** — Listen and watch before graphics are added.
 
-6. **Add motion graphics and ASS overlays** — Use the voiced video's locked picture times. Add only requested, supported graphics or ASS overlays, then preview the moving composite with narration before final timeline approval.
+6. **Add motion graphics and ASS overlays** — Show the [ten compact themes](../skills/content-studio-video/edit/motion-graphics/references/themes.md) and use my selection for this video before adding graphics. Use the voiced video's locked picture times. Add only requested, supported graphics or ASS overlays, then preview the moving composite with narration before final timeline approval.
 
    - **Scene overlays** — No. [Scenes and cues]
    - **Memes** — No

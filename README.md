@@ -35,6 +35,8 @@ Both AutoCut picture modes run only on explicit request; Story rough cut is expe
 
 For a narrated vlog, approve the rendered picture edit first, then listen to and approve the complete narration audio. Add the approved voice to the video, review the voiced cut, add requested motion graphics or ASS overlays, and review the final render. For narrated animation, approve the complete audio first, build and iteratively score the visuals on its cue clock, review the full render, then apply edits and review the revised master. Written narration scripts remain internal unless requested.
 
+Preview the [ten compact motion themes](content-studio/skills/content-studio-video/edit/motion-graphics/references/themes.md) and record the creator’s selection for each new video before adding graphics.
+
 Copy the [full vlog form](content-studio/prompts/full-vlog.md) and choose **AutoCut · Long Cut** for an ordered assembly or **AutoCut · Story rough cut** for a shorter selected edit.
 
 ## Timeline and render support

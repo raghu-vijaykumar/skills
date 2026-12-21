@@ -19,6 +19,7 @@ def probe(source: Path) -> dict:
 
 
 def validate(data: dict, *, for_timeline_sidecar: bool = False) -> tuple[Path, float, list[dict], dict, bool]:
+    theme = selected_theme(data)
     source = Path(data["source"]).resolve()
     if not source.is_file():
         raise ValueError(f"Source video does not exist: {source}")
@@ -45,6 +46,15 @@ def validate(data: dict, *, for_timeline_sidecar: bool = False) -> tuple[Path, f
         if not (math.isfinite(start) and math.isfinite(end) and 0 <= start < end <= duration + 0.02):
             boundary = "timeline" if "timeline_duration_seconds" in data else "source"
             raise ValueError(f"Event {index} is outside the {boundary} duration")
+        if theme and event.get("kind") == "checklist":
+            items = event.get("items", [])
+            if not 1 <= len(items) <= 6 or not event.get("evidence") or any(
+                    not 1 <= len(str(entry.get("label", "")).strip()) <= 20
+                    or not start <= float(entry.get("at", -1)) < end for entry in items):
+                raise ValueError("Checklist needs evidence and 1–6 short, timed items")
+            continue
+        if theme and event.get("kind") == "cta" and end-start < .5 * len(event.get("beats", [1,2,3])):
+            raise ValueError("Allow at least half a second per CTA beat")
         if event.get("kind") not in {"ingredient", "ingredient_list", "leaves", "title", "cta", "effect", "location"}:
             raise ValueError(f"Event {index} has an unsupported motion-graphic kind")
         if event["kind"] == "location":
@@ -229,6 +239,84 @@ def effect_rows(event: dict, start: float, end: float, width: int, height: int) 
     return rows
 
 
+def selected_theme(data: dict) -> dict | None:
+    # Legacy cue sheets retain their exact composition. Never guess a new choice.
+    if "theme" not in data:
+        return None
+    catalog = json.loads((Path(__file__).resolve().parents[1] / "presets/themes.json").read_text(encoding="utf8"))
+    key = data["theme"]
+    if not isinstance(key, str) or key not in catalog["themes"]:
+        raise ValueError("Unknown theme. Choose a theme ID from the gallery")
+    return {**catalog["themes"][key], "scale": catalog["scale"]}
+
+
+def compact_rows(theme, event, start, end, width, height, offset, *, above_card=False):
+    """Compose small, anchored ASS cards in the sidecar's logical canvas."""
+    kind = event["kind"]
+    rows = []
+    bg, fg, accent = [ass_color(theme[key]) for key in ("background", "text", "accent")]
+    mark = fg if theme["light"] else accent
+    scale = theme["scale"] * min(height / 720, width / 800)
+    margin = round(width * .036)
+    font = "Georgia" if theme["serif"] else "Arial"
+
+    def item(layer, x, y, body, at=start):
+        if at < end:
+            rows.append(line(layer, at, end, "{" + motion(round(x), round(y), round(x-20*scale))
+                             + body))
+
+    def panel(x, y, w, h, at=start):
+        w, h = round(w * scale), round(h * scale)
+        item(0, x, y, r"\1c" + bg + r"\alpha&H18&\p1}" +
+             f"m 0 0 l {w} 0 {w} {h} 0 {h}" + r"{\p0}", at)
+        stripe = max(2, round(4*scale))
+        item(1, x, y, r"\1c" + ass_color(theme["primary"] if theme["light"] else theme["accent"])
+             + r"\p1}" + f"m 0 0 l {stripe} 0 {stripe} {h} 0 {h}" + r"{\p0}", at)
+
+    def label(x, y, text, size, color=fg, at=start, face=font):
+        item(2, x, y, r"\fn" + face + r"\b1\1c" + color + r"\fs" +
+             str(round(size*scale)) + "}" + clean(text), at)
+
+    if kind == "checklist":
+        items = event["items"]
+        x, y = width-margin-338*scale, height*.05
+        panel(x, y, 338, 24+42*len(items))
+        for i, entry in enumerate(items):
+            top = y+(12+42*i)*scale
+            at = max(start, float(entry["at"])-offset)
+            label(x+16*scale, top, "✓", 29, mark, at, "Segoe UI Symbol")
+            label(x+54*scale, top, entry["label"], 26, face="Arial")
+    elif kind == "cta":
+        beats = event.get("beats", [{"label": s, "emoji": e} for s, e in
+                                    zip(("Like", "Share", "Subscribe"), ("👍", "↗", "🔔"))])
+        x, y = (width-240*len(beats)*scale)/2, height*.93-76*scale
+        # A concurrent place label occupies the bottom safe area.
+        if above_card:
+            y -= 105 * scale
+        for i, beat in enumerate(beats):
+            at = max(start, float(event["start"])-offset+i*.5)
+            left = x+i*240*scale
+            panel(left, y, 228, 76, at)
+            label(left+17*scale, y+19*scale, beat["emoji"], 34, mark, at, "Segoe UI Emoji")
+            label(left+64*scale, y+21*scale, beat["label"], 30, fg, at, "Arial")
+    else:
+        x, y = margin, height*.93-88*scale
+        panel(x, y, 510, 88)
+        if kind == "location":
+            # Vector pin scales with the card and needs no symbol font.
+            pct = round(scale*100)
+            item(1, x+18*scale, y+22*scale, r"\1c" + mark + f"\\fscx{pct}\\fscy{pct}\\p1}}" +
+                 "m 15 0 b 36 0 34 22 15 44 b -4 22 -6 0 15 0 m 15 9 b 7 9 7 21 15 21 b 23 21 23 9 15 9" + r"{\p0}")
+        left = x+(64 if kind == "location" else 20)*scale
+        if event.get("kannada"):
+            label(left, y+5*scale, event["label"], 32)
+            label(left, y+45*scale, event["kannada"], 27, mark, face="Nirmala UI")
+        else:
+            label(left, y+24*scale, event["label"], min(38, 730/max(1, len(event["label"]))))
+    return rows
+
+
+
 def ass(data: dict, offset: float = 0, length: float | None = None,
         canvas: tuple[int, int] = (1920, 1080)) -> str:
     width, height = canvas
@@ -245,6 +333,7 @@ Style: Default,Arial,48,&H00F7F4ED,&H00F7F4ED,&H00000000,&H00000000,1,0,0,0,100,
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"""
+    theme = selected_theme(data)
     rows = [header]
     for index, event in enumerate(data["events"], 1):
         start, end = float(event["start"]) - offset, float(event["end"]) - offset
@@ -254,7 +343,16 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"
         if end - start < 0.1:
             continue
         if event["kind"] == "effect":
+            if theme:
+                event = {"color": theme["primary"], "accent": theme["accent"], **event}
             rows.extend(effect_rows(event, start, end, width, height))
+        elif theme and event["kind"] in {"location", "title", "checklist", "cta"}:
+            above_card = event["kind"] == "cta" and any(
+                other["kind"] in {"title", "location"}
+                and float(other["start"]) - offset < end and float(other["end"]) - offset > start
+                for other in data["events"])
+            rows.extend(compact_rows(theme, event, start, end, width, height, offset,
+                                     above_card=above_card))
         elif event["kind"] == "location":
             # One compact lower third follows a place arrival without hiding the scene.
             x, y = round(width * .035), round(height * .79)

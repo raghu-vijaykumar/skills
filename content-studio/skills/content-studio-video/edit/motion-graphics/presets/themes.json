@@ -1,0 +1,105 @@
+{
+  "scale": 0.74,
+  "themes": {
+    "midnight-luxe": {
+      "name": "Midnight Luxe",
+      "primary": "#14213D",
+      "accent": "#F5C451",
+      "background": "#0B1324",
+      "text": "#FFFFFF",
+      "light": false,
+      "serif": true,
+      "radius": 10
+    },
+    "ocean-breeze": {
+      "name": "Ocean Breeze",
+      "primary": "#0077B6",
+      "accent": "#00D4D8",
+      "background": "#06283D",
+      "text": "#F4FFFF",
+      "light": false,
+      "serif": false,
+      "radius": 23
+    },
+    "sunset-escape": {
+      "name": "Sunset Escape",
+      "primary": "#FF6B35",
+      "accent": "#FFD166",
+      "background": "#251B37",
+      "text": "#FFF8F0",
+      "light": false,
+      "serif": false,
+      "radius": 12
+    },
+    "nordic-minimal": {
+      "name": "Nordic Minimal",
+      "primary": "#202124",
+      "accent": "#8DB89A",
+      "background": "#F5F5F2",
+      "text": "#171717",
+      "light": true,
+      "serif": false,
+      "radius": 2
+    },
+    "emerald-luxury": {
+      "name": "Emerald Luxury",
+      "primary": "#064E3B",
+      "accent": "#D4AF37",
+      "background": "#082D26",
+      "text": "#FFFDF5",
+      "light": false,
+      "serif": true,
+      "radius": 5
+    },
+    "electric-violet": {
+      "name": "Electric Violet",
+      "primary": "#7C3AED",
+      "accent": "#F472B6",
+      "background": "#170F2E",
+      "text": "#FFFFFF",
+      "light": false,
+      "serif": false,
+      "radius": 22
+    },
+    "desert-sand": {
+      "name": "Desert Sand",
+      "primary": "#A66A43",
+      "accent": "#E9C46A",
+      "background": "#31251D",
+      "text": "#FFF3DF",
+      "light": false,
+      "serif": true,
+      "radius": 14
+    },
+    "glass-modern": {
+      "name": "Glass Modern",
+      "primary": "#FFFFFF",
+      "accent": "#45E5DB",
+      "background": "#101820",
+      "text": "#FFFFFF",
+      "light": false,
+      "serif": false,
+      "radius": 20
+    },
+    "cinematic-red": {
+      "name": "Cinematic Red",
+      "primary": "#E63946",
+      "accent": "#FFFFFF",
+      "background": "#121212",
+      "text": "#FFFFFF",
+      "light": false,
+      "serif": false,
+      "radius": 1
+    },
+    "pastel-journey": {
+      "name": "Pastel Journey",
+      "primary": "#F4A6B8",
+      "accent": "#91D5E5",
+      "background": "#FFF6F0",
+      "text": "#30343F",
+      "light": true,
+      "serif": false,
+      "radius": 30
+    }
+  }
+}

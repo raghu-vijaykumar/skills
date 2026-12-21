@@ -5,6 +5,10 @@ description: Add reusable timed motion graphics and transition effects to an edi
 
 # Motion graphics and vlog effects
 
+## Theme selection for each new video
+
+Show the [ten compact motion themes](references/themes.md) over the same short sample during planning. Ask the creator to choose a theme by name or number, or skip graphics. Wait for their choice before adding graphics. Record it for this video only. Keep the selected theme across place names, titles, route maps, checklists, calls to action and other text. Review the actual compact composite at phone size. Preserve existing edits and already stated choices.
+
 For a user request to recreate the rising place-name edit from the Enrique Beli reel, use the native [text-behind-subject preset](references/text-behind-subject.md). It generates a moving person/foreground matte locally and composes the title on the approved delivery timeline; CapCut is not required. One or several shots can each receive a cue. Inspect the moving matte and exact composite before final approval.
 
 Before changing the draft, complete the mandatory human-reviewed precheck in `content-studio-workflow` and follow its approved step checklist.
@@ -38,7 +42,7 @@ For cooking videos, the same JSON cue sheet supports:
 - `ingredient`: label, action, and brief visual or audio evidence for a cooking beat.
 - `cta`: 1–3 labeled emoji `beats`; the default is 👍 LIKE, 📤 SHARE, 🔔 SUBSCRIBE. Keep this reusable in the cue data and place it near a natural ending beat.
 
-Keep overlays away from hands, food, faces, and existing text. Use short, staggered entrances and a brief scale bounce for kinetic typography. The renderer uses cream recipe cards, teal type, coral details, and yellow accents from the Out of Office Mode intro. Sample frames around each cue and review the moving overlays, not just their end states.
+Keep overlays away from hands, food, faces, and existing text. Use short, staggered entrances and a brief scale bounce for kinetic typography. Legacy cooking cues use cream recipe cards, teal type, coral details, and yellow accents from the Out of Office Mode intro. Sample frames around each cue and review the moving overlays, not just their end states.
 
 Use `python scripts/overlay.py validate <cues.json>` to check timing and source color metadata. `python scripts/overlay.py sidecar <cues.json> --output <source-basename.ass>` creates the motion graphics without touching the source video. Prefer the sidecar for a Dolby Vision source so the original bitstream and its RPU remain intact. Load it over the original in a player or editor that supports ASS.
 
@@ -63,7 +67,7 @@ python content-studio/skills/content-studio-video/edit/motion-graphics/scripts/p
 
 Validate a proposed cue list using `--cues /path/to/cues.json`. Cue events need `type`, `at` (seconds) and visual/audio `evidence` for factual labels; the renderer must separately verify support for the selected type. Place graphics away from faces, food, hands, landmarks and other important actions. Use bilingual English/Kannada text when requested, but have the user review spelling and pronunciation. Show a short representative preview of each motion type before final render. Avoid repetitive CTAs and do not add unsupported prices, locations, quantities or timestamps.
 
-In a user-facing prompt, `motion_graphics: {"category":"travel","preset":"travel-cinematic","intensity":"subtle"}` is sufficient. The agent owns selection, cue timing, evidence checks, review and renderer compatibility.
+In a user-facing prompt, `motion_graphics: {"category":"travel","preset":"travel-cinematic","intensity":"subtle"}` is sufficient. The creator chooses the theme. The agent owns cue timing, evidence checks, review and renderer compatibility.
 
 ## Reusable transparent 4K CTA
 

@@ -2,6 +2,12 @@
   "schema_version": 1,
   "methods": [
     {
+      "id": "themes",
+      "script": "scripts/themes.py",
+      "status": "supported",
+      "review": "Show ten compact themes over a common short sample. Record the creator's choice for this video before authoring graphics."
+    },
+    {
       "id": "presets",
       "script": "scripts/presets.py",
       "status": "supported",
