@@ -46,7 +46,7 @@ out-of-office/
         content/video.yaml  video.tsx  source-provenance.json  ... authored source
   shorts/2026-02-17 - Title [VIDEOID]/    published shorts
   drafts/Ahara mela/                      work in progress
-        original/            raw camera files (auto-migrated from the draft root)
+        original/            camera files if already nested, otherwise use the draft root
         .content-studio/     internal working files
               processed-clips/<clip>/  analysis, enhanced voice, cuts, final.mp4
               analysis/duplicates/     quarantined duplicates and review
@@ -240,7 +240,13 @@ python scripts/content.py preprocess --channel out-of-office --draft dubai-abudh
 python scripts/content.py preprocess --folder "C:\path\to\clips" --utc-offset +00:00
 ```
 
-`--folder` adopts the canonical draft layout: it moves camera clips into
+For manual editing, use the source skill's `prepare_clips.py --folder <folder>`.
+It numbers the originals in their existing folder for Kdenlive, writes
+`.content-studio/_timeline.csv` and keeps review evidence under
+`.content-studio/analysis/`. Flat handoffs record `.content-studio/in-place-sources`
+so later layout setup preserves imported paths.
+
+The legacy rendering command `content.py preprocess --folder` on an unmarked draft adopts the canonical draft layout: it moves camera clips into
 `original/`, writes `_timeline.csv` under `.content-studio/`, quarantines
 duplicates under `.content-studio/analysis/duplicates/`, and defaults output to
 `.content-studio/processed-clips/`. It does not require a channel config.
@@ -248,17 +254,16 @@ Use `--clip FILE` to process one clip from that folder. `--folder`, `--draft`, a
 `--path` are mutually exclusive.
 
 `order` writes an eight-column `.content-studio/_timeline.csv` and prefixes
-`original/` camera names with capture-order numbers. It keeps old timeline
+camera names in the active source folder with capture-order numbers. It keeps old timeline
 timestamps, including estimated ones, when a new clip appears; newly added files
 trigger a renumber before preprocessing or draft joining. The `--dry-run` flag
 previews renames without changing files. If the camera timezone cannot be
 inferred from prior timeline rows or metadata, pass `--utc-offset +04:00` (or the
 location's actual offset) to `order`, `preprocess`, or `edit join`. Only
-`original/` camera filenames change; video bytes are not edited.
+camera filenames change; video bytes are not edited.
 
-Preprocessing migrates a legacy draft first: root clips move into `original/`,
-`processed-clips/` moves under `.content-studio/`, `video.mp4` becomes
-`video.mp4` becomes `<id>-final.mp4`, `video/` and `rough-cut/` move under `.content-studio/`,
+Legacy rendering migrates an unmarked draft first: root clips move into `original/`,
+`processed-clips/` moves under `.content-studio/`, `video.mp4` becomes `<id>-final.mp4`, `video/` and `rough-cut/` move under `.content-studio/`,
 `audio-mastered/` becomes `.content-studio/audio/`, and a legacy preprocess join becomes
 `<id>-preprocessed.mp4`. Existing files are
 never overwritten; collisions keep both names.

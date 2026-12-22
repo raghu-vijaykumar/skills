@@ -27,7 +27,7 @@ Before any production edit, run the [workflow precheck](content-studio/skills/co
 
 | Starting point | Next step |
 | --- | --- |
-| Raw camera folder | Order and diagnose originals, then hand them to the user for a manual edit. On explicit AutoCut request, choose [Long Cut](content-studio/skills/content-studio-video/edit/long-cut/SKILL.md) for all usable footage in order or [Story rough cut](content-studio/skills/content-studio-video/edit/autocut/SKILL.md) for shorter selection. Preserve source media. |
+| Raw camera folder | Number and diagnose originals in place. Import that same folder directly into Kdenlive without a second set of clips. On explicit AutoCut request, choose [Long Cut](content-studio/skills/content-studio-video/edit/long-cut/SKILL.md) for all usable footage in order or [Story rough cut](content-studio/skills/content-studio-video/edit/autocut/SKILL.md) for shorter selection. Preserve source media. |
 | Supplied edited render | Inspect the actual edit, plan requested audio, picture, or graphics work, and review the final output. |
 | Code-driven idea | Build all scenes, then [review the full cut](content-studio/skills/content-studio-workflow/references/planning.md#first-full-cut) with narration before detailed visual fixes. Recheck the revised master. |
 

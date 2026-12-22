@@ -1,6 +1,6 @@
 # Source preprocessing capability matrix
 
-Order and diagnose camera originals for manual editing. The committed report is the
+Number and diagnose originals in their existing folder for direct Kdenlive import. No second media set is created. The committed report is the
 actual analysis output for a synthetic clip, with absolute scratch paths removed.
 
 **Status:** `Supported` means the skill manifest provides a runnable script. `Unsupported` means the manifest declares no script and this document makes no capability claim. **Delivery timeline:** `Yes` means the single-render delivery timeline consumes an equivalent operation; `Specialist only` means use this skill with a bounded preview and carry the approved result forward; `No` means unsupported or intentionally outside the one-render route. Previews are synthetic and illustrative, not delivery masters.

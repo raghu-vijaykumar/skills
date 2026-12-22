@@ -48,6 +48,8 @@ def analysis_folder(root: Path, name: str) -> Path:
 
 def camera_files(draft: Path) -> list[Path]:
     root = draftlayout.camera_root(draft)
+    if root == draft:
+        return sorted(draftlayout.root_cameras(draft), key=lambda p: p.name.casefold())
     return sorted((p for p in root.iterdir() if p.is_file()
                    and p.suffix.lower() in VIDEO_EXTENSIONS
                    and p.name.lower() != "video.mp4"), key=lambda p: p.name.casefold())
@@ -290,6 +292,8 @@ def run(cfg: dict, args, log) -> int:
         draft = channel_root(cfg, slug) / "drafts" / args.draft
         if not draft.is_dir():
             raise OrderError(f"draft not found: {draft}")
+        # Standalone ingest must preserve the same editor paths as prepare-clips.
+        draftlayout.prepare_source_root(draft, dry_run=args.dry_run)
         rows = ensure_current(draft, log, utc_offset=args.utc_offset,
                               refresh=args.refresh, dry_run=args.dry_run)
         log(f"{draft.name}: order {'previewed' if args.dry_run else 'current'} ({len(rows)} clips)")

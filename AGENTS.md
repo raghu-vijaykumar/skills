@@ -62,7 +62,7 @@ plan; publishing still needs its separate explicit authorization.
 
 ```text
 drafts/<id>/
-  original/
+  original/                         # if already nested, otherwise use the draft root
   .content-studio/
     _timeline.csv
     processed-clips/
@@ -86,7 +86,9 @@ drafts/<id>/
   draft.json
 ```
 
-For a raw video folder, order and diagnose originals, then stop for the user's
+For a raw video folder, number and diagnose originals in their existing folder.
+Use that folder directly for Kdenlive import without creating a second media
+folder, copies or links. Preserve existing project paths and stop for the user's
 manual edit. Permanent source changes remain proposed timeline decisions;
 source-prep does not export enhanced full-length clips. AutoCut is experimental
 and explicit-request-only. After the user supplies a rendered edit, plan voice,

@@ -4,7 +4,7 @@ A draft keeps source footage, internal working files, review media, and final
 deliverables in predictable places:
 
     drafts/<draft>/
-      original/                    raw camera files
+      original/                    when nested, otherwise clips stay at root
       .content-studio/             internal working files
         processed-clips/<clip>/    per-clip analysis and exports
         analysis/duplicates/       quarantined duplicates
@@ -20,9 +20,7 @@ deliverables in predictable places:
       lifecycle-checklist.json     lifecycle evidence
       draft.json                   draft record and receipts
 
-Older drafts kept camera files, video/, and rough-cut/ at the draft root. The
-migration below moves those files into the canonical layout without deleting
-source footage.
+Legacy migration is disabled for in-place handoffs to preserve editor paths.
 """
 
 from __future__ import annotations
@@ -121,6 +119,7 @@ def music_path(draft: Path) -> Path:
 
 def deliverable_names(draft: Path) -> set[str]:
     return {
+        f"{draft.name}-manual-edit.mp4",
         rough_cut_path(draft).name,
         preprocessed_path(draft).name,
         final_path(draft).name,
@@ -157,14 +156,49 @@ def record_path(draft: Path) -> Path:
     return draft / "draft.json"
 
 
+def in_place_marker(draft: Path) -> Path:
+    return internal_dir(draft) / "in-place-sources"
+
+
+def root_cameras(draft: Path) -> list[Path]:
+    """Exclude named deliverables before hashing, quarantining or numbering."""
+    reserved = {name.casefold() for name in deliverable_names(draft)}
+    return [p for p in draft.iterdir() if p.is_file() and p.suffix.lower() in VIDEO_EXTENSIONS
+            and p.name.casefold() not in reserved]
+
+
+def has_camera_media(folder: Path) -> bool:
+    return folder.is_dir() and any(
+        p.is_file() and p.suffix.lower() in VIDEO_EXTENSIONS for p in folder.iterdir())
+
+
+def prepare_source_root(draft: Path, *, dry_run: bool = False) -> Path:
+    """Choose one existing import location without relocating camera media."""
+    flat = root_cameras(draft)
+    if has_camera_media(original_dir(draft)) and (flat or in_place_marker(draft).is_file()):
+        raise ValueError("Camera location conflict: review draft root and original/ before ordering")
+    if flat and not dry_run:
+        # Later draft migration must never break the paths imported by Kdenlive.
+        internal_dir(draft).mkdir(parents=True, exist_ok=True)
+        in_place_marker(draft).touch(exist_ok=True)
+    return camera_root(draft)
+
+
 def camera_root(draft: Path) -> Path:
-    """Camera files live in original/ once the layout exists."""
+    """Keep an approved flat handoff stable even if later tools create original/."""
+    if in_place_marker(draft).is_file():
+        return draft
     root = original_dir(draft)
-    return root if root.is_dir() else draft
+    # Preview ordering against the same source set as a real handoff.
+    if root.is_dir() and (has_camera_media(root) or not root_cameras(draft)):
+        return root
+    return draft
 
 
 def ensure_layout(draft: Path) -> None:
-    for folder in (original_dir(draft), internal_dir(draft), processed_dir(draft),
+    if not in_place_marker(draft).is_file():
+        original_dir(draft).mkdir(parents=True, exist_ok=True)
+    for folder in (internal_dir(draft), processed_dir(draft),
                    rough_cut_dir(draft), audio_dir(draft), scratch_dir(draft)):
         folder.mkdir(parents=True, exist_ok=True)
 
@@ -232,7 +266,7 @@ def merge_tree(source: Path, target: Path, log) -> None:
 
 def migrate(draft: Path, log=print) -> list[str]:
     """Move a legacy draft into the canonical layout. Idempotent."""
-    if not draft.is_dir():
+    if not draft.is_dir() or in_place_marker(draft).is_file():
         return []
     ensure_layout(draft)
     moves: list[str] = []

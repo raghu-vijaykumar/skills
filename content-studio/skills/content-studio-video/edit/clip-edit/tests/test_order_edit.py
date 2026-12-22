@@ -18,6 +18,35 @@ import preprocess
 
 
 class LayoutTest(unittest.TestCase):
+    def test_in_place_handoff_survives_later_layout_setup(self):
+        with tempfile.TemporaryDirectory() as folder:
+            draft = Path(folder)
+            source = draft / "001 - IMG_1234.MOV"
+            source.write_bytes(b"original")
+            draftlayout.ensure_layout(draft)  # Draft setup may leave an empty original/.
+            self.assertEqual(draftlayout.prepare_source_root(draft, dry_run=True), draft)
+            self.assertFalse(draftlayout.in_place_marker(draft).exists())
+            self.assertEqual(draftlayout.prepare_source_root(draft), draft)
+            draftlayout.ensure_layout(draft)
+            draftlayout.migrate(draft)
+            self.assertEqual(ordering.camera_files(draft), [source])
+
+    def test_nested_handoff_and_mixed_locations(self):
+        with tempfile.TemporaryDirectory() as folder:
+            draft = Path(folder)
+            nested = draft / "original"
+            nested.mkdir()
+            camera = nested / "take.mov"
+            camera.write_bytes(b"camera")
+            self.assertEqual(draftlayout.prepare_source_root(draft), nested)
+            self.assertEqual(ordering.camera_files(draft), [camera])
+            extra = draft / "extra.mov"
+            extra.write_bytes(b"extra")
+            with self.assertRaisesRegex(ValueError, "location conflict"):
+                draftlayout.prepare_source_root(draft)
+            self.assertEqual(set(draft.rglob("*.mov")), {camera, extra})
+
+
     def test_legacy_draft_migrates_to_nested_layout(self):
         with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as scratch:
             draft = Path(scratch) / "out-of-office" / "drafts" / "trip"

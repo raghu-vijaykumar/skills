@@ -114,7 +114,7 @@ def source_files(args, duplicates: dict | None = None, log=None,
                     log(f"{args.clip}: quarantined duplicate; using {matched[0].name}")
         sources = matched
     if not sources:
-        raise ProcessingError("no matching camera clips in original/")
+        raise ProcessingError("no matching camera clips in the source folder")
     return sources, Path(args.out).expanduser().resolve() if args.out else draftlayout.processed_dir(draft)
 
 
@@ -1234,11 +1234,14 @@ def run(cfg: dict, args, log) -> int:
                 draft = channel_root(cfg, slug) / "drafts" / args.draft
                 if not draft.is_dir():
                     raise ProcessingError(f"draft not found: {draft}")
-            # Adopt the canonical draft layout before scanning so originals,
-            # internal working files, and deliverables never share the root.
-            draftlayout.ensure_layout(draft)
-            for moved in draftlayout.migrate(draft, log):
-                log(f"preprocess: layout {moved}")
+            if getattr(args, "analysis_only", False):
+                # The source folder itself is the editor's bin. Only names change.
+                root = draftlayout.prepare_source_root(draft)
+                log(f"Kdenlive import folder: {root}")
+            else:
+                draftlayout.ensure_layout(draft)
+                for moved in draftlayout.migrate(draft, log):
+                    log(f"preprocess: layout {moved}")
             # Quarantine content duplicates first so numbering and analysis
             # exclude files that should never reach the edit.
             duplicates = dedupe.scan(draft, log)

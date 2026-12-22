@@ -235,7 +235,7 @@ def draft_sources(draft: Path, log, utc_offset: str | None = None) -> list[tuple
     for moved in draftlayout.migrate(draft, log):
         log(f"layout: {moved}")
     rows = ordering.ensure_current(draft, log, utc_offset=utc_offset)
-    originals = draftlayout.original_dir(draft)
+    originals = draftlayout.camera_root(draft)
     result = []
     for row in rows:
         source = originals / row["new_name"]
@@ -585,7 +585,7 @@ def draft_join_timeline(draft: Path, sources: list[tuple[Path, Path | None]],
                         master: Path) -> Path:
     """Describe how each ordered draft clip contributes to the joined master."""
     processed = draftlayout.processed_dir(draft)
-    originals = draftlayout.original_dir(draft)
+    originals = draftlayout.camera_root(draft)
     entries = []
     cursor = 0.0
     for index, (source, sidecar) in enumerate(sources, 1):

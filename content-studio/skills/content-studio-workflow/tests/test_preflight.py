@@ -163,6 +163,8 @@ class PreflightTest(unittest.TestCase):
             self.assertEqual(initial["stage"], "source-prep")
             self.assertEqual(len(initial["steps"]), 4)
             self.assertIn("analysis-only", initial["steps"][2]["route"])
+            self.assertIn("in place", initial["steps"][2]["route"])
+            self.assertIn("no import copies", initial["steps"][2]["acceptance"])
             self.assertIn("no permanent", initial["steps"][2]["acceptance"])
             self.assertIn("manual edit", initial["steps"][3]["route"])
             self.assertEqual(call("review"), 0)

@@ -1,5 +1,6 @@
 """Verify the raw-folder default stops at an individual-clip handoff."""
 
+import csv
 import json
 import shutil
 import subprocess
@@ -26,13 +27,32 @@ class PrepareClipsTest(unittest.TestCase):
                     "-c:v", "mpeg4", "-c:a", "aac", "-shortest", str(source)],
                     capture_output=True, text=True)
                 self.assertEqual(made.returncode, 0, made.stderr[-400:])
+            # File identity distinguishes an in-place rename from a copied import bin.
+            originals = {f.name: (f.stat().st_ino, f.read_bytes()) for f in folder.glob("*.mp4")}
+            manual = folder / f"{folder.name}-manual-edit.mp4"
+            manual.write_bytes(b"existing export")
             # Synthetic media is safe to process without a production approval.
             result = subprocess.run([sys.executable, str(SCRIPT), "--folder", str(folder),
                                      "--utc-offset", "+00:00", "--denoise", "off",
                                      "--speech-gain", "off", "--no-auto-tune"],
                                     capture_output=True, text=True, timeout=120)
             self.assertEqual(result.returncode, 0, (result.stdout + result.stderr)[-1400:])
-            self.assertEqual(len(list((folder / "original").glob("*.mp4"))), 2)
+            def check_import():
+                with (folder / ".content-studio" / "_timeline.csv").open(newline="") as fh:
+                    rows = list(csv.DictReader(fh))
+                self.assertEqual({r["original_name"] for r in rows}, set(originals))
+                self.assertEqual(len(rows), 2)
+                self.assertFalse((folder / "original").exists())
+                self.assertFalse((folder / "Kdenlive-Import").exists())
+                self.assertEqual(manual.read_bytes(), b"existing export")
+                self.assertEqual(sum(p.is_file() for p in folder.rglob("*.mp4")), 3)
+                for index, row in enumerate(rows, 1):
+                    path = folder / row["new_name"]
+                    self.assertEqual(path.name, f"{index:03d} - {row['original_name']}")
+                    self.assertEqual((path.stat().st_ino, path.read_bytes()), originals[row["original_name"]])
+                    self.assertEqual(path.stat().st_nlink, 1)
+
+            check_import()
             self.assertTrue((folder / ".content-studio" / "_timeline.csv").is_file())
             review = folder / ".content-studio" / "analysis" / "source-review"
             reports = list(review.rglob("report.json"))
@@ -50,6 +70,7 @@ class PrepareClipsTest(unittest.TestCase):
                                        "--utc-offset", "+00:00"],
                                       capture_output=True, text=True, timeout=120)
             self.assertEqual(repeated.returncode, 0, repeated.stderr[-500:])
+            check_import()
             self.assertIn("# reviewed", chosen.read_text(encoding="utf-8"))
             self.assertFalse([item for item in review.rglob("*.mp4") if item.is_file()])
             self.assertFalse(list((folder / ".content-studio" / "processed-clips").rglob("processed.*")))
