@@ -49,6 +49,10 @@ class ScriptReviewTests(unittest.TestCase):
         card["creator_context"] = "The creator liked both locations."
         card["language_plan"] = "Conversational English with original place names."
         card["strongest_chapter"] = "opening"
+        for row, adds in zip(card["cue_value"], [
+                "Sets up the mystery of the visit", "Explains why the route changed",
+                "Contrasts two techniques", "Pays off the original question"]):
+            row.update(kind="story", adds=adds)
         for chapter in card["chapters"]:
             chapter.update(viewer_question="What will this place reveal?",
                            new_information="A verified craft fact advances the visit.",
@@ -85,6 +89,24 @@ class ScriptReviewTests(unittest.TestCase):
         self.assertEqual(report["status"], "pass")
         self.assertEqual(report["average"], 4.6)
         self.assertEqual(report["cue_count"], 4)
+
+    def test_high_average_cannot_hide_filler_or_missing_cue_review(self):
+        for patch in ({"kind": "visible_action"}, {"adds": ""}, {"adds": "Reviewed picture beat"},
+                      {"adds": "What will we discover here?"}, {"kind": "pending"}):
+            card = self.reviewed()
+            card["cue_value"][0].update(patch)
+            self.assertEqual(self.audit(card)["status"], "fail")
+        card = self.reviewed()
+        card["cue_value"].pop()
+        self.assertEqual(self.audit(card)["status"], "fail")
+
+    def test_external_claim_needs_a_source_for_that_cue(self):
+        for kind in ("fact", "folklore"):
+            card = self.reviewed()
+            card["cue_value"][1]["kind"] = kind
+            self.assertEqual(self.audit(card)["status"], "fail")
+            card["chapters"][0]["research_sources"][0]["cue_ids"].append("b")
+            self.assertEqual(self.audit(card)["status"], "pass")
 
     def test_low_score_and_unresolved_issue_stop_synthesis(self):
         card = self.reviewed()
@@ -213,7 +235,7 @@ class ScriptReviewTests(unittest.TestCase):
             card = json.loads(card_path.read_text(encoding="utf-8"))
             complete = self.reviewed()
             for field in ("creator_context", "language_plan", "strongest_chapter",
-                          "chapters", "ratings"):
+                          "chapters", "ratings", "cue_value"):
                 card[field] = complete[field]
             card_path.write_text(json.dumps(card), encoding="utf-8")
             subprocess.run([sys.executable, str(SCRIPTS / "script_review.py"),

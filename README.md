@@ -23,6 +23,8 @@ The installer discovers canonical nested skills. A project can pin a tested pack
 
 ## Production workflow
 
+For all narrated videos, [review each sentence for what it adds](content-studio/skills/content-studio-video/review/critique/references/narration-scoring.md#what-does-the-viewer-gain-from-this-line). Give viewers context, knowledge or a human story. Leave self-explanatory shots room to breathe.
+
 Before any production edit, run the [workflow precheck](content-studio/skills/content-studio-workflow/SKILL.md). Review its exact methods, commands, estimates, outputs, fallbacks, and criteria, then approve the current plan. Record checklist evidence and review the delivered result. A changed plan needs fresh approval; publication needs separate authorization.
 
 | Starting point | Next step |

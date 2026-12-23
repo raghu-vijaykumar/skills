@@ -17,6 +17,29 @@ spec.loader.exec_module(gate)
 
 
 class NarrativeGateTests(unittest.TestCase):
+    def test_single_visible_action_in_english_or_kannada(self):
+        for line in ("I'm waving my hand.", "We are standing in the queue.",
+                     "ನಾನು ಕೈ ಬೀಸ್ತಾ ಇದ್ದೀನಿ.", "ನಾವು ಕ್ಯೂನಲ್ಲಿ ನಿಂತಿದ್ದೀವಿ."):
+            result = gate.audit({"segments": [{"text": line}]}, {})
+            self.assertIn("visible_action_only", {f["kind"] for f in result["findings"]}, line)
+        # A gesture can have a narrative consequence.
+        self.assertEqual(gate.audit({"segments": [
+            {"text": "I’m waving because this is the last bus home."}]}, {})["status"], "pass")
+
+    def test_itinerary_requires_spoken_stops_and_purposes_in_opening(self):
+        for opening in ("We planned to visit three places.",
+                        "ನಾವು ಮೂರು ಕಡೆ ಹೋಗಿ ಬರೋಣ ಅಂತ ಪ್ಲಾನ್ ಮಾಡಿದ್ವಿ."):
+            self.assertEqual(gate.audit({"segments": [{"text": opening}]}, {})["findings"][0]["kind"],
+                             "count_only_opening")
+        context = {"opening_stops": [{"name": "ತಲಕಾಡ", "purpose": "ಕಾವೇರಿ"},
+                                     {"name": "Hill", "purpose": "shrine"}]}
+        script = {"segments": [{"text": "We planned two stops.", "notes": "Hill shrine"},
+                               {"text": "ತಲಕಾಡಲ್ಲಿ ಕಾವೇರಿ ದಡಕ್ಕೆ."},
+                               {"text": "Next, Hill."}, {"text": "Hill shrine"}]}
+        self.assertEqual(gate.audit(script, context)["findings"][0]["kind"], "missing_stop_purpose")
+        script["segments"][2]["text"] = "Next, the shrine on Hill."
+        self.assertEqual(gate.audit(script, context)["status"], "pass")
+
     def test_creator_correction_flags_old_show_narration(self):
         script = {"segments": [
             {"id": "s1", "chapter": "show", "text": "Fast Live wasn't our favourite stop."},

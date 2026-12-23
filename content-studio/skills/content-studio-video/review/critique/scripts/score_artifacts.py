@@ -14,7 +14,8 @@ SCENE_3D_AXES = json.loads((Path(__file__).resolve().parents[1] /
 
 ARTIFACT_AXES = {
     "script": ("factual_accuracy", "hook", "rehooks", "clarity", "variety", "payoff"),
-    "script_beat": ("clarity", "story_progress", "cadence"),
+    # Even a clear, well-paced beat must teach or advance a human story.
+    "script_beat": ("clarity", "story_progress", "added_value", "cadence"),
     "storyboard": ("cue_design", "visible_causality", "framing", "visual_variety"),
     "hero": ("form", "material", "staging"),
     "animation": ("mechanics", "timing", "continuity", "motion_readability"),
@@ -65,7 +66,7 @@ def assess_item(item):
     below = [
         axis for axis, rating in ratings.items()
         if rating["score"] < (PRODUCTION_MINIMUM if scene_review else
-                              4 if axis in ("factual_accuracy", "text_accuracy") else 3)
+                              4 if axis in ("factual_accuracy", "text_accuracy", "added_value") else 3)
     ]
     status = "revise" if below or blockers else "ready_for_review"
     if status == "revise" and not has_text(item.get("retest")):

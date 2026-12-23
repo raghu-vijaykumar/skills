@@ -24,6 +24,7 @@ AXES = ("creator_truth", "story_progress", "added_value", "variety",
         "scene_fit", "natural_language")
 CHAPTER_FIELDS = ("viewer_question", "new_information",
                   "experience_or_mechanism", "payoff", "evidence")
+VALUE_KINDS = {"fact", "folklore", "experience", "story", "humour", "explanation", "advice"}
 
 
 def sha256(path: Path) -> str:
@@ -66,6 +67,8 @@ def prepare(script: dict, script_hash: str, scene_hash: str,
         "creator_context": "",
         "language_plan": "",
         "strongest_chapter": "",
+        "cue_value": [{"id": str(cue["id"]), "kind": "", "adds": ""}
+                      for cue in script["segments"]],
         "chapters": chapters,
         "ratings": {axis: {"score": None, "evidence": "", "cue_ids": []}
                     for axis in AXES},
@@ -116,6 +119,7 @@ def audit(script: dict, scene: dict, screen: dict, review: dict, *,
         errors.append("scorecard needs chapter reviews")
         chapters = []
     flattened = []
+    sourced_ids = set()
     names = []
     for index, chapter in enumerate(chapters):
         if not isinstance(chapter, dict):
@@ -163,6 +167,30 @@ def audit(script: dict, scene: dict, screen: dict, review: dict, *,
             if not isinstance(linked_cues, list) or not linked_cues or any(
                     cue_id not in ids for cue_id in linked_cues):
                 errors.append(f"{name}: research source must cite chapter cue IDs")
+            elif outcome == "sourced":
+                sourced_ids.update(str(cue_id) for cue_id in linked_cues)
+    # Chapter averages hide single throwaway lines. Require an explicit
+    # contribution per cue, including in languages the phrase screen misses.
+    rows = review.get("cue_value")
+    if (not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows)
+            or [row.get("id") for row in rows] != cue_ids):
+        errors.append("cue_value must cover every cue once in script order")
+    else:
+        seen = set()
+        visible = {str(item.get("id")): str(item.get("visual_description", ""))
+                   for item in scene.get("cues", []) if isinstance(item, dict)}
+        for row, cue in zip(rows, segments):
+            key, kind, adds = row["id"], row.get("kind"), row.get("adds")
+            if not isinstance(kind, str) or kind not in VALUE_KINDS:
+                errors.append(f"{key}: rewrite or omit a cue without a viewer benefit")
+            elif kind in ("fact", "folklore") and key not in sourced_ids:
+                errors.append(f"{key}: link the fact or folklore to a chapter source")
+            note = " ".join(adds.casefold().split()) if isinstance(adds, str) else ""
+            copies = (" ".join(value.casefold().split())
+                      for value in (str(cue.get("text", "")), visible.get(key, "")))
+            if not note or note in seen or note in copies:
+                errors.append(f"{key}: explain what this line adds beyond the picture")
+            seen.add(note)
     if flattened != cue_ids:
         errors.append("chapters must cover every cue once in script order")
     if len(names) != len(set(names)):

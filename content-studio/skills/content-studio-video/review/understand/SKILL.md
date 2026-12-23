@@ -4,6 +4,8 @@ description: Analyze sparse frames from an approved vlog edit, combine verified 
 ---
 # Content Studio Understand
 
+Apply the [per-sentence and opening checks](references/voiceover.md#before-drafting-and-before-synthesis) to every script and revision. Record confirmed destinations and visit purposes in `opening_stops` for multi-stop trips. Review every `cue_value` before synthesis. Remove any sentence that only describes a visible action, even when the chapter score passes.
+
 Before changing production material, complete the mandatory human-reviewed precheck in `content-studio-workflow` and follow its approved step checklist. Read-only evidence extraction may inform the plan.
 Run only against the **approved edit** or a review candidate explicitly supplied by the user. Do not infer landmarks, identities, speech, or events from filenames. Sparse frames cannot establish everything happening between samples. Use the generated contact sheets and timestamped evidence to ask the user about ambiguous scenes.
 

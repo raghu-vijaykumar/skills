@@ -1,6 +1,6 @@
 {
   "name": "@raghu-vijaykumar/videogen",
-  "version": "0.7.51",
+  "version": "0.7.52",
   "private": true,
   "engines": {
     "node": ">=22.18.0"

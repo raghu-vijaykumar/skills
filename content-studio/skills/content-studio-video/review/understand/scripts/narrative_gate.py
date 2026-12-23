@@ -9,12 +9,51 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import unicodedata
 
 
 LITERAL_FILLER = [
     ("footage_meta", re.compile(r"\b(?:in this (?:footage|video)|as you can see|now you see)\b", re.I)),
     ("literal_action", re.compile(r"\b(?:we are walking|you see us walking|i am holding|we are looking at|now i am seeing)\b", re.I)),
 ]
+# Catch standalone play-by-play even in short chapters. A wave with a reason
+# or a queue that changes the plan still deserves a contextual editorial read.
+ACTION_ONLY = re.compile(
+    r"(?:(?:now |here )?(?:i(?: am|['’]m)|we(?: are|['’]re)) "
+    r"(?:waving(?: (?:my|our) hands?)?(?: at the camera)?|"
+    r"(?:standing|waiting|walking) in (?:a |the )?(?:queue|line))|"
+    r"(?:(?:ಈಗ|ಇಲ್ಲಿ|ನಾವು|ನಾನು) )*(?:(?:ಕ್ಯೂ|ಸಾಲಿ)ನಲ್ಲಿ "
+    r"(?:ನಡೀ|ನಡೆಯು|ನಿಂತು|ನಡ್ಕೊಂಡು ಹೋಗ್ತಾ|ನಿಂತಿ)|ಕೈ (?:ಬೀಸು|ಬೀಸ್ತಾ))\S*(?: ಇದ್ದ\S*)?)", re.I)
+COUNT_ONLY = re.compile(
+    r"(?:we (?:planned|plan|wanted) to visit (?:\d+|two|three|four|five) (?:places|stops)"
+    r"|(?:ಇವತ್ತು )?(?:ನಾವು )?(?:ಎರಡು|ಮೂರು|ನಾಲ್ಕು|ಐದು) (?:ಕಡೆ|ಜಾಗಗಳಿಗೆ) ಹೋಗಿ ಬರೋಣ ಅಂತ ಪ್ಲಾನ್ ಮಾಡಿದ್ವಿ)",
+    re.I)
+
+
+def spoken(text: str) -> str:
+    # Do not tokenize Kannada combining marks as punctuation.
+    return " ".join(unicodedata.normalize("NFC", text).casefold().split())
+
+
+def opening_findings(cues: list[dict], context: dict) -> list[dict]:
+    """Check the confirmed itinerary against spoken lines, never notes or titles."""
+    stops = context.get("opening_stops", [])
+    if not isinstance(stops, list):
+        raise ValueError("opening_stops must be a list of name/purpose pairs")
+    opening = [spoken(cue.get("text", "")) for cue in cues[:max(3, len(stops))]]
+    findings = []
+    if not stops and COUNT_ONLY.fullmatch(opening[0].rstrip(".!?।")):
+        findings.append({"kind": "count_only_opening", "cue": cues[0].get("id"),
+                         "detail": "Supply confirmed opening_stops and introduce each visit"})
+    for stop in stops:
+        if not isinstance(stop, dict) or any(
+                not isinstance(stop.get(k), str) or not stop[k].strip()
+                for k in ("name", "purpose")):
+            raise ValueError("Each opening stop needs a spoken name and purpose")
+        name, purpose = (spoken(stop[k]) for k in ("name", "purpose"))
+        if not any(name in line and purpose in line for line in opening):
+            findings.append({"kind": "missing_stop_purpose", "detail": stop})
+    return findings
 NEGATIVE_REACTION = re.compile(
     r"\b(?:did(?:n['’]t| not) enjoy|was(?:n['’]t| not) (?:our |my )?favou?rite|"
     r"disappoint(?:ing|ed)|wrong stop|attention drifted|did not match (?:our|my) expectations|"
@@ -46,10 +85,13 @@ def audit(script: dict, context: dict) -> dict:
         raise ValueError("Narration script needs nonempty segments")
     stances = latest_stances(context.get("creator_stances", []))
     allowed = set(map(str.lower, context.get("allowed_repeated_terms", [])))
-    findings = []
+    findings = opening_findings(cues, context)
     for cue in cues:
         identifier = cue.get("id", "?")
         text = cue.get("text", "")
+        if any(ACTION_ONLY.fullmatch(spoken(line)) for line in re.split(r"[.!?।]+", text)):
+            findings.append({"cue": identifier, "kind": "visible_action_only",
+                             "detail": "Explain why this matters or leave the beat open"})
         for label, pattern in LITERAL_FILLER:
             if pattern.search(text):
                 findings.append({"cue": identifier, "kind": label,

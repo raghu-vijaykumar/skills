@@ -1,5 +1,23 @@
 # Evidence-linked voiceover drafting
 
+## Before drafting and before synthesis
+
+Follow the [sentence review](../../critique/references/narration-scoring.md#what-does-the-viewer-gain-from-this-line).
+For a confirmed multi-stop itinerary, put `opening_stops` in creator context.
+Use a list of objects like `{"name":"Talakad","purpose":"riverbank"}` with
+the words as spoken in the script language. Introduce each name with its
+specific purpose in the opening. The screen checks spoken text only.
+
+Complete each prepared `cue_value` row in script order. Keep its `id`, select
+a `kind` from `fact`, `folklore`, `experience`, `story`, `humour`, `explanation`
+or `advice`, and use `adds` to state what would be lost without the words.
+For example, “The delay threatens the last stop” adds stakes to a traffic shot.
+Link every external claim to its chapter source and cue ID. Signal folklore in
+the spoken words. Confirm personal experiences with the creator.
+Replace or cut any sentence with no contribution, regenerate the affected
+evidence, and listen through the revised audio. Language-specific patterns
+only surface examples. Review every line manually in every language.
+
 ## Facts and evidence
 
 - Read the contact sheets and the individual frames before writing a line.

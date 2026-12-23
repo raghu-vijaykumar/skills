@@ -23,13 +23,13 @@
       "id": "narrative-gate",
       "script": "scripts/narrative_gate.py",
       "status": "supported",
-      "review": "Resolve creator-stance, literal-description, and repeated-term flags before narration synthesis"
+      "review": "Resolve missing destinations and purposes, creator stance, visible-action filler and repetition before synthesis"
     },
     {
       "id": "script-review",
       "script": "scripts/script_review.py",
       "status": "supported",
-      "review": "Bind researched source attempts, complete chapter and cue evidence to the exact script, scene review, narrative screen and 4.5/5 editorial threshold before synthesis"
+      "review": "Bind each cue's viewer benefit, sourced claims and chapter evidence to the exact script, scene review, narrative screen and 4.5/5 editorial threshold before synthesis"
     }
   ]
 }

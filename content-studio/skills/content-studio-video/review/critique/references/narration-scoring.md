@@ -2,6 +2,34 @@
 
 ## Default narration quality standard
 
+### What does the viewer gain from this line?
+
+Apply this test to **every sentence in every new video and revision**, in any
+language, including Shorts, personal vlogs, tutorials, documentaries and
+animation. Before writing, watch the shot muted or read the planned visual beat.
+Describe the visible action privately. Then ask what a viewer would miss if
+the spoken line disappeared. Keep the line only when there is a specific answer.
+
+- Give the viewer a reason, a consequence, a useful fact, a creator-confirmed
+  experience, a decision, a joke with a payoff or a question the story answers.
+  Use only what belongs with this shot. A string of unrelated facts also fails.
+- Cut play-by-play even when it appears just once, including “I'm waving” or
+  “we're walking in a queue”. A wave can matter if it is the last chance to
+  flag down a bus. Establish that from the creator first. Never invent a feeling.
+  In an explainer, explain why the wheel stops or where the energy goes.
+- Introduce the actual subject immediately. For a multi-stop trip, name each
+  confirmed stop and what the travelers went there to see or do in the opening.
+  A count alone leaves the viewer guessing. Match names to spoken pronunciation.
+- Check external claims against relevant sources, mark traditions as such and
+  distinguish general background from events on this visit. If the picture
+  already carries the moment, omit the line and preserve sound or silence.
+
+Review the whole story for emotional continuity and repeated ideas after this
+pass. For each authored `script_beat`, score `added_value` at least 4/5 and
+record what the viewer learns or feels and why. For edited vlogs, complete
+the per-cue review in the [voiceover guide](../../understand/references/voiceover.md).
+Repeat after rewrites. A phrase match or a high chapter average cannot establish meaning.
+
 Apply this to **every narration draft and revision** before recording or synthesis and again on the exact master. The story form changes with the format: a vlog follows a real visit and the creator's experience; an explainer follows a question, evidence and answer. In both, each chapter must give the viewer a reason to continue and a payoff. The latest creator correction wins over older notes. Match each claim to the reviewed picture, creator context or a reliable cited source; a true venue fact must not be phrased as something the creator personally did. Preserve complete source actions that the narration promises to discuss.
 
 ### One goal from hook to ending

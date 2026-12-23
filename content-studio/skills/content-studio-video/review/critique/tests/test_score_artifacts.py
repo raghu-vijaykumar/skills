@@ -60,6 +60,15 @@ class ArtifactScoreTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r"Missing required reviews: opening\.voice"):
             summarize(self.ledger, before)
 
+    def test_clear_but_redundant_explainer_beat_needs_rewrite(self):
+        beat = {"kind": "script_beat", "state": "scored", "id": "brake",
+                "evidence": "00:03, wheel stops", "retest": "Explain friction and heat",
+                "ratings": {axis: {"score": 5, "observation": "Clear opening"}
+                            for axis in ARTIFACT_AXES["script_beat"]}}
+        beat["ratings"]["added_value"] = {"score": 3, "observation": "Only says the wheel stops"}
+        self.ledger["artifacts"].append(beat)
+        self.assertEqual(summarize(self.ledger)["artifacts"][-1]["below_floor"], ["added_value"])
+
     def test_retest_includes_weak_script_beat_and_above_floor_voice_regression(self):
         beat = {
             "id": "chapter-2.script", "kind": "script_beat", "state": "scored",
