@@ -4,6 +4,8 @@ description: Profile a Content Studio draft, agree an editable production plan a
 ---
 # Content Studio Workflow
 
+Author one complete thought per natural take before assigning visual windows. Keep related sentences together across cuts. Give split cues the same contiguous `paragraph` ID. Start a new ID only for a completed topic. Never space sentences evenly over footage. Listen to the actual joins. Allow up to 0.9 s within a thought and at least 1 s between topics. Move cuts or revise the paragraph if it cannot fit at natural speed.
+
 Repeat `--method <timeline-method-id>` on `profile` for selected methods. The source report records every audio stream, display rotation, sampled frame timing, and a full SHA-256; the capability report distinguishes available, missing, and unknown FFmpeg components. Set `method_id` on each production plan step that runs a selected method; plan validation refuses it unless the matching profile capability is available. A listing is planning evidence, so a bounded preview and the exact output still verify the actual graph.
 
 For text-first LinkedIn work, `preflight.py profile --social` and `init --kind linkedin` create a media-optional plan. Review sources and rights, the angle and format, copy and visual draft, and the exact final package. The LinkedIn skill records those decisions against hashes; publishing still requires separate authorization.

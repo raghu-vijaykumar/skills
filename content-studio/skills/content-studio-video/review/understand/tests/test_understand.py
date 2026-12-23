@@ -163,7 +163,7 @@ class VoiceoverTests(unittest.TestCase):
             "source_sha256": "a" * 64,
             "segments": [
                 {
-                    "id": "v01",
+                    "id": "v01", "paragraph": "intro",
                     "start": 0,
                     "end": 10,
                     "text": "Namaskara guys, idu namma Dubai day three.",
@@ -171,7 +171,7 @@ class VoiceoverTests(unittest.TestCase):
                     "needs_review": False,
                 },
                 {
-                    "id": "v02",
+                    "id": "v02", "paragraph": "intro",
                     "start": 10,
                     "end": 20,
                     "text": "Next we go to the frame and see the view.",
@@ -236,6 +236,8 @@ class VoiceoverTests(unittest.TestCase):
              "text": "Another place across town stayed open later according to the sign outside.",
              "evidence_frame_ids": ["f0002"], "needs_review": False},
         ])
+        for cue in script["segments"]:
+            cue["paragraph"] = "search"
         report = voiceover.validate(script, self.evidence(duration=30))
         self.assertEqual(report["status"], "pass")
         self.assertEqual(report["rhythm"]["observations"][0]["cue_ids"],
@@ -258,6 +260,15 @@ class VoiceoverTests(unittest.TestCase):
         report = voiceover.validate(script, self.evidence(), reviewed_scenes=review)
         self.assertEqual(report["status"], "pass")
 
+    def test_one_prompt_per_paragraph_and_no_unlabelled_splits(self):
+        script = self.script()
+        report = voiceover.validate(script, self.evidence())
+        self.assertEqual(voiceover.render_teleprompter(report).count("["), 1)
+        self.assertEqual(report["segments"][1]["paragraph"], "intro")
+        for row in script["segments"]:
+            del row["paragraph"]
+        self.assertEqual(voiceover.validate(script, self.evidence())["status"], "fail")
+
     def test_render_writes_markdown_teleprompter_csv_and_report(self):
         with tempfile.TemporaryDirectory() as scratch:
             out = Path(scratch)
@@ -273,7 +284,7 @@ class VoiceoverTests(unittest.TestCase):
             self.assertIn("## 00:00-00:10 · v01", markdown)
             self.assertIn("Namaskara guys", markdown)
             self.assertTrue(teleprompter.startswith("[00:00] Namaskara"))
-            self.assertIn("v01,0.0,10.0,00:00,00:10", csv_text)
+            self.assertIn("v01,intro,0.0,10.0,00:00,00:10", csv_text)
             self.assertEqual(saved["status"], "pass")
 
 

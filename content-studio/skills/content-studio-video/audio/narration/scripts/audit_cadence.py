@@ -39,6 +39,8 @@ def decode(path: Path) -> list[float]:
 def audible_regions(samples: list[float]) -> dict:
     # A relative RMS floor tracks both the raw take and a separately mastered
     # placed take without mistaking a change in overall gain for new silence.
+    if not samples:
+        raise ValueError("Empty narration window")
     levels = [math.sqrt(sum(value * value for value in samples[offset:offset + BLOCK])
                         / min(BLOCK, len(samples) - offset))
               for offset in range(0, len(samples), BLOCK)]
@@ -65,6 +67,22 @@ def audible_regions(samples: list[float]) -> dict:
             "late_pause": late_pause / 100}
 
 
+def paragraphs(cues):
+    """Require editorial grouping. Guessing from timestamp gaps rewards bad timing."""
+    ids = []
+    seen = set()
+    for cue in cues:
+        key = cue.get("paragraph", "single" if len(cues) == 1 else None)
+        if not isinstance(key, str) or not key.strip():
+            raise ValueError(f"{cue.get('id')}: missing paragraph ID, group related takes before synthesis")
+        key = key.strip()
+        if key in seen and ids[-1] != key:
+            raise ValueError(f"noncontiguous paragraph {key}")
+        ids.append(key)
+        seen.add(key)
+    return ids
+
+
 def audit(manifest: dict, *, max_added_silence: float = .35,
           max_internal_pause: float = .9, max_late_pause: float = .75,
           min_gap: float = 1.0,
@@ -73,9 +91,9 @@ def audit(manifest: dict, *, max_added_silence: float = .35,
     cues = manifest.get("cues")
     if not isinstance(cues, list) or not cues:
         raise ValueError("Manifest needs a nonempty cues array")
-    # Existing ungrouped recordings use the old boundary checks. Never lose a
-    # join silently if even one cue in a grouped recording lacks a paragraph.
-    grouped = any("paragraph" in cue for cue in cues)
+    # Never silently treat an unlabelled multi-take script as separate topics.
+    grouped = len(cues) > 1 or "paragraph" in cues[0]
+    master = decode(Path(manifest["master"])) if manifest.get("master") else None
     if grouped and any(not isinstance(cue.get("paragraph"), str)
                        or not cue["paragraph"].strip() for cue in cues):
         raise ValueError("Every cue needs a nonempty paragraph ID")
@@ -85,13 +103,20 @@ def audit(manifest: dict, *, max_added_silence: float = .35,
               "paragraphs_checked": grouped}
     seen = set()
     previous = None
-    for cue in cues:
+    for index, cue in enumerate(cues):
         identifier = cue["id"]
         paragraph = cue["paragraph"].strip() if grouped else None
         start = float(cue["start"])
         visual_end = float(cue["visual_end"])
         raw = audible_regions(decode(Path(cue["raw_wav"])))
-        placed = audible_regions(decode(Path(cue["placed_wav"])))
+        if master is None:
+            placed = audible_regions(decode(Path(cue["placed_wav"])))
+        else:
+            # Measure the actual assembled waveform, including both recorded edges.
+            stop = float(cues[index + 1]["start"]) if index + 1 < len(cues) else len(master) / RATE
+            if not 0 <= start < stop <= len(master) / RATE + .01:
+                raise ValueError(f"{identifier}: invalid master slice")
+            placed = audible_regions(master[round(start * RATE):round(stop * RATE)])
         first = start + placed["first"]
         last = start + placed["last"]
         added = placed["internal_quiet"] - raw["internal_quiet"]
@@ -129,12 +154,45 @@ def audit(manifest: dict, *, max_added_silence: float = .35,
         if flags:
             result["failures"].append({"id": identifier, "flags": flags})
         previous = row
+    if master is not None:
+        import hashlib
+        with Path(manifest["master"]).open("rb") as stream:
+            result["master_sha256"] = hashlib.file_digest(stream, "sha256").hexdigest()
     if result["failures"]:
         result["status"] = "fail"
     return result
 
 
+def check_track(path, cues):
+    """Check decoded speech across cuts for generated, cached and aligned audio."""
+    samples = decode(Path(path))
+    groups = paragraphs(cues)
+    previous = None
+    gaps = []
+    for i, cue in enumerate(cues):
+        start = float(cue["start"])
+        stop = float(cues[i+1]["start"]) if i+1 < len(cues) else len(samples)/RATE
+        if not 0 <= start < stop <= len(samples)/RATE + .01:
+            raise ValueError("Invalid narration window")
+        edge = audible_regions(samples[round(start*RATE):round(stop*RATE)])
+        if edge["longest_quiet"] > .91 or edge["late_pause"] > .76:
+            raise ValueError(f"{cue['id']}: excessive internal pause")
+        if previous is not None:
+            gap = start + edge["first"] - previous
+            same = groups[i] == groups[i-1]
+            if (same and gap > .91) or (not same and gap < .99):
+                raise ValueError(f"{cue['id']}: invalid audible paragraph gap {gap:.3f}s")
+            gaps.append(round(gap, 3))
+        previous = start + edge["last"]
+    return gaps
+
+
 def main() -> int:
+    import sys
+    if sys.argv[1:] == ["--check-track"]:
+        spec = json.load(sys.stdin)
+        print(json.dumps(check_track(spec["audio"], spec["cues"])))
+        return 0
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)

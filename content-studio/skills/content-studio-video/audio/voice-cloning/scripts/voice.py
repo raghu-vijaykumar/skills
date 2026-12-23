@@ -421,6 +421,9 @@ def cmd_synthesize(workspace, args):
             )
             and not args.force
         ):
+            # A regrouped script can reuse speech, but never stale placement metadata.
+            manifest["segments"][segment_id].update(
+                paragraph=segment["paragraph"], slot=[segment["start"], segment["end"]])
             print(
                 f"[{index}/{len(segments)}] {segment_id} reuse "
                 f"{manifest['segments'][segment_id]['seconds']}s",
@@ -464,6 +467,7 @@ def cmd_synthesize(workspace, args):
                 audio = audio / peak * 0.99
             sf.write(str(audio_path), audio, sample_rate, subtype="PCM_16")
             manifest["segments"][segment_id] = {
+                "paragraph": segment["paragraph"],
                 "text_hash": narration.sha256_text(segment["text"]),
                 "params": params,
                 "seconds": round(len(audio) / sample_rate, 3),
@@ -577,6 +581,13 @@ def cmd_assemble(workspace, args):
         segment["id"]: probe(segments_dir / f"{segment['id']}.wav")
         for segment in segments
     }
+    cadence = narration.audit_cadence
+    # Preserve the precise overrun diagnostic before measuring voice edges.
+    for row in segments:
+        if row["start"] + durations[row["id"]] > row["end"] + .05:
+            raise ValueError(f"{row['id']}: 1.0x audio ends after visual end; shorten the script and resynthesize")
+    edges = {key: cadence.audible_regions(cadence.decode(segments_dir / f"{key}.wav"))
+             for key in durations} if len(segments) > 1 else None
     placed = narration.fit_timeline(
         segments,
         durations,
@@ -585,7 +596,7 @@ def cmd_assemble(workspace, args):
         gap=args.gap,
         fit_slot=False,
         min_tempo=1.0,
-        strict_scene_slots=True,
+        strict_scene_slots=True, edges=edges,
     )
     summary = narration.timeline_summary(placed, video_seconds)
     if video is not None:
@@ -670,6 +681,18 @@ def cmd_assemble(workspace, args):
         ]
     )
 
+    # A reusable take or an old passing report cannot attest to a new placement.
+    cue_manifest = {"master": str(output.resolve()), "cues": [
+        {"id": row["id"], "paragraph": row["paragraph"], "start": row["start"],
+         "visual_end": row["user_slot"][1],
+         "raw_wav": str((segments_dir / (row["id"] + ".wav")).resolve())}
+        for row in placed]}
+    narration.write_json(narration_root / "cue-manifest.json", cue_manifest)
+    audit = cadence.audit(cue_manifest, max_gap=args.max_narration_gap)
+    audit["script_sha256"] = sha(script_path)
+    narration.write_json(narration_root / "cadence-review.json", audit)
+    if audit["status"] != "pass":
+        _fail(f"Narration cadence failed: {audit['failures']}")
     report = {"schema_version": 1, **summary, "segments": placed}
     narration.write_json(narration_root / "timeline.json", report)
     print(json.dumps(summary, ensure_ascii=False), flush=True)

@@ -16,6 +16,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import scene_review
 import script_rhythm
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "audio" / "narration" / "scripts"))
+import audit_cadence
 
 
 def timecode(seconds):
@@ -64,6 +66,11 @@ def validate(script, evidence=None, max_wps=3.4, min_wps=0.4, max_gap=None,
         errors.append("segments must be a non-empty array")
         segments = []
 
+    if all(isinstance(row, dict) for row in segments):
+        try:
+            audit_cadence.paragraphs(segments)
+        except ValueError as error:
+            errors.append(str(error))
     duration = None
     evidence_frames = {}
     source_sha = script.get("source_sha256")
@@ -160,6 +167,7 @@ def validate(script, evidence=None, max_wps=3.4, min_wps=0.4, max_gap=None,
         details.append(
             {
                 "id": segment_id,
+                "paragraph": str(segment.get("paragraph") or "").strip(),
                 "start": round(start, 3),
                 "end": round(end, 3),
                 "duration": round(slot, 3),
@@ -295,7 +303,14 @@ def render_markdown(script, report, title=None):
 def render_teleprompter(report):
     lines = []
     for segment in report.get("segments", []):
-        lines += [f"[{timecode(segment['start'])}] {segment['text']}", ""]
+        # A new visual beat alone does not start a new spoken line.
+        if lines and segment.get("paragraph") and segment["paragraph"] == prior:
+            lines[-1] += " " + segment["text"]
+        else:
+            if lines:
+                lines.append("")
+            lines.append(f"[{timecode(segment['start'])}] {segment['text']}")
+        prior = segment.get("paragraph")
     return "\n".join(lines).rstrip() + "\n"
 
 
@@ -305,6 +320,7 @@ def render_csv(report, path):
         writer.writerow(
             [
                 "id",
+                "paragraph",
                 "start",
                 "end",
                 "start_timecode",
@@ -317,6 +333,7 @@ def render_csv(report, path):
             writer.writerow(
                 [
                     segment["id"],
+                    segment["paragraph"],
                     segment["start"],
                     segment["end"],
                     timecode(segment["start"]),

@@ -5,6 +5,8 @@ description: Route a Content Studio idea or supplied media through approved prod
 
 # Content Studio
 
+Author one complete thought per natural take before assigning visual windows. Keep related sentences together across cuts. Give split cues the same contiguous `paragraph` ID. Start a new ID only for a completed topic. Never space sentences evenly over footage. Listen to the actual joins. Allow up to 0.9 s within a thought and at least 1 s between topics. Move cuts or revise the paragraph if it cannot fit at natural speed.
+
 For YouTube, LinkedIn or Instagram authoring, publishing or analytics, start with [Content Studio Social](../content-studio-social/SKILL.md). It separates platform operations while routing to the existing video and LinkedIn implementations. A personal LinkedIn idea goes to [Social LinkedIn Author](../content-studio-social/linkedin/author/SKILL.md).
 
 For a standalone image or character illustration, use [Content Studio Image](../content-studio-image/SKILL.md). Its UI themes and character styles are listed in the skill README.

@@ -1,6 +1,7 @@
 // Verify that derived audio and cue timing still correspond to the authored YAML.
 // Version 3 caches remain valid for unchanged legacy films that were approved
 // at their original voice pace; new narration uses the current generator.
+import {groupPhrases, checkSpeech} from './paragraphs.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -54,6 +55,10 @@ for (const [index, cue] of cues.entries()) {
     }
   }
 }
+groupPhrases(authored.phrases);
+if (cues.length > 1 && cues.some((cue, i) => cue.paragraph !== authored.phrases[i].paragraph))
+  fail('missing or stale paragraph groups, regenerate narration');
+checkSpeech(audioFile, cues);
 const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=sample_rate:format=duration', '-of', 'json', audioFile], {encoding: 'utf8'});
 if (probe.error || probe.status !== 0) fail(`cannot probe narration audio: ${probe.stderr ?? probe.error?.message}`);
 const info = JSON.parse(probe.stdout);

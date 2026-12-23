@@ -39,6 +39,9 @@ def main() -> None:
     if not lines or len({line["id"] for line in lines}) != len(lines):
         raise ValueError("script.json requires unique line IDs")
 
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "audio/narration/scripts"))
+    import audit_cadence
+    groups = audit_cadence.paragraphs(lines)
     audio_dir = project / "audio"
     phrase_dir = audio_dir / ".phrases"
     phrase_dir.mkdir(parents=True, exist_ok=True)
@@ -62,7 +65,9 @@ def main() -> None:
                 time.sleep(1 + attempt)
         words = json.loads(word_file.read_text(encoding="utf-8"))
         speech_end = duration(media)
-        gap = float(line.get("gap_after", 0.2 if index < len(lines) - 1 else 0.6))
+        # Never infer a pause from a camera cut or the recording batch.
+        default_gap = 0.6 if index == len(lines)-1 else (0 if groups[index] == groups[index+1] else 1)
+        gap = float(line.get("gap_after", default_gap))
         if gap < 0:
             raise ValueError(f"negative gap after line {line['id']}")
         if gap:
@@ -79,7 +84,7 @@ def main() -> None:
         end = cursor + duration(pcm)
         if any(w["endSeconds"] > speech_end + 0.12 for w in words):
             raise ValueError(f"word boundary beyond voice in line {line['id']}")
-        segments.append({"id": line["id"], "vo": spoken, "start": cursor,
+        segments.append({"id": line["id"], "paragraph": groups[index], "vo": spoken, "start": cursor,
                          "end": end, "words": [{"text": w["text"],
                                                   "start": cursor + w["startSeconds"],
                                                   "end": cursor + w["endSeconds"]} for w in words]})
@@ -91,6 +96,7 @@ def main() -> None:
     output = audio_dir / "narration.wav"
     run("ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-f", "concat", "-safe", "0",
         "-i", str(listing), "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le", str(output))
+    audit_cadence.check_track(output, segments)
     if abs(duration(output) - cursor) > 0.002:
         raise RuntimeError("PCM narration length differs from measured segment durations")
     # An MP3 listening copy is convenient, but the sample-exact WAV is the

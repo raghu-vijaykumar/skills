@@ -4,6 +4,8 @@ description: Use consented voice profiles with Qwen3-TTS by default or IndicF5 f
 ---
 # Content Studio Voice
 
+Author one complete thought per natural take before assigning visual windows. Keep related sentences together across cuts. Give split cues the same contiguous `paragraph` ID. Start a new ID only for a completed topic. Never space sentences evenly over footage. Listen to the actual joins. Allow up to 0.9 s within a thought and at least 1 s between topics. Move cuts or revise the paragraph if it cannot fit at natural speed.
+
 Before changing production material, complete the mandatory human-reviewed precheck in `content-studio-workflow` and follow its approved step checklist.
 
 For every new narration, finish the [default story and scene review](../../review/critique/references/narration-scoring.md#default-narration-quality-standard) before a full synthesis batch. Use the most recent creator-approved voice settings as a candidate only when the speaker, language, consent and backend match the new plan; verify the saved configuration and audition varied cues first. A liked pilot is evidence for that cue, not approval of every generated line. If the preferred backend is unavailable, record the limitation and compare a bounded alternative before production.
@@ -91,8 +93,8 @@ mutually exclusive. The duration-only route does not create a picture preview;
 review bounded voice samples separately and use the approved delivery timeline
 for the final picture and audio export.
 
-- Probes each actual generated WAV, keeps every cue at its approved start and **1.0x** speed, and stops before mixing when speech exceeds its frame-reviewed visual end or crowds the next cue. Shorten the line and resynthesize it; never force a fit by speeding words up.
-- Measures actual opening, intercue and ending narration gaps without a default maximum. Use `--max-narration-gap` only when the current brief sets a limit. Review longer open beats with their intended show audio, dialogue, ambience or music; cue duration estimates do not substitute for measured WAV gaps.
+- Probes each actual generated WAV, places each spoken paragraph inside its reviewed visual windows at **1.0x** speed with a target 0.3 s audible breath across takes, and stops before mixing when speech exceeds its frame-reviewed visual end or crowds the next cue. Shorten the line and resynthesize it; never force a fit by speeding words up.
+- Assembly writes `cue-manifest.json` and `cadence-review.json` alongside the WAV. Verify the audio hash and measured joins before mixing, including direct FFmpeg routes. There is no default maximum between topics. Use `--max-narration-gap` only when the current brief sets a limit. Review longer open beats with their intended show audio, dialogue, ambience or music; cue duration estimates do not substitute for measured WAV gaps.
 - Requires a completed `scene-review.json` for the exact script and picture. The review covers the meaning of the line as well as its start and end. A duration-only assembly validates the script review but needs later exact-picture verification.
 - Writes `narration-24k.wav`, loudness-normalized `narration.wav` (`-16 LUFS`, true peak `-1.5 dBTP`), `timeline.json`, and an optional 1080p `preview.mp4`.
 - With `--video`, the assembled WAV ends at the picture duration after checking that the last spoken cue ends inside it. The duration-only route retains its short voice-only tail for review.

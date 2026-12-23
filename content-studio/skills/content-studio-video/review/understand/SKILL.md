@@ -4,6 +4,8 @@ description: Analyze sparse frames from an approved vlog edit, combine verified 
 ---
 # Content Studio Understand
 
+Author one complete thought per natural take before assigning visual windows. Keep related sentences together across cuts. Give split cues the same contiguous `paragraph` ID. Start a new ID only for a completed topic. Never space sentences evenly over footage. Listen to the actual joins. Allow up to 0.9 s within a thought and at least 1 s between topics. Move cuts or revise the paragraph if it cannot fit at natural speed.
+
 Apply the [per-sentence and opening checks](references/voiceover.md#before-drafting-and-before-synthesis) to every script and revision. Record confirmed destinations and visit purposes in `opening_stops` for multi-stop trips. Review every `cue_value` before synthesis. Remove any sentence that only describes a visible action, even when the chapter score passes.
 
 Before changing production material, complete the mandatory human-reviewed precheck in `content-studio-workflow` and follow its approved step checklist. Read-only evidence extraction may inform the plan.

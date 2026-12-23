@@ -18,6 +18,19 @@ import compiler
 
 
 class PreflightTest(unittest.TestCase):
+    def test_direct_mux_cannot_reuse_pre_paragraph_track(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            folder = Path(scratch) / "voice/narration"
+            folder.mkdir(parents=True)
+            wav = folder / "narration.wav"
+            wav.write_bytes(b"old")
+            (folder / "cadence-review.json").write_text('{"status":"pass"}')
+            plan = dict(schema_version=1, kind="edited", goal="mix", inputs=["film.mp4"],
+                        deliverables=["mix.mp4"], system_profile={"cpu": 1},
+                        steps=[{"command": ["ffmpeg", "-i", str(wav)]}])
+            with self.assertRaisesRegex(ValueError, "paragraph timing"):
+                preflight.validate_plan(plan)
+
     @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"),
                          "FFmpeg tools unavailable")
     def test_real_media_probe_accepts_utf8_metadata_on_windows(self):

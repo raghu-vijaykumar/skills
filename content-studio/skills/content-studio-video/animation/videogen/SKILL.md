@@ -5,6 +5,8 @@ description: Create and review code-driven Remotion videos, including the Hairli
 
 # Content Studio Animate
 
+Author one complete thought per natural take before assigning visual windows. Keep related sentences together across cuts. Give split cues the same contiguous `paragraph` ID. Start a new ID only for a completed topic. Never space sentences evenly over footage. Listen to the actual joins. Allow up to 0.9 s within a thought and at least 1 s between topics. Move cuts or revise the paragraph if it cannot fit at natural speed.
+
 For a general-audience explainer, show a familiar object or consequence in the opening shot and ask a curiosity question about it. Explain through visible cause and effect. On the measured timing of meaningful spoken words, introduce objects or make them move, connect, transform, or reveal a state change. Let connective words carry the action. Keep each action readable at playback speed and phone size.
 
 Choose the background and accent palette for the subject and teaching states in the draft plan. A dark project default does not require a dark scene: use a bright, saturated treatment when it makes the hero and working parts clearer or the creator requests it. Preview the opening, mechanism detail, and payoff at phone size with real captions and watermark; check that color separates the subject, active state, and background without hiding real materials or changing the claim.

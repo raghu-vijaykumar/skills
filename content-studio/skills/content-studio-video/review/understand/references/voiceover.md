@@ -209,6 +209,7 @@ frames cannot prove:
   "segments": [
     {
       "id": "v01",
+      "paragraph": "arrival",
       "start": 0.0,
       "end": 18.0,
       "text": "Namaskara guys, ivattu namma Dubai trip day three...",

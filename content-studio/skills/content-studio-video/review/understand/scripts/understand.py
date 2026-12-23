@@ -364,6 +364,7 @@ def analyze(
                 "duration_seconds": duration,
                 "language": language,
                 "approval": "pending",
+                "narration_guidance": "Write one complete thought per take. Give related splits the same paragraph ID across cuts. Leave long pauses only between topics.",
                 "segments": [],
             },
             indent=2,

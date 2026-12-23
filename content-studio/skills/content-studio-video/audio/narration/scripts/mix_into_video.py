@@ -27,6 +27,19 @@ def probe(path: Path) -> dict:
     return json.loads(result.stdout)
 
 
+def require_cadence(narration: Path) -> None:
+    # Older Content Studio exports may predate the paragraph-aware assembler.
+    # Standalone user recordings have no generated take manifest.
+    folder = narration.parent
+    if ((folder.parent.name == "voice" and folder.name == "narration")
+            or (narration.name == "narration.wav" and (folder / "cue-manifest.json").exists())):
+        proof = folder / "cadence-review.json"
+        review = json.loads(proof.read_text(encoding="utf-8")) if proof.is_file() else {}
+        if (review.get("status") != "pass" or not review.get("paragraphs_checked")
+                or review.get("master_sha256") != digest(narration)):
+            raise ValueError("Reassemble narration with paragraph timing and verify this exact audio before mixing")
+
+
 def mix(video: Path, narration: Path, output: Path, *, original_gain: float = 0.35,
         voice_gain: float = 1.0, replace_original: bool = False) -> dict:
     video, narration, output = video.resolve(), narration.resolve(), output.resolve()
@@ -36,6 +49,7 @@ def mix(video: Path, narration: Path, output: Path, *, original_gain: float = 0.
         raise ValueError("output must be a new file separate from both inputs")
     if min(original_gain, voice_gain) < 0 or max(original_gain, voice_gain) > 2:
         raise ValueError("audio gains must be between 0 and 2")
+    require_cadence(narration)
     source = probe(video)
     voice = probe(narration)
     picture = next((item for item in source.get("streams", []) if item.get("codec_type") == "video"), None)

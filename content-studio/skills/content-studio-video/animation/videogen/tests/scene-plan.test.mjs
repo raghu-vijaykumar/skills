@@ -29,11 +29,11 @@ test('Core Explainer scaffold creates a valid scene contract for portrait and la
   }
 });
 
-test('narration alignment preserves chapter boundaries and limits speedup', () => {
+test('narration alignment keeps the speech clock and rejects speedup', () => {
   const scene = {id: 'opening', startFrame: 0, endFrame: 90, narrationCueIds: ['cue-a']};
   const plan = {fps: 30, scenes: [scene]};
   const cues = [{id: 'cue-a', startSeconds: 0, endSeconds: 3.4}];
-  assert.equal(alignmentSegments(plan, cues)[0].tempo > 1, true);
+  assert.throws(() => alignmentSegments(plan, cues), /shorten the script/);
   assert.equal(alignmentSegments(plan, [{...cues[0], endSeconds: 2}])[0].tempo, 1);
   assert.throws(() => alignmentSegments(plan, [{...cues[0], id: 'wrong'}]), /mismatch/);
   assert.throws(() => alignmentSegments(plan, [{...cues[0], endSeconds: 9}]), /shorten the script/);

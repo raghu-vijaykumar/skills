@@ -230,7 +230,7 @@ async function main() {
   if (command === 'align-narration') {
     const item = metadata(config, id);
     const result = alignNarration(item.dir);
-    console.log(`${id}: aligned ${result.scenes} cues to ${result.duration.toFixed(2)}s (max tempo ${result.maxTempo.toFixed(2)}x)`);
+    console.log(`${id}: verified ${result.scenes} scenes against ${result.duration.toFixed(2)}s (max tempo ${result.maxTempo.toFixed(2)}x)`);
     return;
   }
   if (command === 'score') {

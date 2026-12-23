@@ -1,3 +1,4 @@
+import {groupPhrases, checkSpeech} from './paragraphs.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -106,6 +107,7 @@ const parseInlinePhrase = (value) => {
     const key = field.slice(0, separator).trim();
     const valuePart = field.slice(separator + 1).trim();
     if (key === 'id') phrase.id = unquote(valuePart);
+    else if (key === 'paragraph') phrase.paragraph = unquote(valuePart);
     else if (key === 'text') phrase.text = unquote(valuePart);
     else if (key === 'rate') phrase.rate = unquote(valuePart);
     else if (key === 'pause') phrase.pause = Number(unquote(valuePart));
@@ -142,6 +144,8 @@ for (const raw of narrationLines) {
 
   const current = phrases[phrases.length - 1];
   if (!current) continue;
+  if (/^paragraph:/.test(trimmed)) current.paragraph = unquote(trimmed.slice(10).trim());
+  if (/^pause:/.test(trimmed)) current.pause = Number(unquote(trimmed.slice(6).trim()));
   if (/^text:\s*/.test(trimmed)) current.text = unquote(trimmed.replace(/^text:\s*/, ''));
 }
 
@@ -188,6 +192,7 @@ try {
   console.warn(`Narration rhythm review unavailable: ${error.message}`);
 }
 
+groupPhrases(phrases);
 const cachePayload = JSON.stringify({version: CACHE_VERSION, source: narrationSource, voice, maxWords, globalRate, targetWpm});
 const cacheKey = crypto.createHash('sha256').update(cachePayload).digest('hex');
 
@@ -205,10 +210,12 @@ const cacheHit = cache?.version === CACHE_VERSION
   && fs.existsSync(out)
   && Array.isArray(cache?.timedPhrases)
   && cache.timedPhrases.length === phrases.length
+  && (phrases.length === 1 || cache.timedPhrases.every((row, i) => row.paragraph === phrases[i].paragraph))
   && cache.timedPhrases.every((phrase) => Number.isFinite(phrase.startSeconds) && Number.isFinite(phrase.endSeconds)
     && Array.isArray(phrase.words) && phrase.words.length > 0);
 
 if (cacheHit) {
+  checkSpeech(out, cache.timedPhrases);
   fs.writeFileSync(generatedNarration, `// GENERATED FILE. DO NOT EDIT.\nexport const narrationCues = ${JSON.stringify(cache.timedPhrases, null, 2)} as const;\n`);
   process.exit(0);
 }
@@ -271,7 +278,6 @@ let appliedRate = globalRate;
 let audioDurations = [];
 try {
   synthesize(globalRate);
-  applyPauses();
   audioDurations = generated.map(probeDuration);
   if (!globalRate) {
     // No explicit rate: retarget to the video's WPM goal (default 150) so all
@@ -284,12 +290,13 @@ try {
       appliedRate = `${pct > 0 ? '+' : ''}${pct}%`;
       console.log(`Retargeting narration to ~${target} WPM (measured ${current.toFixed(1)} at default rate): using rate ${appliedRate}.`);
       synthesize(appliedRate);
-      applyPauses();
       audioDurations = generated.map(probeDuration);
     }
     const finalWpm = (totalWords / audioDurations.reduce((sum, d) => sum + d, 0)) * 60;
     console.log(`Narration pace: ${totalWords} words, ${finalWpm.toFixed(1)} WPM.`);
   }
+  applyPauses();
+  audioDurations = generated.map(probeDuration);
 } catch (error) {
   console.error('\nUnable to generate narration with Python edge-tts.');
   if (error?.stderr) console.error(String(error.stderr).trim());
@@ -312,6 +319,7 @@ const timedPhrases = phrases.map((phrase, index) => {
   cursor = endSeconds;
   return {
     id: phrase.id,
+    paragraph: phrase.paragraph,
     text: phrase.text,
     startSeconds,
     endSeconds,
@@ -329,6 +337,7 @@ const ffmpegList = path.join(tempDir, 'concat.txt');
 fs.writeFileSync(ffmpegList, generated.map((file) => `file '${file.replace(/'/g, "'\\''")}'`).join('\n') + '\n');
 try {
   stitchNarration(ffmpegList, out);
+  checkSpeech(out, timedPhrases);
 } catch (error) {
   console.error('\nUnable to combine phrase audio. ffmpeg is required.');
   if (error?.stderr) console.error(String(error.stderr).trim());

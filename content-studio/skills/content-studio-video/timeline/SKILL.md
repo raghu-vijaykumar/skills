@@ -5,6 +5,8 @@ description: Plan, validate, approve, and render an immutable Content Studio del
 
 # Delivery timeline
 
+For multiple voice assets, preserve the reviewed `paragraph` IDs. Check audible joins before mixing. A single generated narration master must carry its matching cadence review. Never move individual sentences apart to fill the picture.
+
 Use this skill after the mandatory `content-studio-workflow` precheck and explicit human approval of its plan. Build a timeline for a supplied manual edit or approved source selection. The timeline is a proposal until the editor reviews the resolved timing, voice assets, picture and audio effects, transitions, output settings, and a fingerprint. Never create a human approval record on the editor's behalf.
 
 `scripts/timeline.py` provides `init`, `revise`, `validate`, `preview`, `fingerprint`, `render`, and `verify`. Final render requires a separate human timeline approval matching the exact revision and current input bytes. Revisions create a new timeline file and need a new approval. Unsupported methods fail validation before encoding. Preserve originals and check the exact rendered video and audio before package approval.

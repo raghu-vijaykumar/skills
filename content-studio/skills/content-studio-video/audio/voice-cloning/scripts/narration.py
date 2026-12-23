@@ -5,7 +5,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sys
 from pathlib import Path
+
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "narration" / "scripts"))
+import audit_cadence
 
 
 def sha256_text(text: str) -> str:
@@ -70,6 +75,8 @@ def validate_script(spec: dict) -> list[dict]:
         segments.append(
             {"id": segment_id, "start": start, "end": end, "text": text}
         )
+    for row, key in zip(segments, audit_cadence.paragraphs(raw)):
+        row["paragraph"] = key
     return segments
 
 
@@ -92,6 +99,44 @@ def is_reusable(
     return entry.get("text_hash") == sha256_text(text) and entry.get("params") == params
 
 
+def paragraph_starts(segments, durations, edges, breath):
+    """Place each thought as a unit at 1x within all reviewed visual windows."""
+    keys = audit_cadence.paragraphs(segments)
+    starts = {}
+    i = 0
+    last_voice = None
+    last_file_end = 0.0
+    while i < len(segments):
+        j = i
+        offsets = []
+        offset = 0.0
+        earliest, latest = last_file_end, float("inf")
+        while j < len(segments) and keys[j] == keys[i]:
+            row = segments[j]
+            name = row["id"]
+            length = durations[name]
+            head = edges[name]["first"]
+            if j == i and last_voice is not None:
+                earliest = max(earliest, last_voice + 1.0 - head)
+            if j > i:
+                prev = segments[j - 1]["id"]
+                # Count quiet already recorded on either side toward the breath.
+                offset += max(durations[prev], edges[prev]["last"] + breath - head)
+            earliest = max(earliest, row["start"] - offset)
+            latest = min(latest, row["end"] - length - offset)
+            offsets.append((name, offset))
+            j += 1
+        if earliest > latest + .001:
+            raise ValueError(f"paragraph {keys[i]} cannot fit at 1.0x within visual windows; "
+                             "regroup, rewrite or review new windows together")
+        for name, offset in offsets:
+            starts[name] = earliest + offset
+        last_voice = starts[name] + edges[name]["last"]
+        last_file_end = starts[name] + durations[name]
+        i = j
+    return starts
+
+
 def fit_timeline(
     segments: list[dict],
     durations: dict[str, float],
@@ -101,6 +146,7 @@ def fit_timeline(
     fit_slot: bool = False,
     min_tempo: float = 0.88,
     strict_scene_slots: bool = False,
+    edges: dict | None = None,
 ) -> list[dict]:
     """Place sections; strict mode preserves 1x pace and rejects visual spill."""
     if max_tempo < 1.0:
@@ -109,6 +155,12 @@ def fit_timeline(
         raise ValueError("min_tempo must be greater than 0 and at most 1.0")
     if gap < 0:
         raise ValueError("gap must not be negative")
+    starts = {}
+    if edges is not None or any("paragraph" in row for row in segments):
+        if edges is None:
+            edges = {k: {"first": 0, "last": length} for k, length in durations.items()}
+        starts = paragraph_starts(segments, durations, edges, gap)
+        strict_scene_slots = True
     placed: list[dict] = []
     cursor = 0.0
     for index, segment in enumerate(segments):
@@ -118,7 +170,7 @@ def fit_timeline(
         if strict_scene_slots:
             # A scene boundary is a hard end for the spoken cue. Rewriting and
             # resynthesizing the text is preferable to speeding up a good take.
-            start = segment["start"]
+            start = starts.get(segment["id"], segment["start"])
             end = start + natural
             deadline = segment["end"]
             next_start = segments[index + 1]["start"] if index + 1 < len(segments) else video_seconds
@@ -127,13 +179,14 @@ def fit_timeline(
                     f"{segment['id']}: 1.0x audio ends at {end:.3f}s, after visual "
                     f"end {deadline:.3f}s; shorten the script and resynthesize"
                 )
-            if index + 1 < len(segments) and end + gap > next_start + 0.05:
+            if not starts and index + 1 < len(segments) and end + gap > next_start + 0.05:
                 raise ValueError(f"{segment['id']}: 1.0x audio leaves less than {gap:.2f}s before the next cue")
             if end > video_seconds + 0.05:
                 raise ValueError(f"{segment['id']}: 1.0x audio exceeds the video")
             word_count = len(segment.get("text", "").split())
             placed.append({
-                "id": segment["id"], "user_slot": [start, deadline],
+                "id": segment["id"], "paragraph": segment.get("paragraph"),
+                "user_slot": [segment["start"], deadline],
                 "natural_seconds": round(natural, 3), "tempo": 1.0,
                 "start": round(start, 3), "end": round(end, 3),
                 "slot_seconds": round(deadline - start, 3),

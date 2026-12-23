@@ -477,6 +477,27 @@ def validate_plan(plan: dict) -> None:
         raise ValueError("Plan steps must be a list")
     if not isinstance(plan["system_profile"], dict):
         raise ValueError("Plan system_profile must be an object")
+    # A direct FFmpeg plan can reuse an old narration without invoking mix_into_video.
+    # Check generated narration inputs, never unrelated recordings or source videos.
+    if plan["kind"] == "edited":
+        inputs = [value for value in plan["inputs"] if isinstance(value, str)]
+        for step in plan["steps"]:
+            if isinstance(step, dict) and isinstance(step.get("command"), list):
+                command = step["command"]
+                inputs.extend(command[i+1] for i, arg in enumerate(command[:-1]) if arg == "-i")
+        for value in set(x for x in inputs if isinstance(x, str)):
+            if not value.lower().endswith((".wav", ".mp3", ".m4a")):
+                continue
+            voice = Path(value)
+            if voice.is_file():
+                import sys
+                scripts = Path(__file__).resolve().parents[2] / "content-studio-video/audio/narration/scripts"
+                sys.path.insert(0, str(scripts))
+                try:
+                    from mix_into_video import require_cadence
+                    require_cadence(voice.resolve())
+                finally:
+                    sys.path.pop(0)
     ids = set()
     capabilities = plan["system_profile"].get("capabilities", {}).get("methods", {})
     for step in plan["steps"]:

@@ -52,6 +52,24 @@ class CadenceAuditTests(unittest.TestCase):
                                              cue("c", 8, "question")]})
             self.assertIn("noncontiguous_paragraph", report["failures"][0]["flags"])
 
+    def test_actual_master_beats_good_looking_timestamps(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            take, master = root / "take.wav", root / "master.wav"
+            wav(take, [(.6, True)])
+            cues = [dict(id=str(i), paragraph="one", start=start, visual_end=start+1,
+                         raw_wav=str(take)) for i, start in enumerate((0, 3))]
+            wav(master, [(.6, True), (2.4, False), (.6, True)])
+            report = MODULE.audit(dict(cues=cues, master=str(master)))
+            self.assertIn("interrupted_paragraph", report["failures"][0]["flags"])
+            with self.assertRaisesRegex(ValueError, "gap"):
+                MODULE.check_track(master, cues)
+            cues[1]["paragraph"] = "two"
+            self.assertEqual(MODULE.check_track(master, cues), [2.4])
+            cues[1].update(start=.9, paragraph="one")
+            wav(master, [(.6, True), (.3, False), (.6, True)])
+            self.assertEqual(MODULE.check_track(master, cues), [.3])
+
     def test_rejects_silence_inserted_inside_a_fitting_cue(self):
         with tempfile.TemporaryDirectory() as scratch:
             root = Path(scratch)
@@ -62,9 +80,9 @@ class CadenceAuditTests(unittest.TestCase):
             wav(padded, [(.5, True), (1.6, False), (.5, True)])
             wav(second, [(1, True)])
             report = MODULE.audit({"cues": [
-                {"id": "a", "start": 0, "visual_end": 3, "raw_wav": str(raw),
+                {"id": "a", "paragraph": "a", "start": 0, "visual_end": 3, "raw_wav": str(raw),
                  "placed_wav": str(padded)},
-                {"id": "b", "start": 4, "visual_end": 5.5, "raw_wav": str(second),
+                {"id": "b", "paragraph": "b", "start": 4, "visual_end": 5.5, "raw_wav": str(second),
                  "placed_wav": str(second)},
             ]})
             self.assertEqual(report["status"], "fail")
@@ -78,9 +96,9 @@ class CadenceAuditTests(unittest.TestCase):
             take = root / "take.wav"
             wav(take, [(.5, True), (.2, False), (.5, True)])
             report = MODULE.audit({"cues": [
-                {"id": "a", "start": 0, "visual_end": 1.5,
+                {"id": "a", "paragraph": "a", "start": 0, "visual_end": 1.5,
                  "raw_wav": str(take), "placed_wav": str(take)},
-                {"id": "b", "start": 3, "visual_end": 4.5,
+                {"id": "b", "paragraph": "b", "start": 3, "visual_end": 4.5,
                  "raw_wav": str(take), "placed_wav": str(take)},
             ]})
             self.assertEqual(report["status"], "pass")
@@ -91,11 +109,16 @@ class CadenceAuditTests(unittest.TestCase):
             take = Path(scratch) / "take.wav"
             wav(take, [(1, True)])
             manifest = {"cues": [
-                {"id": "a", "start": 0, "visual_end": 2,
+                {"id": "a", "paragraph": "a", "start": 0, "visual_end": 2,
                  "raw_wav": str(take), "placed_wav": str(take)},
-                {"id": "b", "start": 12, "visual_end": 14,
+                {"id": "b", "paragraph": "b", "start": 12, "visual_end": 14,
                  "raw_wav": str(take), "placed_wav": str(take)},
             ]}
+            ungrouped = [dict(row) for row in manifest["cues"]]
+            for row in ungrouped:
+                del row["paragraph"]
+            with self.assertRaisesRegex(ValueError, "paragraph"):
+                MODULE.audit({"cues": ungrouped})
             open_pause = MODULE.audit(manifest)
             self.assertEqual(open_pause["status"], "pass")
             self.assertAlmostEqual(open_pause["gaps"][0]["seconds"], 11, places=1)

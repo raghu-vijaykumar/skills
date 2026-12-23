@@ -22,13 +22,31 @@ class ValidateScriptTest(unittest.TestCase):
         segments = narration.validate_script(
             {
                 "segments": [
-                    {"id": "v01", "start": 0, "end": 14, "text": " hello "},
-                    {"id": "v02", "start": 14.5, "end": 30, "text": "world"},
+                    {"id": "v01", "paragraph": "hello", "start": 0, "end": 14, "text": " hello "},
+                    {"id": "v02", "paragraph": "hello", "start": 14.5, "end": 30, "text": "world"},
                 ]
             }
         )
-        self.assertEqual(segments[0], {"id": "v01", "start": 0.0, "end": 14.0, "text": "hello"})
+        self.assertEqual(segments[0], {"id": "v01", "start": 0.0, "end": 14.0, "text": "hello", "paragraph": "hello"})
         self.assertEqual(segments[1]["start"], 14.5)
+
+    def test_real_scene_spacing_never_becomes_a_breath(self):
+        rows = [{"id": "a", "start": 554, "end": 570, "text": "How is it?"},
+                {"id": "b", "start": 570, "end": 589, "text": "Good."}]
+        with self.assertRaisesRegex(ValueError, "paragraph"):
+            narration.validate_script({"segments": rows})
+        for row in rows:
+            row["paragraph"] = "choice"
+        takes = {"a": 6.4, "b": 6}
+        edges = {"a": {"first": .37, "last": 6.36}, "b": {"first": .12, "last": 5.94}}
+        first, second = narration.fit_timeline(rows, takes, 600, edges=edges)
+        self.assertAlmostEqual(second["start"] + .12 - first["start"] - 6.36, .3)
+        self.assertLessEqual(first["end"], 570)
+        self.assertEqual(second["start"], 570)
+        self.assertEqual(first["tempo"], 1)
+        rows[1]["start"] += 5
+        with self.assertRaisesRegex(ValueError, "cannot fit"):
+            narration.fit_timeline(rows, takes, 600, edges=edges)
 
     def test_rejects_missing_segments(self):
         with self.assertRaises(ValueError):

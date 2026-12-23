@@ -14,6 +14,9 @@ from pathlib import Path
 from model import AUDIO_METHODS, GRAPHIC_METHODS, PICTURE_METHODS, POINT_TRANSITIONS
 from model import asset_path, sha256_file
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "shared"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "audio/narration/scripts"))
+import audit_cadence  # noqa: E402
+from mix_into_video import require_cadence  # noqa: E402
 from xfade_effects import CUSTOM_JOIN_IDS, xfade_options  # noqa: E402
 
 
@@ -315,8 +318,23 @@ def compile_graph(timeline: dict, resolved: dict, *, loudnorm_mode: str = "dynam
         if (not source_info["audio"]
                 or abs(source_info["duration"] - duration) > .08):
             raise ValueError("copy_source needs full length source audio")
+    # Individual voice assets can bypass voice.py. Measure their proposed
+    # audible joins too, before adding music or any other timeline audio.
+    voices = sorted((row for row in resolved["audio"] if row["kind"] == "voice"),
+                    key=lambda row: float(row["start"]))
+    if len(voices) > 1:
+        audit_cadence.paragraphs(voices)
+        rows = []
+        for item in voices:
+            path = str(asset_path(resolved["root"], item["source"]))
+            rows.append({**item, "raw_wav": path, "placed_wav": path, "visual_end": duration})
+        proof = audit_cadence.audit({"cues": rows})
+        if proof["failures"]:
+            raise ValueError(f"Voice paragraph check failed: {proof['failures']}")
     for cue in resolved["audio"]:
         source = asset_path(resolved["root"], cue["source"])
+        if cue["kind"] == "voice":
+            require_cadence(Path(source).resolve())
         metadata = media_info(source)
         if not metadata["audio"]:
             raise ValueError(f"No audio stream in {cue['id']}")

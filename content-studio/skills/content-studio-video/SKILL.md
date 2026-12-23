@@ -3,6 +3,8 @@ name: content-studio-video
 description: Route Content Studio video work through source preparation, manual-edit continuation, animation, review, and delivery.
 ---
 
+
+Author one complete thought per natural take before assigning visual windows. Keep related sentences together across cuts. Give split cues the same contiguous `paragraph` ID. Start a new ID only for a completed topic. Never space sentences evenly over footage. Listen to the actual joins. Allow up to 0.9 s within a thought and at least 1 s between topics. Move cuts or revise the paragraph if it cannot fit at natural speed.
 # content-studio-video
 
 A raw video folder defaults to [source preprocessing](source/preprocess/SKILL.md) for ordering and analysis, then stops for manual editing. On an explicit AutoCut request, the [vlog form](../../prompts/full-vlog.md) offers [Long Cut](edit/long-cut/SKILL.md) for all usable footage in source order after reviewed technical removals, or [Story rough cut](edit/autocut/SKILL.md) for shorter experimental selection. A supplied manual render can enter [understanding](review/understand/SKILL.md) and bounded picture, voice, sound, transition, or graphic previews when requested. Permanent decisions belong in the [delivery timeline](timeline/SKILL.md) before human approval and final render. Code-driven work routes to [animation](animation/SKILL.md); its delivery adapter is still pending.

@@ -178,8 +178,8 @@ class VoiceBootstrapTests(unittest.TestCase):
             root = Path(folder)
             script = root / "script.json"
             script.write_text(json.dumps({"segments": [
-                {"id": "a", "start": 0, "end": 2, "text": "First."},
-                {"id": "b", "start": 3, "end": 5, "text": "Second."},
+                {"id": "a", "start": 0, "end": 2, "text": "First.", "paragraph": "pair"},
+                {"id": "b", "start": 3, "end": 5, "text": "Second.", "paragraph": "pair"},
             ]}), encoding="utf-8")
             narration_root = root / ".content-studio" / "voice" / "narration"
             segments_dir = narration_root / "segments"

@@ -5,6 +5,8 @@ description: Build a sourced, narration-timed STEM documentary with a continuous
 
 # Cinematic documentary
 
+Author one complete thought per natural take before assigning visual windows. Keep related sentences together across cuts. Give split cues the same contiguous `paragraph` ID. Start a new ID only for a completed topic. Never space sentences evenly over footage. Listen to the actual joins. Allow up to 0.9 s within a thought and at least 1 s between topics. Move cuts or revise the paragraph if it cannot fit at natural speed.
+
 Use this route when an evidence-led or chronological STEM story benefits from a continuous camera through original diagrams, archival material, and spatial visual metaphors. This is the canonical Content Studio entrypoint. It vendors the MIT-licensed [cinematic-skill](https://github.com/Moh4696/cinematic-skill) at commit `bf435561c6203f90f971300efe952b68b5ec3417`; keep [LICENSE](LICENSE), [source notes](references/source.md), and upstream documentation with the code.
 
 Read the [film](references/film.md), [story](references/story.md), [archive](references/archive.md), [voice](references/voice.md), [sound](references/sound.md), and [performance](references/performance.md) guides before choosing methods. Check setup with `python upstream/check_setup.py`; `skia-python`, NumPy, Pillow and FFmpeg are required. Scaffold with `python upstream/new_project.py <draft-documentary-dir> --title "..."`. The project lives in the channel draft, not this bundle.
