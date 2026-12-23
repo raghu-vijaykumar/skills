@@ -68,14 +68,26 @@ def audible_regions(samples: list[float]) -> dict:
 def audit(manifest: dict, *, max_added_silence: float = .35,
           max_internal_pause: float = .9, max_late_pause: float = .75,
           min_gap: float = 1.0,
+          max_paragraph_gap: float = .9,
           max_gap: float | None = None) -> dict:
     cues = manifest.get("cues")
     if not isinstance(cues, list) or not cues:
         raise ValueError("Manifest needs a nonempty cues array")
-    result = {"status": "pass", "cues": [], "gaps": [], "failures": []}
+    # Existing ungrouped recordings use the old boundary checks. Never lose a
+    # join silently if even one cue in a grouped recording lacks a paragraph.
+    grouped = any("paragraph" in cue for cue in cues)
+    if grouped and any(not isinstance(cue.get("paragraph"), str)
+                       or not cue["paragraph"].strip() for cue in cues):
+        raise ValueError("Every cue needs a nonempty paragraph ID")
+    if not math.isfinite(max_paragraph_gap) or max_paragraph_gap <= 0:
+        raise ValueError("max_paragraph_gap must be finite and positive")
+    result = {"status": "pass", "cues": [], "gaps": [], "failures": [],
+              "paragraphs_checked": grouped}
+    seen = set()
     previous = None
     for cue in cues:
         identifier = cue["id"]
+        paragraph = cue["paragraph"].strip() if grouped else None
         start = float(cue["start"])
         visual_end = float(cue["visual_end"])
         raw = audible_regions(decode(Path(cue["raw_wav"])))
@@ -94,13 +106,20 @@ def audit(manifest: dict, *, max_added_silence: float = .35,
             flags.append("scene_overrun")
         if previous is not None:
             gap = first - previous["last_audible"]
+            continuation = grouped and paragraph == previous["paragraph"]
             result["gaps"].append({"after": previous["id"], "before": identifier,
-                                   "seconds": round(gap, 3)})
-            # A long pause between complete thoughts may carry music or the
-            # source action. Enforce an upper bound only for a specific brief.
-            if gap < min_gap - .01 or (max_gap is not None and gap > max_gap + .01):
+                                   "seconds": round(gap, 3), "continuation": continuation})
+            # One thought may span several recorded takes. Check the actual
+            # audible edges, including any quiet head or tail inside each WAV.
+            if continuation and gap > max_paragraph_gap + .01:
+                flags.append("interrupted_paragraph")
+            if grouped and not continuation and paragraph in seen:
+                flags.append("noncontiguous_paragraph")
+            minimum = 0 if continuation else min_gap
+            if gap < minimum - .01 or (max_gap is not None and gap > max_gap + .01):
                 flags.append("intercue_gap")
-        row = {"id": identifier, "first_audible": round(first, 3),
+        seen.add(paragraph)
+        row = {"id": identifier, "paragraph": paragraph, "first_audible": round(first, 3),
                "last_audible": round(last, 3),
                "added_internal_silence": round(added, 3),
                "longest_internal_pause": round(placed["longest_quiet"], 3),
@@ -122,7 +141,10 @@ def main() -> int:
     parser.add_argument("--max-added-silence", type=float, default=.35)
     parser.add_argument("--max-internal-pause", type=float, default=.9)
     parser.add_argument("--max-late-pause", type=float, default=.75)
-    parser.add_argument("--min-gap", type=float, default=1.0)
+    parser.add_argument("--min-gap", type=float, default=1.0,
+                        help="Minimum audible break between completed paragraphs")
+    parser.add_argument("--max-paragraph-gap", type=float, default=.9,
+                        help="Longest audible pause within one thought, in seconds")
     parser.add_argument("--max-gap", type=float, default=None,
                         help="Optional project-specific maximum between audible cues")
     args = parser.parse_args()
@@ -130,7 +152,8 @@ def main() -> int:
                    max_added_silence=args.max_added_silence,
                    max_internal_pause=args.max_internal_pause,
                    max_late_pause=args.max_late_pause,
-                   min_gap=args.min_gap, max_gap=args.max_gap)
+                   min_gap=args.min_gap, max_gap=args.max_gap,
+                   max_paragraph_gap=args.max_paragraph_gap)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(f"Cadence {report['status']}: {len(report['cues'])} cues; "

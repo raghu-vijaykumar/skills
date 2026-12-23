@@ -29,6 +29,29 @@ def wav(path: Path, sections: list[tuple[float, bool]]) -> None:
 
 @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg required")
 class CadenceAuditTests(unittest.TestCase):
+    def test_paragraph_breaks_follow_audible_speech(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            take = Path(scratch) / "voice.wav"
+            wav(take, [(.2, False), (.6, True), (.2, False)])
+
+            def cue(i, start, paragraph):
+                return dict(id=i, start=start, visual_end=start + 1,
+                            raw_wav=str(take), placed_wav=str(take), paragraph=paragraph)
+
+            first = cue("a", 0, "question")
+            for start, group, passes in [(1.35, "question", True), (4, "question", False),
+                                         (12, "new", True), (.4, "question", False),
+                                         (1.7, "question", False)]:
+                with self.subTest(start=start):
+                    # A .7s file gap also contains .4s of recorded quiet.
+                    report = MODULE.audit({"cues": [first, cue("b", start, group)]})
+                    self.assertEqual(report["status"] == "pass", passes)
+            with self.assertRaisesRegex(ValueError, "paragraph"):
+                MODULE.audit({"cues": [first, cue("b", 4, " ")]})
+            report = MODULE.audit({"cues": [first, cue("b", 4, "other"),
+                                             cue("c", 8, "question")]})
+            self.assertIn("noncontiguous_paragraph", report["failures"][0]["flags"])
+
     def test_rejects_silence_inserted_inside_a_fitting_cue(self):
         with tempfile.TemporaryDirectory() as scratch:
             root = Path(scratch)

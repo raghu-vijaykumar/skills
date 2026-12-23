@@ -92,6 +92,19 @@ def audit(script: dict, scene: dict, screen: dict, review: dict, *,
     cue_ids = [str(item.get("id") or "") for item in segments]
     if not all(cue_ids) or len(set(cue_ids)) != len(cue_ids):
         errors.append("script cue IDs must be nonempty and unique")
+    # A paragraph follows one thought across cuts. Reopening it strands the answer.
+    seen_paragraphs = set()
+    previous = None
+    for cue in segments:
+        paragraph = cue.get("paragraph")
+        if not isinstance(paragraph, str) or not paragraph.strip():
+            errors.append(f"cue {cue.get('id')} needs a nonempty paragraph ID")
+            continue
+        paragraph = paragraph.strip()
+        if paragraph != previous and paragraph in seen_paragraphs:
+            errors.append(f"paragraph {paragraph} must be contiguous")
+        seen_paragraphs.add(paragraph)
+        previous = paragraph
     picture_hash = str(script.get("source_sha256") or scene.get("picture_sha256") or "")
     if review.get("script_sha256") != script_hash:
         errors.append("scorecard does not match the exact script")

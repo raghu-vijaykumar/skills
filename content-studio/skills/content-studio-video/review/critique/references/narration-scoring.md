@@ -44,6 +44,10 @@ For every named place, attraction, performance or activity, **try internet resea
 
 For footage of museums, historic sites, collections and named installations, inventory the **visible subjects** before drafting: timecode, full-resolution frame or readable label, distinctive visual features, proposed identity, source image or catalogue record, and match confidence. Research the depicted object or room, not only the venue. A venue overview cannot establish a coin's ruler, a sculpture's title, a manuscript's date, or an installation's name. Match those details against the footage and a reliable object-level source; state a brief fact that explains why the visible subject matters. If the label and source cannot establish the identity, mark it unknown and use only a supported broader fact or an open music/ambience beat. Do not award a passing added-value or factual-integrity score to a chapter that repeatedly substitutes descriptions of cuts, colors, size or movement for identifiable subjects and useful facts.
 
+Write one complete thought as a spoken paragraph. Keep a question with its answer, a claim with its explanation and a setup with its payoff, even across cuts. Prefer a single natural take. When splitting, give all related cues the same nonempty `paragraph` string and carry it from script to cadence manifest. Start a fresh ID only for a new thought. Never spread sentences evenly over footage. Shorten the paragraph or move it intact if it cannot fit. Leave space after it for the scene. Use confirmed experience and relevant facts. Omit invented frustration, memory asides, visible-action commentary and generic advice. Preserve meaningful uncertainty about claims.
+
+Listen across every join. Reject a stranded question or unfinished explanation even if each sentence has its own ID. Require the grouped cadence report for new takes.
+
 Score the written script on six axes, each 1–5 with cue-linked evidence:
 
 | Axis | Passing evidence |

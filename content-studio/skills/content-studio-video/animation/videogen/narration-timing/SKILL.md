@@ -7,6 +7,8 @@ description: Generate and verify narration cues for code-driven videos.
 
 Before production edits, complete the mandatory `content-studio-workflow` precheck with the exact method, script, outputs, estimate, and review criterion. Use `scripts/narration.mjs` to build timed cues and `scripts/verify-narration.mjs` to check the exact authored phrases and audio. A changed script or recorded voice invalidates the cue cache. Review synchronization in rendered motion.
 
+Plan spoken paragraphs before scheduling visual beats. Keep related phrases together through shot changes. Listen for a natural breath between setup and explanation. Reserve longer pauses for a completed idea or a deliberate demonstration. Never space lines evenly to fill a scene.
+
 Current Edge TTS generation captures provider `WordBoundary` events and MP3 bytes in the same response. `narration.ts` carries absolute `words` under each phrase; time chart states, labels, object actions, and caption highlights from those onsets. The verifier rejects out-of-bounds or disordered words. Legacy caches without word arrays still verify for unchanged audio, but their proportional caption highlight is approximate. A new voice or changed narration requires a new word clock, visual retiming, rerender, and exact-master review.
 
 The current narration cache assembles decoded phrases into one encoded MP3 so per-phrase encoder padding does not accumulate across the word clock. Verify the assembled audio duration against the final cue; a mismatched cache must be regenerated before any authored motion is timed to it.

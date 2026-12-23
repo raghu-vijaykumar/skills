@@ -19,13 +19,13 @@ spec.loader.exec_module(reviewer)
 class ScriptReviewTests(unittest.TestCase):
     def script(self):
         return {"source_sha256": "p" * 64, "segments": [
-            {"id": "a", "chapter": "opening", "start": 0, "end": 4,
+            {"id": "a", "paragraph": "question", "chapter": "opening", "start": 0, "end": 4,
              "text": "What will we discover here?"},
-            {"id": "b", "chapter": "opening", "start": 5, "end": 9,
+            {"id": "b", "paragraph": "question", "chapter": "opening", "start": 5, "end": 9,
              "text": "The first answer changes our plan."},
-            {"id": "c", "chapter": "market", "start": 10, "end": 14,
+            {"id": "c", "paragraph": "craft", "chapter": "market", "start": 10, "end": 14,
              "text": "We found another kind of craft."},
-            {"id": "d", "chapter": "market", "start": 15, "end": 19,
+            {"id": "d", "paragraph": "craft", "chapter": "market", "start": 15, "end": 19,
              "text": "That discovery made the evening memorable."},
         ]}
 
@@ -83,6 +83,15 @@ class ScriptReviewTests(unittest.TestCase):
         return {"status": "pass", "cue_count": 4,
                 "script_sha256": "s" * 64,
                 "creator_context_sha256": "c" * 64, "findings": []}
+
+    def test_missing_or_reopened_paragraph_stops_review(self):
+        script = self.script()
+        script["segments"][1].pop("paragraph")
+        script["segments"][3]["paragraph"] = "question"
+        self.script = lambda: script
+        errors = self.audit(self.reviewed())["errors"]
+        self.assertTrue(any("nonempty paragraph" in e for e in errors))
+        self.assertTrue(any("must be contiguous" in e for e in errors))
 
     def test_complete_scene_bound_review_passes_default_45_gate(self):
         report = self.audit(self.reviewed())

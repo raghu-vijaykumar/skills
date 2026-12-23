@@ -173,13 +173,14 @@ frames cannot prove:
 - Calibrate the desired natural pace from the creator's brief and a voiced
   pilot. The validator's 3.4 words/second is only a hard screen for crowded
   writing, not a target or permission to speed up a take.
-- Leave 0.2–0.4 seconds between paragraphs for a breath. Do not fill every
+- Allow a short natural breath within a paragraph. Do not fill every
   second; music and ambient sound need space.
 - Start a line about half a second before the relevant visual, then let the
   scene land.
 - If a line does not fit, split it across two segments or cut detail. Do not
   speed up the read.
-- There is no default maximum between **audible** cues. Choose a gap that lets
+- Write one complete thought as a spoken paragraph. Keep a question with its answer, a claim with its explanation and a setup with its payoff, even across cuts. Prefer a single natural take. When splitting, give all related cues the same nonempty `paragraph` string and carry it from script to cadence manifest. Start a fresh ID only for a new thought. Never spread sentences evenly over footage. Shorten the paragraph or move it intact if it cannot fit. Leave space after it for the scene. Use confirmed experience and relevant facts. Omit invented frustration, memory asides, visible-action commentary and generic advice. Preserve meaningful uncertainty about claims.
+- Keep audible joins within a paragraph at or below 0.9 seconds. There is no default maximum between completed paragraphs. Choose a gap that lets
   the scene, dialogue, show sound or music carry the intended beat; record that
   choice in the cue notes and listen to it in the picture mix. Apply a maximum
   only when the creator's current brief sets one. Measure raw and placed takes;

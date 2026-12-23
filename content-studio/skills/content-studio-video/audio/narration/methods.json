@@ -5,7 +5,7 @@
       "id": "audit-cadence",
       "script": "scripts/audit_cadence.py",
       "status": "supported",
-      "review": "Reject inserted silence, long internal pauses, scene overruns and audible cue gaps outside the approved range"
+      "review": "Reject inserted silence, long internal pauses, scene overruns and broken paragraph joins over 0.9 s and gaps outside the approved range between topics"
     },
     {
       "id": "mix-into-video",
