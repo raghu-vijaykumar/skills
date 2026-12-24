@@ -13,6 +13,14 @@ spec=importlib.util.spec_from_file_location("voice_bootstrap",SOURCE)
 voice=importlib.util.module_from_spec(spec);spec.loader.exec_module(voice)
 
 class VoiceBootstrapTests(unittest.TestCase):
+    def test_reused_vlog_scripts_pass_the_same_perspective_gate(self):
+        script = {"kind": "vlog", "segments": [
+            {"id": "cow", "start": 0, "end": 8, "text": "We were talking about white spots."}]}
+        with self.assertRaisesRegex(SystemExit, "first-person.*cow"):
+            voice.checked_segments(script)
+        script["segments"][0]["text"] = "See those spots? They look like stars to me."
+        self.assertEqual(voice.checked_segments(script)[0]["id"], "cow")
+
     def test_english_reference_requires_variant_and_valid_hash(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

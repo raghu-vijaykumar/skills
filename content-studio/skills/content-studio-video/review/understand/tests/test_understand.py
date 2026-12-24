@@ -260,6 +260,12 @@ class VoiceoverTests(unittest.TestCase):
         report = voiceover.validate(script, self.evidence(), reviewed_scenes=review)
         self.assertEqual(report["status"], "pass")
 
+    def test_voiceover_rejects_an_indirect_recap_before_recording(self):
+        script = self.script()
+        script["segments"][0]["text"] = "We were talking about how the spots resemble stars."
+        report = voiceover.validate(script, self.evidence())
+        self.assertTrue(any("Speak directly" in err for err in report["errors"]))
+
     def test_one_prompt_per_paragraph_and_no_unlabelled_splits(self):
         script = self.script()
         report = voiceover.validate(script, self.evidence())

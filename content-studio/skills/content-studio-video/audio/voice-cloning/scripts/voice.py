@@ -19,6 +19,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import narration  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "review" / "understand" / "scripts"))
 import scene_review  # noqa: E402
+import narrative_gate  # noqa: E402
+
+
+def checked_segments(script):
+    """Check the full vlog before --only filtering, reuse or assembly."""
+    segments = narration.validate_script(script)
+    if script.get("narration_perspective") or script.get("source_sha256") or script.get("kind") == "vlog":
+        findings = narrative_gate.viewpoint_findings(script)
+        if findings:
+            _fail("Review first-person vlog cues before recording: " +
+                  ", ".join(str(row["cue"]) for row in findings))
+    return segments
 
 SAMPLE_RATE = 24000
 
@@ -241,7 +253,7 @@ def cmd_synthesize(workspace, args):
     script_path = Path(args.script).expanduser().resolve()
     if not script_path.is_file():
         _fail("Narration script not found: " + str(script_path))
-    segments = narration.validate_script(narration.load_json(script_path))
+    segments = checked_segments(narration.load_json(script_path))
     if args.only:
         wanted = {item.strip() for item in args.only.split(",") if item.strip()}
         unknown = wanted - {segment["id"] for segment in segments}
@@ -541,7 +553,7 @@ def cmd_assemble(workspace, args):
     if not script_path.is_file():
         _fail("Narration script not found: " + str(script_path))
     script = narration.load_json(script_path)
-    segments = narration.validate_script(script)
+    segments = checked_segments(script)
 
     missing = [
         segment["id"]

@@ -4,6 +4,8 @@ description: Profile a Content Studio draft, agree an editable production plan a
 ---
 # Content Studio Workflow
 
+For creator-led vlogs, speak in first person from inside the visit. Use I for personal observations, we for shared experience and direct invitations to the viewer. Use the source conversation as evidence. Say what caught your eye or ask the actual question instead of reporting that you discussed it. Keep other people's opinions, offers and product claims attributed. Never invent a reaction or force a pronoun into every sentence. Review every line, including reused takes, in the original language. Apply a different perspective only on explicit direction.
+
 Author one complete thought per natural take before assigning visual windows. Keep related sentences together across cuts. Give split cues the same contiguous `paragraph` ID. Start a new ID only for a completed topic. Never space sentences evenly over footage. Listen to the actual joins. Allow up to 0.9 s within a thought and at least 1 s between topics. Move cuts or revise the paragraph if it cannot fit at natural speed.
 
 Repeat `--method <timeline-method-id>` on `profile` for selected methods. The source report records every audio stream, display rotation, sampled frame timing, and a full SHA-256; the capability report distinguishes available, missing, and unknown FFmpeg components. Set `method_id` on each production plan step that runs a selected method; plan validation refuses it unless the matching profile capability is available. A listing is planning evidence, so a bounded preview and the exact output still verify the actual graph.

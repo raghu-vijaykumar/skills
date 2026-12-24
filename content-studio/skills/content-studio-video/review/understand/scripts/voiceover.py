@@ -15,6 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import scene_review
+import narrative_gate
 import script_rhythm
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "audio" / "narration" / "scripts"))
 import audit_cadence
@@ -67,6 +68,8 @@ def validate(script, evidence=None, max_wps=3.4, min_wps=0.4, max_gap=None,
         segments = []
 
     if all(isinstance(row, dict) for row in segments):
+        for finding in narrative_gate.viewpoint_findings(script):
+            errors.append(f"{finding['cue']}: {finding['detail']}")
         try:
             audit_cadence.paragraphs(segments)
         except ValueError as error:

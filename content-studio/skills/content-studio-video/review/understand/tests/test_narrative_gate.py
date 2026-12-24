@@ -17,6 +17,22 @@ spec.loader.exec_module(gate)
 
 
 class NarrativeGateTests(unittest.TestCase):
+    def test_first_person_means_direct_experience_even_with_we(self):
+        for line in ("ಅದರ ಮೇಲೆ ನಕ್ಷತ್ರದ ಥರ ಕಾಣುತ್ತಲ್ಲಾ ಅಂತ ಅಲ್ಲೇ ಮಾತಾಡ್ಕೊಳ್ತಾ ಇದ್ವಿ.",
+                     "We were talking about how those dots look like stars.",
+                     "The vlogger notices white spots on the cow."):
+            script = {"segments": [{"id": "cow", "text": line}]}
+            self.assertIn("conversation_recap", {x["kind"] for x in gate.audit(script, {})["findings"]})
+            script["narration_perspective"] = "third_person"
+            self.assertFalse(gate.viewpoint_findings(script))
+
+    def test_keep_direct_address_and_other_peoples_claims(self):
+        for line in ("ಈ ಹಸುವಿನ ಮೈ ಮೇಲಿರೋ ಚುಕ್ಕೆಗಳನ್ನ ನೋಡಿ. ನನಗಂತೂ ನಕ್ಷತ್ರಗಳ ಥರ ಕಾಣಿಸ್ತಿವೆ.",
+                     "Look at those dots. They look like stars to me!",
+                     "The seller says we can exchange this pair tomorrow.",
+                     "ಒಂದು ಕ್ಯಾಂಡಿಗೆ ಹತ್ತು ರೂಪಾಯಿ ಅಂತ ಬೋರ್ಡ್ ಮೇಲಿದೆ."):
+            self.assertEqual(gate.audit({"segments": [{"text": line}]}, {})["findings"], [])
+
     def test_single_visible_action_in_english_or_kannada(self):
         for line in ("I'm waving my hand.", "We are standing in the queue.",
                      "ನಾನು ಕೈ ಬೀಸ್ತಾ ಇದ್ದೀನಿ.", "ನಾವು ಕ್ಯೂನಲ್ಲಿ ನಿಂತಿದ್ದೀವಿ."):

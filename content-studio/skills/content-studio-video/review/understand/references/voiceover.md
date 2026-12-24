@@ -163,6 +163,7 @@ frames cannot prove:
   inda cab hattidvi, and the Dubai Frame is just nearby.`
 - Avoid literary or formal Kannada in a casual vlog. Prefer the way the creator
   actually speaks. Keep sentences short enough to read in one breath.
+- Use source dialogue as context for a direct observation. Instead of “we were talking about how the spots look like stars”, say “ಈ ಹಸುವಿನ ಮೈ ಮೇಲಿರೋ ಬಿಳಿ ಚುಕ್ಕೆಗಳನ್ನ ನೋಡಿ. ನನಗಂತೂ ನಕ್ಷತ್ರಗಳ ಥರ ಕಾಣಿಸ್ತಿವೆ.” Keep price signs and vendor assurances attributed. Review every line for perspective even when the wording screen passes. Set `narration_perspective` to `first_person` for vlogs, or `third_person` for an explicitly requested outside narrator.
 - Use first-person plural (`naavu`, `namma`) for a shared trip. Use present tense
   for what is on screen and past tense for what just happened.
 - Do not translate the same idea twice. One Kannada phrase plus one English

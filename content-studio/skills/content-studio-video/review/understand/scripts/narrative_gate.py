@@ -35,6 +35,32 @@ def spoken(text: str) -> str:
     return " ".join(unicodedata.normalize("NFC", text).casefold().split())
 
 
+# "We were talking about" is grammatically first person but still
+# puts the conversation between the viewer and the experience.
+RECAP = re.compile(
+    r"\b(?:we|i) (?:were |was |had )?(?:talking|talked|chatting|chatted|discussed|discussing)"
+    r" (?:about |how |whether |that )|\b(?:the (?:vlogger|creator|narrator)|the family) "
+    r"(?:notices?|noticed|discusses|discussed|points? out|talks? about)\b"
+    r"|(?:ಅಂತ|ಬಗ್ಗೆ|ಎಂದು)\s+(?:ಅಲ್ಲೇ\s+|ಇಲ್ಲಿ\s+|ನಾವು\s+)*"
+    r"(?:ಮಾತಾಡ್ಕೊಳ್ತಾ|ಮಾತಾಡ್ತಾ|ಮಾತಾಡಿದ್ವಿ|ಮಾತಾಡಿಕೊಂಡ್ವಿ|ಮಾತನಾಡುತ್ತಿದ್ದೆವು|ಚರ್ಚಿಸಿದ್ವಿ|ಮಾತು ಬಂತು|ಇಲ್ಲಿ ಮಾತು)"
+    r"|(?:ಒಂದು )?(?:ಚರ್ಚೆ ಶುರುವಾಯ್ತು|ಸಲಹೆ ಬಂತು|ಮಾತೂ ಬಂತು|ಮಾತು ಮತ್ತೆ ಬೆಲೆಗೆ ಬಂತು)"
+    r"|(?:ಅಂತ|ಎಂದು) (?:ಮಾತು[.?!]|ಮಾತಾಡ್ಕೊಂಡ್ವಿ|ಒಂದು ಕ್ಲಾರಿಫಿಕೇಶನ್|ಕೇಳಿದ್ರೆ ಚೆನ್ನಾಗಿದೆ ಅಂದ್ರು)"
+    r"|ಅಂತ\s+(?:ಕೇಳಿದ್ವಿ|ಹೇಳಿದ್ದಾಯ್ತು|ಹೇಳಿದ್ದು ಆಯ್ತು|ಅಂದ್ವಿ|ಹೇಳಿ ನಕ್ಕಿದ್ದೂ ಆಯ್ತು)",
+    re.I,
+)
+
+
+def viewpoint_findings(script: dict) -> list[dict]:
+    """Screen vlog narration only. A source label or a vendor attribution can be necessary."""
+    if script.get("narration_perspective") == "third_person":
+        return []
+    return [{"cue": cue.get("id", "?"), "kind": "conversation_recap",
+             "detail": "Speak directly from the visit. Use the conversation as evidence. "
+                       "Keep another speaker's claim attributed."}
+            for cue in script.get("segments", []) if isinstance(cue, dict)
+            and RECAP.search(spoken(str(cue.get("text", ""))))]
+
+
 def opening_findings(cues: list[dict], context: dict) -> list[dict]:
     """Check the confirmed itinerary against spoken lines, never notes or titles."""
     stops = context.get("opening_stops", [])
@@ -85,7 +111,7 @@ def audit(script: dict, context: dict) -> dict:
         raise ValueError("Narration script needs nonempty segments")
     stances = latest_stances(context.get("creator_stances", []))
     allowed = set(map(str.lower, context.get("allowed_repeated_terms", [])))
-    findings = opening_findings(cues, context)
+    findings = opening_findings(cues, context) + viewpoint_findings(script)
     for cue in cues:
         identifier = cue.get("id", "?")
         text = cue.get("text", "")
@@ -127,6 +153,7 @@ def audit(script: dict, context: dict) -> dict:
                                       "stance": row.get("stance")}
                                      for row in stances],
             "editorial_review_required": [
+                "Does each vlog line invite the viewer into my or our experience without recapping the conversation or adopting someone else's claims?",
                 "Does each chapter build a viewer question, discovery, experience and payoff?",
                 "Do the creator's first-person feelings match their latest account?",
                 "Does every line add context beyond a literal description of the frame?",

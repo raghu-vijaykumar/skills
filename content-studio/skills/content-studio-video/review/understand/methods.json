@@ -23,7 +23,7 @@
       "id": "narrative-gate",
       "script": "scripts/narrative_gate.py",
       "status": "supported",
-      "review": "Resolve missing destinations and purposes, creator stance, visible-action filler and repetition before synthesis"
+      "review": "Review first-person voice and dialogue recaps, then resolve missing destinations and purposes, creator stance, visible-action filler and repetition before synthesis"
     },
     {
       "id": "script-review",
