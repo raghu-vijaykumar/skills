@@ -1,0 +1,4 @@
+interface:
+  display_name: "Market Scout"
+  short_description: "Research demand for offline mobile and Windows apps"
+  default_prompt: "Use $market-scout to research ten on-device app opportunities with competitor downloads and revenue estimates and recommend one to investigate."
