@@ -10,6 +10,7 @@ import json
 import os
 import platform
 import re
+import runpy
 import shutil
 import statistics
 import subprocess
@@ -411,6 +412,26 @@ def profile(draft: Path, sample: Path | None, planned_minutes: float | None,
 
 
 def default_steps(kind: str, stage: str | None = None) -> list[dict]:
+    if kind == "album":
+        # Keep selection and proof review separate from final page inspection.
+        return [
+            dict(id="A01", title="Review sources and rights", method_id="scan",
+                 route="Inspect sheets, exclusions, permissions and full-size selects",
+                 estimated_time="Time one sheet and scale by sheet count", output="index.json",
+                 acceptance="Confirm subjects, story order and must-keep moments", required=True),
+            dict(id="A02", title="Proof album", method_id="proof",
+                 route="Compare themes and review every frame and caption",
+                 estimated_time="Scale by measured proof time", output="Page proofs and album plan",
+                 acceptance="Confirm crops, type, voice and sequence", required=True),
+            dict(id="A03", title="Export album", method_id="render",
+                 route="Compose approved pages from originals",
+                 estimated_time="Benchmark a representative page", output="PDF, JPEGs and review.json",
+                 acceptance="All pages present and source hashes match", required=True),
+            dict(id="A04", title="Review exact album",
+                 route="Inspect final PDF and individual pages",
+                 estimated_time="Estimate from page count", output="Page review notes",
+                 acceptance="Resolve enlargement, crop, text and privacy concerns", required=True),
+        ]
     if kind == "linkedin":
         # A text-only opinion has no camera source or rendered master.
         return [
@@ -468,8 +489,12 @@ def default_steps(kind: str, stage: str | None = None) -> list[dict]:
 
 
 def validate_plan(plan: dict) -> None:
-    if plan.get("schema_version") != 1 or plan.get("kind") not in {"edited", "remotion", "linkedin"}:
-        raise ValueError("Plan needs schema_version 1 and kind edited, remotion or linkedin")
+    if plan.get("schema_version") != 1 or plan.get("kind") not in {"edited", "remotion", "linkedin", "album"}:
+        raise ValueError("Plan needs schema_version 1 and kind edited, remotion, linkedin or album")
+    if plan["kind"] == "album":
+        # Use the same units and allocation limits before approval and export.
+        parser = Path(__file__).resolve().parents[2] / "content-studio-photo-album/scripts/page_size.py"
+        runpy.run_path(str(parser))["dimensions"](plan.get("page_size"), 300)
     for field in ("goal", "inputs", "deliverables", "steps", "system_profile"):
         if not plan.get(field):
             raise ValueError(f"Plan needs {field}")
@@ -511,6 +536,10 @@ def validate_plan(plan: dict) -> None:
         if step.get("method_id"):
             if not isinstance(step["method_id"], str):
                 raise ValueError(f"Step {step['id']} method_id must be a string")
+            # Album operations use Pillow, outside the FFmpeg capability table.
+            if plan["kind"] == "album" and step["method_id"] in {"scan", "proof", "render"}:
+                ids.add(step["id"])
+                continue
             if plan.get("kind") == "linkedin" and step["method_id"] in {
                     "text-copy", "content-card", "videogen"}:
                 # LinkedIn's established copy/card/Remotion routes have their
@@ -523,7 +552,8 @@ def validate_plan(plan: dict) -> None:
                 raise ValueError(f"Step {step['id']} method {step['method_id']} capability is {state}; "
                                  "profile it or choose a supported fallback before plan approval")
         ids.add(step["id"])
-    required_review = ("Review exact LinkedIn package" if plan.get("kind") == "linkedin" else
+    required_review = ("Review exact album" if plan["kind"] == "album" else
+                       "Review exact LinkedIn package" if plan.get("kind") == "linkedin" else
                        "Review source handoff" if plan.get("stage") == "source-prep" else "Review exact final render")
     for title in ("Review sources and rights", required_review):
         if not any(step["title"] == title and step.get("required") is True for step in plan["steps"]):
@@ -558,7 +588,8 @@ def main(argv: list[str] | None = None) -> int:
     profile_parser.add_argument("--method", action="append", default=[],
                                 help="selected method ID to check against this FFmpeg build; repeatable")
     init = sub.add_parser("init")
-    init.add_argument("--kind", required=True, choices=("edited", "remotion", "linkedin"))
+    init.add_argument("--kind", required=True, choices=("edited", "remotion", "linkedin", "album"))
+    init.add_argument("--page-size", help="Required for albums, width x height with units e.g. 8x10in")
     init.add_argument("--stage", choices=("source-prep", "edited-render"),
                       help="edited kind: raw-folder handoff (default) or supplied-render continuation")
     init.add_argument("--category", choices=("global", "travel", "cooking", "daily"), default="global")
@@ -606,6 +637,8 @@ def main(argv: list[str] | None = None) -> int:
                 "published_video_insights": published_video_insights(draft),
                 "steps": default_steps(args.kind, args.stage),
                 "notes": "Edit routes, steps, estimates and review criteria before asking for approval."}
+        if args.kind == "album":
+            plan["page_size"] = args.page_size
         validate_plan(plan)
         write_json(plan_file, plan)
         print(plan_file)

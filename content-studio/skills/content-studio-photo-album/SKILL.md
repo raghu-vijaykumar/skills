@@ -1,0 +1,56 @@
+---
+name: content-studio-photo-album
+description: Turn a photo dump into a curated travel book, wedding album, birthday keepsake, family yearbook or other themed photo story. Select strong images, write personal captions and original quote lines, art-direct individual pages and export a custom-size PDF and JPEGs.
+---
+
+# Photo Album
+
+**Page size is mandatory.** Obtain the finished width, height and units of one page from the user before starting. If missing or ambiguous, ask for the size and orientation. Never assume a default or infer it from the photos. Record the exact same size in preflight and album.json. Use width first, for example `8x10in`, `297x210mm` or `25x25cm`. Confirm whether supplied spread dimensions refer to a pair of pages.
+
+Start with the folder, the audience and what is worth remembering. Use supplied context first. Ask only for missing essentials such as a must-include person or an uncertain place. Keep private photographs local. Never rename originals, delete rejects or post the album.
+
+## Read the photographs
+
+Use Python 3.11+ with Pillow 10+ and Georgia and Arial on Windows (DejaVu fallback). Resolve the script relative to this skill. Keep the draft outside the photo folder. Use a fresh output path for every run and unique Windows TEMP/content-studio/album/<run-id> storage for studies.
+
+```powershell
+python "$skill/scripts/album.py" scan "$photos" "$scratch/index"
+```
+
+Inspect every numbered sheet against index.json. Check skipped files and report gaps, including HEIC and RAW. Request compatible exports if important moments are missing. Use capture times as clues, checking camera clock changes. Group related scenes and bursts visually. Exact duplicates share a selection. Compare similar frames at full size for eye focus, expression, gesture, lighting, distractions and printable detail. Edge scores favor texture and noise. Preserve an irreplaceable imperfect moment in a smaller frame when useful. Document picks, alternates and exclusions by ID.
+
+## Shape the book
+
+Write the story in one sentence, then give each page a job. Choose enough pages for distinct moments. Change scale, alternate energy and stillness, and echo a cover detail at the close. Avoid repeating images or mechanically rotating templates.
+
+- For travel, try arrival, a sense of place, a person in the landscape, a local detail, a turning point and a departure. Verify names and dates. A ticket and a view from the train can tell one story together.
+- For a celebration, try anticipation, the gathering, a revealing gesture, the reaction and the quiet afterward. Check that important people have flattering frames. Pair a child's hand on the cake knife with the grandparent's reaction when both exist.
+- Compare two themes on the same representative photos. **atlas** uses warm paper, teal serif type and rust accents for field journals. **vow** uses blush paper and wine italics for intimate occasions. **nocturne** uses midnight blue, ivory bold type and gold accents for evening events or graphic architecture. Carry one visual language through the book.
+- Give each page a short label and one title, caption or original lyrical line. Write in the requested language and voice. Anchor the line in something visible or supplied. For a rainy outing with a shared umbrella, try *Three of us under one small sky.* Save longer lines for quiet pages. Never invent dialogue, feelings or memories. Verify and credit actual quotations. Keep original lines unattributed and distinguish them in the private notes.
+- Direct each crop. Protect faces, hands, horizons and meaningful context. Pick one dominant picture. Use **cover** for a framed opening, **vista** for a wide scene, **portrait** for a tall subject, **keepsake** for a restrained square and **echo** for two related verticals. Change the layout if cropping costs too much. For requested retouching or color edits, identify a visible issue, compare an approved derivative with the original and keep the source and edit history. The compositor handles framing and typography only.
+
+## Plan and produce
+
+Write album.json in the draft. Copy file and sha256 from index.json. Focus controls the crop bias on the excess axis from 0 (left/top) to 1 (right/bottom), default 0.5. Supply two photo objects only for echo.
+
+```json
+{
+  "page_size": "8x10in",
+  "theme": "atlas",
+  "pages": [
+    {"layout": "cover", "label": "Western Ghats", "text": "A road through the rain",
+     "photos": [{"file": "day1/road.jpg", "sha256": "<source digest>", "focus": [0.5, 0.35]}]}
+  ]
+}
+```
+
+Follow the [workflow precheck](../content-studio-workflow/SKILL.md) and its [approval and checklist instructions](../content-studio-workflow/references/planning.md). Create the draft directory first. Use the non-video profile and time a bounded page study. Include the source inventory, album.json hash, channel or private audience, theme comparison, page decisions, commands, measured estimates, fallbacks and review criteria in the editable plan. Obtain explicit approval of that revision before production. Recheck hashes before export and renew approval for changes.
+
+```powershell
+python "$workflow/scripts/preflight.py" --folder "$draft" profile --social
+python "$workflow/scripts/preflight.py" --folder "$draft" init --kind album --page-size "$pageSize" --goal "$story" --input "$photos" --deliverable "$draft/book/album.pdf"
+python "$skill/scripts/album.py" proof "$photos" "$draft/proofs" --plan "$draft/album.json"
+python "$skill/scripts/album.py" render "$photos" "$draft/book" --plan "$draft/album.json"
+```
+
+Inspect proofs for sequence, awkward line breaks, missing glyphs and crops. Inspect the actual exported PDF page by page and JPEGs at full resolution. Compare review.json enlargement and retained area with the source, check skin tones and private details, confirm counts and record each decision. A failed run may leave partial files. Deliver only verified outputs. Keep the editable plan and review records private. Verify the actual PDF dimensions against the requested page size. Pages are rasterized at 300 dpi for final and 100 dpi for proof, rounded to the nearest pixel. Minimum edge is one inch and maximum area is 500 square inches. Confirm vendor bleed, gutter and color requirements separately before print.

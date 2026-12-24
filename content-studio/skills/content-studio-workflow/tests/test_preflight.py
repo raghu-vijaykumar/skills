@@ -18,6 +18,18 @@ import compiler
 
 
 class PreflightTest(unittest.TestCase):
+    def test_album_requires_final_page_review(self):
+        plan = dict(schema_version=1, kind="album", goal="Trip", inputs=["photos"],
+                    deliverables=["album.pdf"], system_profile={"cpu": 4},
+                    steps=preflight.default_steps("album"))
+        with self.assertRaisesRegex(ValueError, "Page size"):
+            preflight.validate_plan(plan)
+        plan["page_size"] = "210x297mm"
+        preflight.validate_plan(plan)
+        plan["steps"].pop()
+        with self.assertRaisesRegex(ValueError, "Review exact album"):
+            preflight.validate_plan(plan)
+
     def test_direct_mux_cannot_reuse_pre_paragraph_track(self):
         with tempfile.TemporaryDirectory() as scratch:
             folder = Path(scratch) / "voice/narration"

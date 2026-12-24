@@ -9,6 +9,7 @@ Editable source for the Content Studio skill bundle and `@raghu-vijaykumar/video
 | Video from idea or supplied media | [Video](content-studio/skills/content-studio-video/SKILL.md) and [production workflow](content-studio/skills/content-studio-workflow/SKILL.md) |
 | Code-driven video and 3D | [Animation](content-studio/skills/content-studio-video/animation/SKILL.md), [Blender gallery](content-studio/skills/content-studio-video/animation/blender/README.md), and [videogen](content-studio/skills/content-studio-video/animation/videogen/SKILL.md) |
 | Post images | [Image styles and examples](content-studio/skills/content-studio-image/README.md) |
+| Photo dump, trip or celebration | [Photo Album](content-studio/skills/content-studio-photo-album/SKILL.md) for curated, captioned PDF books and individual pages |
 | YouTube, LinkedIn, or Instagram | [Social](content-studio/skills/content-studio-social/SKILL.md) |
 | Owned video and sound assets | [Stock library](content-studio/skills/content-studio-video/stock-library/README.md) |
 
