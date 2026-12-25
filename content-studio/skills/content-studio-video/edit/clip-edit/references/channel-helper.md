@@ -146,8 +146,17 @@ python scripts/content.py intro --channel out-of-office --all --force
 ```
 
 Prepends `assets/intro.mp4`, scaling/cropping it to the draft's frame and frame rate,
-adding silent audio when either clip lacks it, re-encoding with x264 crf 18. The
-un-introed cut is preserved as `video/before-intro.mp4`; `.intro.json`
+adding silent audio when either clip lacks it. SDR uses x264 CRF 18. For
+limited-range BT.2020 HLG, use the shared `intro.hlg_intro_filter` for the
+logo segment only, including when inserting it after a teaser in a custom edit.
+It maps SDR white to 203 cd/m² (about 75% HLG) via zscale and respects the
+source range and matrix. Untagged SDR artwork assumes BT.709 primaries
+and transfer. Check the source before using that assumption. Already tagged
+HLG bypasses the conversion. The intro command encodes HLG with 10-bit x265
+and checks output tags. It does not preserve Dolby Vision dynamic metadata.
+Review the brand colours and white level against the original on an HLG
+display. Stop for a separate colour decision on PQ or unsupported combinations.
+The un-introed cut is preserved as `.content-studio/before-intro.mp4`; `.intro.json`
 records the hashes so a second run is a no-op unless `--force`.
 
 ## Analytics

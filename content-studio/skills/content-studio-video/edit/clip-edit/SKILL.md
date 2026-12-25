@@ -5,6 +5,10 @@ description: Apply requested frame-accurate trims, cuts, or joins and review a s
 
 # Clip editing and compatibility engine
 
+For a channel intro in an HLG edit, use `scripts/intro.py`'s
+`hlg_intro_filter` on the intro only. Follow the [intro colour checks](references/channel-helper.md#intro)
+for both prepended intros and intros placed after a teaser.
+
 Complete the mandatory `content-studio-workflow` precheck before editing. The default camera-footage route hands prepared clips to the user for manual editing. Use this skill only for an explicitly requested trim, cut, join, or review of a supplied render.
 
 The maintained `scripts/content.py` CLI supports `edit trim --input <clip> --start <time> --end <time> --out <new-clip>`, `edit cut --input <clip> --remove <range> --out <new-clip>`, and `edit join` with an approved source order. A join is never the raw-folder default. Keep each output separate from originals and review transitions, color tags, audio, and the full edited export. Read [the edit guide](references/channel-helper.md) for HDR/Dolby Vision and mixed-format constraints.
