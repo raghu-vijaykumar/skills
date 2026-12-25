@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from page_size import dimensions
+from templates import TEMPLATES, colors, decorate, mount
 from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageStat, ImageFilter
 
 # Page regions use thousandths of each axis. Type scales with the shorter edge.
@@ -84,9 +85,18 @@ def scan(root, out):
     print(f"{len(seen)} unique images, {len(records)-len(seen)} duplicates or skipped files")
 
 
-def compose(root, page, theme, dimensions_px, number):
-    paper, ink, accent, face = THEMES[theme]
-    slots, copy = LAYOUTS[page["layout"]]
+def compose(root, page, theme, dimensions_px, number, template=None, palette=None):
+    if template is None:
+        if palette is not None:
+            raise ValueError("Select a template when using a palette")
+        paper, ink, accent, face = THEMES[theme]
+        slots, copy = LAYOUTS[page["layout"]]
+    else:
+        if template not in TEMPLATES or theme is not None:
+            raise ValueError("Use heirloom or editorial with palette and omit theme")
+        paper, ink, accent = colors(palette)
+        face = "georgia.ttf" if template == "heirloom" else "arialbd.ttf"
+        slots, copy = TEMPLATES[template][page["layout"]]
     if len(page["photos"]) != len(slots):
         raise ValueError(f"Page {number} needs {len(slots)} photos")
     canvas = Image.new("RGB", dimensions_px, paper)
@@ -108,18 +118,18 @@ def compose(root, page, theme, dimensions_px, number):
             evidence.append({"file": photo["file"], "enlarged": factor > 1,
                              "retained_area": round(pixels[0]*pixels[1]/(factor**2*pic.width*pic.height), 3)})
             frame = ImageOps.fit(pic, pixels, Image.Resampling.LANCZOS, centering=focus)
-            canvas.paste(frame, (sx(x), sy(y)))
+            mount(canvas, frame, (sx(x), sy(y)), template, page["layout"], accent, scale)
     draw = ImageDraw.Draw(canvas)
     x, y, w, h = sx(copy[0]), sy(copy[1]), sx(copy[2]), sy(copy[3])
     label = f"{number:02}    /    " + page["label"].upper()
-    small = font("arialbd.ttf", scale(14))
+    small = font("arialbd.ttf", scale(17 if template else 14))
     if draw.textlength(label, small) > w:
         raise ValueError(f"Shorten label on page {number}")
-    draw.rectangle((x, y, x+scale(40), y+scale(3)), fill=accent)
-    draw.text((x, y+scale(15)), label, font=small, fill=accent, anchor="lt")
+    decorate(canvas, template, (x, y, w, h), label, accent, small, scale)
     # Fit the actual glyph bounds. Reject overflow instead of clipping a quote.
     words = page["text"].split()
-    for size in range(65 if page["layout"] == "cover" else 44, 25, -1):
+    cover_size = {"editorial": 91, "heirloom": 73, None: 65}[template]
+    for size in range(cover_size if page["layout"] == "cover" else 44, 25, -1):
         style = font(face, scale(size))
         lines = []
         for word in words:
@@ -128,9 +138,12 @@ def compose(root, page, theme, dimensions_px, number):
             else:
                 lines.append(word)
         text = "\n".join(lines)
-        left, top, right, bottom = draw.multiline_textbbox((0, 0), text, font=style, spacing=scale(6))
+        align = "center" if template == "heirloom" else "left"
+        left, top, right, bottom = draw.multiline_textbbox((0, 0), text, font=style, spacing=scale(6), align=align)
         if words and right-left <= w and bottom-top <= h-scale(54):
-            draw.multiline_text((x-left, y+scale(54)-top), text, font=style, fill=ink, spacing=scale(6))
+            offset = (w-right+left)//2 if align == "center" else 0
+            draw.multiline_text((x-left+offset, y+scale(54)-top), text, font=style, fill=ink,
+                                spacing=scale(6), align=align)
             return canvas, evidence
     raise ValueError(f"Rewrite text on page {number}")
 
@@ -142,7 +155,8 @@ def render(root, out, plan, proof):
         raise ValueError("Empty album")
     report = []
     for number, page in enumerate(plan["pages"], 1):
-        canvas, evidence = compose(root, page, plan["theme"], pixels, number)
+        canvas, evidence = compose(root, page, plan.get("theme"), pixels, number,
+                                   plan.get("template"), plan.get("palette"))
         name = out / f"page-{number:03}.jpg"
         canvas.save(name, quality=96, subsampling=0, dpi=(dpi, dpi))
         # Append one page at a time to bound memory for long trips.
@@ -150,6 +164,7 @@ def render(root, out, plan, proof):
                     quality=96, subsampling=0)
         report.append({"page": number, "sha256": digest(name), "photos": evidence})
     save_json(out / "review.json", {"proof": proof, "page_size": plan["page_size"], "pixels": pixels,
+                                    "template": plan.get("template"), "palette": plan.get("palette"),
                                     "dpi": dpi, "pages": report, "pdf": digest(out / "album.pdf")})
 
 

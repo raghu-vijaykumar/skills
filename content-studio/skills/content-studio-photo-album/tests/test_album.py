@@ -8,9 +8,40 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import album
+from templates import PALETTES, TEMPLATES, colors
+from compare import compare
 
 
 class AlbumTest(unittest.TestCase):
+    def test_template_switch(self):
+        for style in TEMPLATES:
+            for layout, (frames, _) in album.LAYOUTS.items():
+                page = dict(self.page, layout=layout, photos=[self.photo]*len(frames))
+                for size in [(500, 350), (350, 500)]:
+                    for name, palette in PALETTES.items():
+                        pic, info = album.compose(self.root, page, None, size, 1, style, name)
+                        self.assertEqual(len(info), len(frames))
+                        self.assertEqual(pic.size, size)
+                        if layout == "cover":
+                            self.assertEqual(pic.getpixel((0, size[1]-1)), tuple(bytes.fromhex(palette[0][1:])))
+
+    def test_custom_palette_and_comparison(self):
+        palette = dict(paper="#FFFFFF", ink="#222222", accent="#573421")
+        self.assertEqual(colors(palette)[1], "#222222")
+        with self.assertRaises(ValueError):
+            colors(dict(palette, accent="#EEEEEE"))
+        with self.assertRaises(ValueError):
+            colors("missing")
+        target = self.base / "preview.html"
+        compare(self.root, [dict(self.page, label="</script>")], (500, 500), target)
+        html = target.read_text(encoding="utf8")
+        self.assertEqual(html.count("</script>"), 1)
+        (data, _, _), _ = json.JSONDecoder().raw_decode(html.split("credits]=", 1)[1])
+        self.assertEqual(set(data[0]["choices"]), set(PALETTES))
+        for pair in data[0]["choices"].values():
+            self.assertEqual(len(pair), 2)
+            self.assertTrue(all(photo.startswith("/9j/") for photo in pair))
+
     def setUp(self):
         work = tempfile.TemporaryDirectory()
         self.addCleanup(work.cleanup)

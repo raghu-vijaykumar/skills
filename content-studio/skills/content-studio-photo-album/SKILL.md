@@ -29,6 +29,28 @@ Write the story in one sentence, then give each page a job. Choose enough pages 
 - Give each page a short label and one title, caption or original lyrical line. Write in the requested language and voice. Anchor the line in something visible or supplied. For a rainy outing with a shared umbrella, try *Three of us under one small sky.* Save longer lines for quiet pages. Never invent dialogue, feelings or memories. Verify and credit actual quotations. Keep original lines unattributed and distinguish them in the private notes.
 - Direct each crop. Protect faces, hands, horizons and meaningful context. Pick one dominant picture. Use **cover** for a framed opening, **vista** for a wide scene, **portrait** for a tall subject, **keepsake** for a restrained square and **echo** for two related verticals. Change the layout if cropping costs too much. For requested retouching or color edits, identify a visible issue, compare an approved derivative with the original and keep the source and edit history. The compositor handles framing and typography only.
 
+## Choose a reusable template
+
+For an occasion album, set `template` and `palette` at book level. Omit the older `theme` field when using a template. Switch either value independently while keeping the five layout names, photos, labels and text. Recheck every crop and line break after switching.
+
+- **heirloom** uses arched portraits, fine rules, centered serif titles and paired arches for echo. Check faces near the curved corners. Use vista for an unmasked wide photograph.
+- **editorial** uses bold left-aligned typography and asymmetric photography. Try vista for a setting, portrait for the protagonist and echo for action and reaction.
+
+| Occasion | Suggested palette | Alternative | Story cue |
+| --- | --- | --- | --- |
+| Wedding | rosewood | champagne | Preparations, vows, family |
+| Travel | lagoon | papaya | Departures, encounters, home |
+| Pre-wedding | lilac | rosewood | Shared places and gestures |
+| Reception | champagne | lagoon | Arrival, toasts, dance floor |
+| Baby shower | sage | lilac | Small details and people gathering |
+| Birthday | papaya | sage | Anticipation, candles, laughter |
+
+These are starting points for any occasion. Match flowers, outfits or landscape colors. For custom colors replace the palette name with an object such as `{"paper":"#FFF6ED","ink":"#572135","accent":"#943C48"}`. Both foreground colors need 4.5 to 1 contrast with the paper. Keep comparison HTML private because it embeds photo proofs. Use a representative page number starting at one.
+
+```powershell
+python "$skill/scripts/compare.py" "$photos" "$scratch/styles.html" --plan "$draft/album.json" --page 1
+```
+
 ## Plan and produce
 
 Write album.json in the draft. Copy file and sha256 from index.json. Focus controls the crop bias on the excess axis from 0 (left/top) to 1 (right/bottom), default 0.5. Supply two photo objects only for echo.
@@ -36,7 +58,8 @@ Write album.json in the draft. Copy file and sha256 from index.json. Focus contr
 ```json
 {
   "page_size": "8x10in",
-  "theme": "atlas",
+  "template": "editorial",
+  "palette": "lagoon",
   "pages": [
     {"layout": "cover", "label": "Western Ghats", "text": "A road through the rain",
      "photos": [{"file": "day1/road.jpg", "sha256": "<source digest>", "focus": [0.5, 0.35]}]}

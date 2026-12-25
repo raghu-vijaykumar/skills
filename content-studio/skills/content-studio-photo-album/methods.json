@@ -1,6 +1,7 @@
 {
   "schema_version": 1,
   "methods": [
+    {"id":"compare","script":"scripts/compare.py","status":"supported","review":"Compare both templates and six palettes on one page"},
     {"id":"scan","script":"scripts/album.py","status":"supported","review":"Check sheets, duplicates, capture order and exclusions"},
     {"id":"proof","script":"scripts/album.py","status":"supported","review":"Compare crops, page sequence, theme and words"},
     {"id":"render","script":"scripts/album.py","status":"supported","review":"Inspect each final page, PDF and enlargement flags"}

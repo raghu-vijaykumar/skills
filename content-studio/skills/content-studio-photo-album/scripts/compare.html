@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Album studies</title>
+<style>
+body{background:#f5f3ee;color:#272825;font:15px system-ui;margin:3vw auto;width:min(94%,1150px)}
+header,nav,button,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,footer{justify-content:space-between}h1{font:normal clamp(32px,5vw,54px) Georgia;margin:0}
+select,button{padding:10px 14px;border:1px solid #ccc9c2;border-radius:24px;background:white;font:inherit;color:inherit;cursor:pointer}
+button[aria-pressed=true]{outline:2px solid #252521;outline-offset:1px}
+nav{margin:24px 0}i{display:block;width:16px;height:16px;border-radius:50%;border:1px solid #0002}
+main{display:grid;grid-template-columns:1fr 1fr;gap:3vw}figure{margin:0}img{display:block;width:100%;box-shadow:0 6px 20px #30261815}
+figcaption{margin:0 0 12px;font:24px Georgia}footer{margin:20px 0;color:#5b5a52;font-size:13px}
+a{color:inherit} @media(max-width:650px){main{grid-template-columns:1fr}button{font-size:13px;padding:8px}}
+</style>
+<header><h1>Album studies</h1><select aria-label="Photo study"></select></header>
+<nav aria-label="Color palette"></nav>
+<main><figure><figcaption>Heirloom</figcaption><img alt="Heirloom proof"></figure>
+<figure><figcaption>Editorial</figcaption><img alt="Editorial proof"></figure></main>
+<footer><span>Screen studies only</span><span id="colors"></span></footer>
+<script>
+const [pages,palettes,credits]=/*DATA*/;
+const menu=document.querySelector('select'),nav=document.querySelector('nav');
+pages.forEach((p,i)=>menu.add(new Option(p.label,i)));
+function show(name){
+ const page=pages[menu.selectedIndex];
+ document.querySelectorAll('img').forEach((img,i)=>img.src='data:image/jpeg;base64,'+page.choices[name][i]);
+ for(const btn of nav.children) btn.setAttribute('aria-pressed',btn.value===name);
+ document.getElementById('colors').textContent=['Paper','Ink','Accent'].map((title,i)=>title+' '+palettes[name][i]).join('    /    ');
+}
+for(const [name,[paper,ink,accent]] of Object.entries(palettes)){
+ const btn=document.createElement('button'),chip=document.createElement('i');
+ chip.style.background='linear-gradient(120deg,'+paper+' 50%,'+accent+' 50%)';
+ btn.append(chip,name[0].toUpperCase()+name.slice(1));btn.value=name;
+ btn.onclick=()=>show(name);nav.append(btn);
+}
+menu.onchange=()=>show(pages[menu.selectedIndex].palette);
+menu.onchange();
+credits.forEach(([label,url])=>{
+ const a=document.createElement('a');a.textContent=label;a.href=url;
+ document.querySelector('footer').append(a);
+});
+</script></html>
