@@ -3,6 +3,8 @@ name: content-studio-video-scene-authoring
 description: Author Remotion teaching scenes with reusable runtime components.
 ---
 
+Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for disposable files, including helper scripts, downloaded candidates, frames, logs and caches. Pass absolute scratch paths to tools. Keep deliverables and required evidence outside it. In `finally`, after all workers finish, remove only this run on success or failure. Preserve and report pending review or resume dependencies. For synchronous commands use [the task runner](../../../../content-studio-video/shared/task_temp.py) with `python <runner> <task> -- <command> ...` and `{temp}` in scratch arguments.
+
 # content-studio-video-scene-authoring
 
 Before production edits, complete the mandatory `content-studio-workflow` precheck with the exact method, script, outputs, estimate, and review criterion. Use the shared `../runtime/` components and project scene source. For each beat choose a clear representation, frame a hero element alone, and inspect a detail shot before viewing the narrated scene. Review at delivery size; do not claim a new renderer or asset exists without checking.

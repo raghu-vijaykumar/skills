@@ -10,6 +10,18 @@ const files=[path.join(root,'README.md'),path.join(root,'AGENTS.md'),
   path.join(bundle,'README.md'),path.join(bundle,'PROPOSED_FOLDER_STRUCTURE.md'),
   ...fs.readdirSync(path.join(bundle,'prompts')).filter((file)=>file.endsWith('.md')).map((file)=>path.join(bundle,'prompts',file))];
 const entries=discoverSkills(skillRoot);
+// Standalone skill calls may run outside this repository, without AGENTS.md.
+const standalone = ['job-scout', 'market-scout'].map(name => path.join(root, name, 'SKILL.md'));
+const specKit = path.join(root, '.agents', 'skills');
+if (fs.existsSync(specKit)) {
+  for (const name of fs.readdirSync(specKit).filter(name => name.startsWith('speckit-')))
+    standalone.push(path.join(specKit, name, 'SKILL.md'));
+}
+for (const file of [...entries.map(skill => skill.entry), ...standalone.filter(file => fs.existsSync(file))]) {
+  const policy = fs.readFileSync(file, 'utf8');
+  if (!policy.includes('%TEMP%') || !policy.includes('finally'))
+    throw new Error(`${path.relative(root, file)} needs the task temp location and cleanup instructions`);
+}
 for(const {folder,entry} of entries) {
   files.push(entry);
   const localReadme=path.join(folder,'README.md');

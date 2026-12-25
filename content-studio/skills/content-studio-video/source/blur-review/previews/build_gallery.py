@@ -5,11 +5,14 @@ import subprocess
 import sys
 from pathlib import Path
 
+# Resolve shared helpers from the actual skill, including installed junctions.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "shared"))
+import task_temp
+
+
 SKILL = Path(__file__).resolve().parents[1]
 ROOT = Path(__file__).resolve().parents[3]
 REPO = Path(__file__).resolve().parents[6]
-WORK = REPO / "tmp/capability-gallery/blur-review"
-WORK.mkdir(parents=True, exist_ok=True)
 sys.path.insert(0, str(ROOT / "edit/clip-edit/scripts"))
 sys.path.insert(0, str(ROOT / "shared"))
 import preprocess  # noqa: E402
@@ -60,4 +63,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    with task_temp.scratch("gallery") as folder:
+        WORK = Path(folder)
+        main()

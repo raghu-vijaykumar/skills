@@ -1,3 +1,4 @@
+import {taskTemp} from '../../../../../scripts/task-temp.mjs';
 // Instagram Reel publication keeps a checkpoint before every irreversible API call.
 // A failed or ambiguous media_publish response must be reconciled, never retried blindly.
 import fs from 'node:fs';
@@ -56,9 +57,9 @@ function probe(file) {
   if (!Number.isFinite(fps) || fps < 23 || fps > 60) throw new Error('Instagram Reel must be 23-60 fps');
 }
 
-export function prepareReel(plan, config = {}) {
+function prepareReel(plan, workDir) {
   probe(plan.render);
-  const root = path.resolve(process.cwd(), config.workDir ?? 'tmp', 'publish', plan.id);
+  const root = path.join(workDir, 'publish');
   fs.mkdirSync(root, {recursive: true});
   const output = path.join(root, 'instagram-upload.mp4');
   const cache = path.join(root, 'instagram-upload.json');
@@ -138,49 +139,60 @@ export async function publishInstagram(item, config, options = {}, fetchImpl = f
   }
   const sourceCommit = receipt.instagramContainerId ? receipt.instagramSourceCommit : committedSource(process.cwd(), item.dir);
   const auth = credentials(config);
-  const reelFile = (options.prepare ?? prepareReel)(plan, config);
-  let containerId = receipt.instagramContainerId;
-  if (!containerId) {
-    const body = new URLSearchParams({media_type: 'REELS', upload_type: 'resumable', caption: plan.caption,
-      share_to_feed: 'true', access_token: auth.accessToken});
-    const created = await graphJson(await fetchImpl(`${GRAPH}/${auth.version}/${auth.igUserId}/media`, {method: 'POST', body}));
-    if (!created.id || !created.uri) throw new Error('Instagram did not return a container ID and upload URI');
-    const uri = new URL(created.uri);
-    if (uri.protocol !== 'https:' || uri.hostname !== 'rupload.facebook.com' || uri.search || uri.hash) throw new Error('Instagram returned an unexpected upload URI');
-    containerId = created.id;
-    Object.assign(receipt, {instagramContainerId: containerId, instagramUploadUri: uri.toString(),
-      instagramSourceCommit: sourceCommit, instagramRenderSha256: renderSha256, instagramCaption: plan.caption,
-      instagramStatus: 'container-created'});
-    writeReceipt(receiptFile, receipt);
+  // Keep publication checkpoints in the draft, never in the upload staging area.
+  const scratch = taskTemp('instagram');
+  try {
+    const reelFile = options.prepare ? options.prepare(plan, config)
+      : prepareReel(plan, scratch.dir);
+    return await upload(reelFile);
+  } finally {
+    scratch.cleanup();
   }
-  if (receipt.instagramStatus !== 'ready') {
-    // Meta has returned upload errors for containers that nevertheless finished processing.
-    const current = await status(containerId, auth, fetchImpl);
-    if (['ERROR', 'EXPIRED'].includes(current.status_code)) throw new Error(`Instagram container ${containerId}: ${current.status_code} ${current.status ?? ''}`.trim());
-    if (current.status_code !== 'FINISHED') {
-      const size = fs.statSync(reelFile).size;
-      let uploadError = null;
-      try {
-        const response = await fetchImpl(receipt.instagramUploadUri, {method: 'POST',
-          headers: {Authorization: `OAuth ${auth.accessToken}`, offset: '0', file_size: String(size),
-            'Content-Type': 'application/octet-stream'}, body: fs.createReadStream(reelFile), duplex: 'half'});
-        if (!response.ok) uploadError = `HTTP ${response.status}: ${(await response.text()).slice(0, 200)}`;
-      } catch (error) { uploadError = error.message; }
-      try { await waitUntilReady(containerId, auth, fetchImpl, options); }
-      catch (error) { throw new Error(`${error.message}${uploadError ? `; upload response: ${uploadError}` : ''}`); }
+
+  async function upload(reelFile) {
+    let containerId = receipt.instagramContainerId;
+    if (!containerId) {
+      const body = new URLSearchParams({media_type: 'REELS', upload_type: 'resumable', caption: plan.caption,
+        share_to_feed: 'true', access_token: auth.accessToken});
+      const created = await graphJson(await fetchImpl(`${GRAPH}/${auth.version}/${auth.igUserId}/media`, {method: 'POST', body}));
+      if (!created.id || !created.uri) throw new Error('Instagram did not return a container ID and upload URI');
+      const uri = new URL(created.uri);
+      if (uri.protocol !== 'https:' || uri.hostname !== 'rupload.facebook.com' || uri.search || uri.hash) throw new Error('Instagram returned an unexpected upload URI');
+      containerId = created.id;
+      Object.assign(receipt, {instagramContainerId: containerId, instagramUploadUri: uri.toString(),
+        instagramSourceCommit: sourceCommit, instagramRenderSha256: renderSha256, instagramCaption: plan.caption,
+        instagramStatus: 'container-created'});
+      writeReceipt(receiptFile, receipt);
     }
-    receipt.instagramStatus = 'ready';
+    if (receipt.instagramStatus !== 'ready') {
+      // Meta has returned upload errors for containers that nevertheless finished processing.
+      const current = await status(containerId, auth, fetchImpl);
+      if (['ERROR', 'EXPIRED'].includes(current.status_code)) throw new Error(`Instagram container ${containerId}: ${current.status_code} ${current.status ?? ''}`.trim());
+      if (current.status_code !== 'FINISHED') {
+        const size = fs.statSync(reelFile).size;
+        let uploadError = null;
+        try {
+          const response = await fetchImpl(receipt.instagramUploadUri, {method: 'POST',
+            headers: {Authorization: `OAuth ${auth.accessToken}`, offset: '0', file_size: String(size),
+              'Content-Type': 'application/octet-stream'}, body: fs.createReadStream(reelFile), duplex: 'half'});
+          if (!response.ok) uploadError = `HTTP ${response.status}: ${(await response.text()).slice(0, 200)}`;
+        } catch (error) { uploadError = error.message; }
+        try { await waitUntilReady(containerId, auth, fetchImpl, options); }
+        catch (error) { throw new Error(`${error.message}${uploadError ? `; upload response: ${uploadError}` : ''}`); }
+      }
+      receipt.instagramStatus = 'ready';
+      writeReceipt(receiptFile, receipt);
+    }
+    // Persist uncertainty before the final request so a crash cannot cause a second public Reel.
+    receipt.instagramPublishAttemptedAt = new Date().toISOString();
     writeReceipt(receiptFile, receipt);
+    const published = await graphJson(await fetchImpl(`${GRAPH}/${auth.version}/${auth.igUserId}/media_publish`, {
+      method: 'POST', body: new URLSearchParams({creation_id: containerId, access_token: auth.accessToken})}));
+    if (!published.id) throw new Error('Instagram publish returned no media ID; reconcile before retrying');
+    receipt.instagramId = published.id;
+    receipt.instagramStatus = 'published';
+    receipt.instagramPublishedAt = new Date().toISOString();
+    writeReceipt(receiptFile, receipt);
+    return {instagramId: published.id, status: 'published'};
   }
-  // Persist uncertainty before the final request so a crash cannot cause a second public Reel.
-  receipt.instagramPublishAttemptedAt = new Date().toISOString();
-  writeReceipt(receiptFile, receipt);
-  const published = await graphJson(await fetchImpl(`${GRAPH}/${auth.version}/${auth.igUserId}/media_publish`, {
-    method: 'POST', body: new URLSearchParams({creation_id: containerId, access_token: auth.accessToken})}));
-  if (!published.id) throw new Error('Instagram publish returned no media ID; reconcile before retrying');
-  receipt.instagramId = published.id;
-  receipt.instagramStatus = 'published';
-  receipt.instagramPublishedAt = new Date().toISOString();
-  writeReceipt(receiptFile, receipt);
-  return {instagramId: published.id, status: 'published'};
 }

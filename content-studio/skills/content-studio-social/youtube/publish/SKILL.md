@@ -3,6 +3,8 @@ name: content-studio-social-youtube-publish
 description: Publish or schedule an approved Content Studio video to YouTube after its separate publication authorization.
 ---
 
+Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for disposable files, including helper scripts, downloaded candidates, frames, logs and caches. Pass absolute scratch paths to tools. Keep deliverables and required evidence outside it. In `finally`, after all workers finish, remove only this run on success or failure. Preserve and report pending review or resume dependencies. For synchronous commands use [the task runner](../../../content-studio-video/shared/task_temp.py) with `python <runner> <task> -- <command> ...` and `{temp}` in scratch arguments.
+
 # YouTube Publish
 
 Use the existing [video publishing skill](../../../content-studio-video/delivery/publish/SKILL.md) and [publishing contract](../../../content-studio-video/animation/videogen/references/publishing.md). This leaf selects the YouTube route; it does not implement a second uploader.

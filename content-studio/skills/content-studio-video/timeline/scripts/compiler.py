@@ -8,12 +8,15 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
+
+# Resolve shared helpers from the actual skill, including installed junctions.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "shared"))
+import task_temp
+
 
 from model import AUDIO_METHODS, GRAPHIC_METHODS, PICTURE_METHODS, POINT_TRANSITIONS
 from model import asset_path, sha256_file
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "shared"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "audio/narration/scripts"))
 import audit_cadence  # noqa: E402
 from mix_into_video import require_cadence  # noqa: E402
@@ -718,7 +721,7 @@ def _export(timeline: dict, resolved: dict, output: Path,
         expected = length
         seek_args = ["-ss", _fmt(start)]
     output.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="timeline-render-", dir=output.parent) as scratch:
+    with task_temp.scratch("timeline-render") as scratch:
         analysis = None
         mode, measured = "dynamic", None
         if (preview_range is None and resolved["audio_policy"] != "copy_source"
@@ -756,7 +759,7 @@ def _export(timeline: dict, resolved: dict, output: Path,
             raise RuntimeError("Rendered duration or streams failed validation")
         if copy_video and preview_range is None:
             verify_picture_copy(resolved["clips"][0]["path"], temporary)
-        os.replace(temporary, output)
+        task_temp.promote(temporary, output)
     return {"output": str(output), "output_sha256": sha256_file(output),
             "duration": delivered["duration"], "audio_analysis": analysis}
 

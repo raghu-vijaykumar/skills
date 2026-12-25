@@ -3,6 +3,8 @@ name: content-studio-video-sfx
 description: Import and audition Earshot sounds, create reviewed effects, and propose evidence-linked SFX cues for edited or code-driven Content Studio video.
 ---
 
+Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for disposable files, including helper scripts, downloaded candidates, frames, logs and caches. Pass absolute scratch paths to tools. Keep deliverables and required evidence outside it. In `finally`, after all workers finish, remove only this run on success or failure. Preserve and report pending review or resume dependencies. For synchronous commands use [the task runner](../../../content-studio-video/shared/task_temp.py) with `python <runner> <task> -- <command> ...` and `{temp}` in scratch arguments.
+
 # Content Studio SFX
 
 The [stock library](../../stock-library/SKILL.md) owns one reusable catalogue. The Earshot bank is pinned and shipped as WAVs under its `assets/media/sfx/earshot/` folder, without copying the Earshot repository into this bundle. Browse its [listening gallery](../../stock-library/assets/earshot-gallery.html) and catalogue before choosing an effect. A bank audit pass establishes technical cleanliness, not creative suitability; listen to the entire effect and tail before approving it for final use. Preserve the original source, exact recipe, license, hash, and Earshot revision when creating a new sound. `fit` outputs remain derivatives of their recording and inherit its rights.

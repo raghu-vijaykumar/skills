@@ -3,7 +3,13 @@
 import argparse
 import json
 import subprocess
+import sys
 from pathlib import Path
+
+# Resolve shared helpers from the actual skill, including installed junctions.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "shared"))
+import task_temp
+
 
 SKILL = Path(__file__).resolve().parents[1]
 REPO = Path(__file__).resolve().parents[6]
@@ -15,12 +21,10 @@ def run(args):
         raise RuntimeError((result.stdout + result.stderr)[-1200:])
 
 
-def main():
+def main(work):
     parser = argparse.ArgumentParser()
     parser.add_argument("--blender", default="blender", help="Blender 4.x executable")
     args = parser.parse_args()
-    work = REPO / "tmp/capability-gallery/engineering-3d"
-    work.mkdir(parents=True, exist_ok=True)
     spec = json.loads((SKILL / "examples/illustrative-cpu-assembly.json")
                       .read_text(encoding="utf-8"))
     # A small preview preserves all authored events while avoiding a full
@@ -41,4 +45,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    with task_temp.scratch("gallery") as folder:
+        main(Path(folder))

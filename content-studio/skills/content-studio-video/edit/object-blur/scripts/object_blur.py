@@ -11,8 +11,12 @@ import math
 import os
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
+
+# Resolve shared helpers from the actual skill, including installed junctions.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "shared"))
+import task_temp
+
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -319,7 +323,7 @@ def analyze(timeline: dict, out_dir: Path, target: str, *,
                                  for index, row in enumerate(rows)):
         raise ValueError("Detection frame count or order changed")
     selections, selection_flags = _track_selections(rows, clicks, width, height) if clicks else ({}, set())
-    with tempfile.TemporaryDirectory(prefix="object-blur-", dir=out_dir) as scratch:
+    with task_temp.scratch("object-blur") as scratch:
         temporary = Path(scratch) / "mask.mkv"
         encoder = subprocess.Popen([
             "ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-n",
@@ -382,7 +386,7 @@ def analyze(timeline: dict, out_dir: Path, target: str, *,
                 code = encoder.wait()
             if code:
                 raise RuntimeError(f"Mask encoding failed: {error[-900:]}")
-        os.replace(temporary, matte)
+        task_temp.promote(temporary, matte)
     if not any_match:
         # An entirely empty automatic result is never evidence that a
         # sensitive target was absent from the supplied video.

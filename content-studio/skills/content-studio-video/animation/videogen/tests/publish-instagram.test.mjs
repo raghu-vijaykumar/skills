@@ -1,3 +1,4 @@
+import os from 'node:os';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -5,7 +6,7 @@ import {execFileSync} from 'node:child_process';
 import {test} from 'node:test';
 import {instagramPlan, publishInstagram} from '../scripts/publish-instagram.mjs';
 
-const tempRoot = path.resolve('tmp');
+const tempRoot = os.tmpdir();
 fs.mkdirSync(tempRoot, {recursive: true});
 function fixture() {
   const root = fs.mkdtempSync(path.join(tempRoot, 'videogen-instagram-'));

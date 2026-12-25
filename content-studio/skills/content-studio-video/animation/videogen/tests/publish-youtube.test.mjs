@@ -1,3 +1,4 @@
+import os from 'node:os';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -33,7 +34,7 @@ test('cancelled upload ends progress without reporting completion', async t => {
   assert.equal(logs.length, 1);
 });
 
-const tempRoot = path.resolve('tmp');
+const tempRoot = os.tmpdir();
 fs.mkdirSync(tempRoot, {recursive: true});
 function cleanup(root) {
   if (!path.resolve(root).startsWith(tempRoot + path.sep)) throw new Error(`Unsafe test cleanup: ${root}`);

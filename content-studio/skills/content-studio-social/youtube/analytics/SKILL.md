@@ -3,6 +3,8 @@ name: content-studio-social-youtube-analytics
 description: Refresh and interpret owned YouTube channel analytics for Content Studio videos and ideas.
 ---
 
+Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for disposable files, including helper scripts, downloaded candidates, frames, logs and caches. Pass absolute scratch paths to tools. Keep deliverables and required evidence outside it. In `finally`, after all workers finish, remove only this run on success or failure. Preserve and report pending review or resume dependencies. For synchronous commands use [the task runner](../../../content-studio-video/shared/task_temp.py) with `python <runner> <task> -- <command> ...` and `{temp}` in scratch arguments.
+
 # YouTube Analytics
 
 Use the existing owned-channel collector; this skill does not create a parallel analytics store. For a configured channel, run `python <bundle>/skills/content-studio-video/edit/clip-edit/scripts/content.py insights --channel <slug> --refresh --vtr-count 20`. For a bounded video report, run `python <bundle>/skills/content-studio-video/edit/clip-edit/scripts/content.py analytics --channel <slug> --last 5` or select `--video <id>`. Read the resulting channel `analytics/` records and `analysis/analytics/insights.json` when present. If authorization or a Studio measurement is unavailable, report that field as unavailable.

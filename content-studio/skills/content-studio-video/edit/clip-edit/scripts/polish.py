@@ -17,9 +17,13 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 from datetime import datetime
 from pathlib import Path
+
+# Resolve shared helpers from the actual skill, including installed junctions.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "shared"))
+import task_temp
+
 
 import numpy as np
 
@@ -133,9 +137,11 @@ def polish(args) -> dict:
         raise PolishError("no filters selected")
     output.parent.mkdir(parents=True, exist_ok=True)
     work = None
+    staging = None
     try:
         if args.stabilize:
-            work = Path(tempfile.mkdtemp(prefix="polish-stab-", dir=output.parent))
+            staging = task_temp.scratch("polish-stab")
+            work = Path(staging.name)
             run(["ffmpeg", "-nostdin", "-y", "-hide_banner", "-loglevel", "error",
                  "-i", str(source), "-map", "0:v:0",
                  "-vf", "vidstabdetect=shakiness=5:accuracy=9:result=transforms.trf",
@@ -149,8 +155,8 @@ def polish(args) -> dict:
              "-pix_fmt", "yuv420p", *color, "-c:a", "copy",
              "-movflags", "+faststart", str(output)], cwd=work)
     finally:
-        if work is not None:
-            shutil.rmtree(work, ignore_errors=True)
+        if staging is not None:
+            staging.cleanup()
     produced = probe(output)
     manifest = {
         "schema_version": 1,

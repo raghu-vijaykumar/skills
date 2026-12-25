@@ -8,8 +8,13 @@ import hashlib
 import json
 import os
 import subprocess
-import tempfile
+import sys
 from pathlib import Path
+
+# Resolve shared helpers from the actual skill, including installed junctions.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "shared"))
+import task_temp
+
 
 
 def digest(path: Path) -> str:
@@ -70,7 +75,7 @@ def mix(video: Path, narration: Path, output: Path, *, original_gain: float = 0.
         graph = (f"[1:a:0]volume={voice_gain},apad,atrim=0:{limit},"
                  "alimiter=limit=0.95[aout]")
     output.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="voice-mix-", dir=output.parent) as scratch:
+    with task_temp.scratch("voice-mix") as scratch:
         temporary = Path(scratch) / output.name
         command = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
                    "-i", str(video), "-i", str(narration), "-filter_complex", graph,
@@ -91,7 +96,7 @@ def mix(video: Path, narration: Path, output: Path, *, original_gain: float = 0.
             raise RuntimeError("mixed video failed picture/audio stream validation")
         if abs(float(delivered["format"]["duration"]) - duration) > 0.2:
             raise RuntimeError("mixed video duration differs from the manual edit")
-        os.replace(temporary, output)
+        task_temp.promote(temporary, output)
     report = {"input_video": str(video), "input_sha256": digest(video),
               "narration": str(narration), "narration_sha256": digest(narration),
               "output": str(output), "output_sha256": digest(output),

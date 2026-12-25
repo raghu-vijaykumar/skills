@@ -3,6 +3,8 @@ name: content-studio-video-publish
 description: Publish an approved Remotion or edited video to YouTube now, schedule it on YouTube, or publish an Instagram Reel now. Use only after human review and an explicit publication request.
 ---
 
+Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for disposable files, including helper scripts, downloaded candidates, frames, logs and caches. Pass absolute scratch paths to tools. Keep deliverables and required evidence outside it. In `finally`, after all workers finish, remove only this run on success or failure. Preserve and report pending review or resume dependencies. For synchronous commands use [the task runner](../../../content-studio-video/shared/task_temp.py) with `python <runner> <task> -- <command> ...` and `{temp}` in scratch arguments.
+
 # Content Studio Publish
 
 The platform entrypoints are [Social YouTube Publish](../../../content-studio-social/youtube/publish/SKILL.md) and [Social Instagram Publish](../../../content-studio-social/instagram/publish/SKILL.md). This skill remains the shared video publishing implementation.

@@ -1,3 +1,4 @@
+import {taskTemp} from '../../../../../scripts/task-temp.mjs';
 // Render one format edition from a shared content package. Source originals
 // remain in tmp/source-assets; staged copies and exported cards are ignored.
 import fs from 'node:fs';
@@ -18,8 +19,9 @@ if (!['all', 'carousel', 'post'].includes(requested)) {
   process.exit(1);
 }
 
+const scratch = taskTemp("content-render");
 function run(command, commandArgs, label) {
-  const result = spawnSync(command, commandArgs, {encoding: 'utf8', maxBuffer: 30 * 1024 * 1024});
+  const result = spawnSync(command, commandArgs, {env: scratch.env, encoding: 'utf8', maxBuffer: 30 * 1024 * 1024});
   if (result.error || result.status !== 0) {
     const output = `${result.stdout ?? ''}\n${result.stderr ?? ''}`.trim().split(/\r?\n/).filter(Boolean);
     throw new Error(`${label} failed: ${result.error?.message ?? output.slice(-8).join('\n')}`);
@@ -31,8 +33,9 @@ try {
   run(process.execPath, [fileURLToPath(new URL('./content-check.mjs', import.meta.url)), id], 'Content validation');
   const formats = requested === 'all' ? ['carousel', 'post'].filter((format) => loaded.config.editions[format]) : [requested];
   if (formats.some((format) => !loaded.config.editions[format])) throw new Error(`${requested} edition is not defined`);
-  const stageDir = path.resolve(project.publicDir ?? 'public', 'content-assets', id);
-  const propsDir = path.resolve(project.workDir ?? 'tmp', 'content-render', id);
+  const publicDir = path.join(scratch.dir, 'public');
+  const stageDir = path.join(publicDir, 'content-assets', id);
+  const propsDir = path.join(scratch.dir, 'props');
   const outputRoot = path.resolve(project.workDir ?? 'out', 'content', id);
   fs.mkdirSync(stageDir, {recursive: true});
   fs.mkdirSync(propsDir, {recursive: true});
@@ -84,13 +87,13 @@ try {
     const output = path.join(formatDir, `${basename}${extension}`);
     if (card.kind === 'video' || card.kind === 'gif') {
       const mp4 = card.kind === 'gif' ? path.join(propsDir, `${format}-${basename}.mp4`) : output;
-      run(process.execPath, [cli, 'render', entry, 'ContentCard', mp4, `--props=${propsPath}`, '--codec=h264', '--crf=18'], `Render ${format}/${basename}`);
+      run(process.execPath, [cli, 'render', entry, 'ContentCard', mp4, `--public-dir=${publicDir}`, `--props=${propsPath}`, '--codec=h264', '--crf=18'], `Render ${format}/${basename}`);
       if (card.kind === 'gif') {
         const filter = '[0:v]fps=15,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=3';
         run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', mp4, '-filter_complex', filter, '-loop', '0', output], `GIF ${format}/${basename}`);
       }
     } else {
-      run(process.execPath, [cli, 'still', entry, 'ContentCard', output, `--props=${propsPath}`, '--frame=0'], `Render ${format}/${basename}`);
+      run(process.execPath, [cli, 'still', entry, 'ContentCard', output, `--public-dir=${publicDir}`, `--props=${propsPath}`, '--frame=0'], `Render ${format}/${basename}`);
     }
     return {file: path.relative(outputRoot, output).replace(/\\/g, '/'), kind: card.kind, evidenceId: card.evidenceId ?? null, sourceUrl: asset?.sourceUrl ?? null, attribution: asset?.attribution ?? null};
   };
@@ -118,5 +121,7 @@ try {
   console.log(`Content render: ${id} exported ${exported.length} asset(s) to ${outputRoot}`);
 } catch (error) {
   console.error(`Content render: ${error.message}`);
-  process.exit(1);
+  process.exitCode = 1;
+} finally {
+  scratch.cleanup();
 }

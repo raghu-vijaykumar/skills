@@ -3,6 +3,8 @@ name: market-scout
 description: Research small on-device mobile and Windows app opportunities, competition, market size, competitor downloads and revenue estimates, distribution and buyer behavior. Use for product discovery, weekly opportunity scans, evaluating a niche, or designing customer research before building. Excludes investment research.
 ---
 
+Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for disposable files, including helper scripts, downloaded candidates, frames, logs and caches. Pass absolute scratch paths to tools. Keep deliverables and required evidence outside it. In `finally`, after all workers finish, remove only this run on success or failure. Preserve and report pending review or resume dependencies.
+
 # Market Scout
 
 Recommend one small app opportunity to investigate or pass. Distinguish desk research, primary research and live sales evidence. Start with available information, label assumptions and honor explicit scope changes.

@@ -3,6 +3,8 @@ name: content-studio-video-preprocess
 description: Order and diagnose camera originals for manual editing; carry proposed changes into the delivery timeline.
 ---
 
+Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for disposable files, including helper scripts, downloaded candidates, frames, logs and caches. Pass absolute scratch paths to tools. Keep deliverables and required evidence outside it. In `finally`, after all workers finish, remove only this run on success or failure. Preserve and report pending review or resume dependencies. For synchronous commands use [the task runner](../../../content-studio-video/shared/task_temp.py) with `python <runner> <task> -- <command> ...` and `{temp}` in scratch arguments.
+
 # Camera source preprocessing
 
 Complete the mandatory `content-studio-workflow` precheck and its approved step checklist before changing the draft. Diagnose each source issue, select the exact method script, and preserve the original video.

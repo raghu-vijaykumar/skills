@@ -9,8 +9,13 @@ import json
 import math
 import os
 import subprocess
-import tempfile
+import sys
 from pathlib import Path
+
+# Resolve shared helpers from the actual skill, including installed junctions.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "shared"))
+import task_temp
+
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -99,7 +104,7 @@ def generate(source: Path, output: Path, *, start: float, duration: float,
     count = round(duration * fps)
     if count < 1:
         raise ValueError("Matte duration must include at least one frame")
-    with tempfile.TemporaryDirectory(prefix="subject-matte-", dir=output.parent) as scratch:
+    with task_temp.scratch("subject-matte") as scratch:
         temporary = Path(scratch) / "matte.mp4"
         decode = subprocess.Popen([
             "ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin",
@@ -145,7 +150,7 @@ def generate(source: Path, output: Path, *, start: float, duration: float,
             raise RuntimeError((decode_error + "\n" + encode_error)[-1200:])
         if include_person and person_pixels < 64:
             raise ValueError("No person was detected; review the shot or use --person off for terrain only")
-        os.replace(temporary, output)
+        task_temp.promote(temporary, output)
     record = {"source": str(source), "source_sha256": sha256(source),
               "matte": str(output), "matte_sha256": sha256(output),
               "start": start, "duration": duration, "fps": fps,

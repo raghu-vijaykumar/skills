@@ -3,6 +3,8 @@ name: content-studio-video-reel-sfx
 description: Source clean licensed sound effects for an Instagram Reel when available, or extract timestamped reference candidates without voice or music bleed.
 ---
 
+Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for disposable files, including helper scripts, downloaded candidates, frames, logs and caches. Pass absolute scratch paths to tools. Keep deliverables and required evidence outside it. In `finally`, after all workers finish, remove only this run on success or failure. Preserve and report pending review or resume dependencies. For synchronous commands use [the task runner](../../../content-studio-video/shared/task_temp.py) with `python <runner> <task> -- <command> ...` and `{temp}` in scratch arguments.
+
 # Instagram Reel sound effects
 
 Use this skill for a user-supplied public Instagram Reel when they want its sound effects as separate files. First check whether a recognizable effect has a standalone source in an official sound library with terms that cover the intended video platforms. Prefer that clean file for reuse, and record its creator, item URL, license and attribution terms. A similar library sound is a substitute, never an identified original without evidence. The [stock library](../../stock-library/SKILL.md) owns the Git catalogue; a source with unknown rights stays reference-only and its WAV remains local and ignored by Git. Do not redistribute a licensed library file as public standalone stock if its license limits that use.

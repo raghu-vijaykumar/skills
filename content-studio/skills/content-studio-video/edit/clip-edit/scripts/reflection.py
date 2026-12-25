@@ -21,6 +21,11 @@ import sys
 import time
 from pathlib import Path
 
+# Resolve shared helpers from the actual skill, including installed junctions.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "shared"))
+import task_temp
+
+
 import numpy as np
 from PIL import Image
 
@@ -270,7 +275,7 @@ def write_html(report: dict, path: Path) -> None:
             rows.append(
                 "<tr>"
                 f"<td>{clip['name']}</td><td>{scene['id']}</td>"
-                f"<td>{scene['start_seconds']:.2f}–{scene['end_seconds']:.2f}</td>"
+                f"<td>{scene['start_seconds']:.2f}â€“{scene['end_seconds']:.2f}</td>"
                 f"<td>{scene['decision']}</td><td>{issue['type']}</td>"
                 f"<td>{scene['metrics']['candidate_mean']:.3f}</td>"
                 f"<td>{scene['metrics']['persistent_fraction']:.3f}</td>"
@@ -284,7 +289,7 @@ def write_html(report: dict, path: Path) -> None:
             "font-size:.9rem}th{background:#f8fafc;text-transform:uppercase;font-size:.75rem}"
             "tr:hover td{background:#f8fafc}a{color:#0369a1}</style>"
             "<h1>Reflection analysis</h1>"
-            f"<p>{len(report['clips'])} clip(s) · generated {report['generated_at']} · "
+            f"<p>{len(report['clips'])} clip(s) Â· generated {report['generated_at']} Â· "
             "candidate masks are evidence, not a separation result</p>"
             "<table><thead><tr><th>Clip</th><th>Scene</th><th>Time (s)</th><th>Decision</th>"
             "<th>Type</th><th>Candidate</th><th>Persistent</th><th>Glare peak</th>"
@@ -572,9 +577,8 @@ def fix_manifest(manifest_path: Path, output: Path,
             "benchmark a licensed backend")
     metadata = enhance.probe_video(source)
     output.parent.mkdir(parents=True, exist_ok=True)
-    temp = output.with_name(output.stem + ".tmp" + output.suffix)
-    temp.unlink(missing_ok=True)
-    try:
+    with task_temp.scratch("reflection") as folder:
+        temp = Path(folder) / output.name
         command = _mask_command(source, temp, masks,
                                 float(metadata["duration_seconds"]))
         enhance.run(command)
@@ -585,9 +589,7 @@ def fix_manifest(manifest_path: Path, output: Path,
                                        encoding="utf-8")
             temp.unlink(missing_ok=True)
             raise ReflectionError("quality validation rejected the correction")
-        os.replace(temp, output)
-    finally:
-        temp.unlink(missing_ok=True)
+        task_temp.promote(temp, output)
     previews = []
     for scene in clip.get("scenes", []):
         if not approved(scene, allow_pending):
@@ -640,18 +642,15 @@ def preview_manifest(manifest_path: Path, output: Path,
     length = max(0.5, min(float(seconds), scene_end - scene_start))
     start = scene_start + max(0.0, (scene_end - scene_start - length) / 2)
     output.parent.mkdir(parents=True, exist_ok=True)
-    temp = output.with_name(output.stem + ".tmp" + output.suffix)
-    temp.unlink(missing_ok=True)
-    try:
+    with task_temp.scratch("reflection") as folder:
+        temp = Path(folder) / output.name
         command = _mask_command(source, temp, masks, length,
                                 trim=(start, length),
                                 filter_override=(scene.get("issue") or {}).get(
                                     "parameters", {}).get("preview_filter",
                                                           PREVIEW_FILTER))
         enhance.run(command)
-        os.replace(temp, output)
-    finally:
-        temp.unlink(missing_ok=True)
+        task_temp.promote(temp, output)
 
     before = []
     after = []
@@ -791,8 +790,8 @@ def run_benchmark(source: Path, config_path: Path, output_root: Path,
             "border-bottom:1px solid #e2e8f0;text-align:left}"
             "th{background:#f8fafc;text-transform:uppercase;font-size:.75rem}</style>"
             f"<h1>Reflection benchmark: {name}</h1>"
-            f"<p>License: {config.get('license') or 'unspecified'} · "
-            f"accepted {summary['accepted']}/{summary['samples']} · "
+            f"<p>License: {config.get('license') or 'unspecified'} Â· "
+            f"accepted {summary['accepted']}/{summary['samples']} Â· "
             f"mean runtime {summary['mean_runtime_seconds'] or '-'}s</p>"
             "<table><thead><tr><th>Scene</th><th>Runtime (s)</th>"
             "<th>Candidate reduction</th><th>Glare reduction</th>"

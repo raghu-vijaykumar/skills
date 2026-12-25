@@ -9,14 +9,15 @@ with generated-tone audio; the source videos are untouched.
 
 ## Capability matrix
 
-| Capability | Status | Input → Output | Delivery timeline | Evidence | Limits |
+| Capability | Status | Input â†’ Output | Delivery timeline | Evidence | Limits |
 | --- | --- | --- | --- | --- | --- |
-| `presets` | Supported | Category + preset ID + proposed cues → resolved preset JSON + cue validation | Specialist only | [Actual cooking-recipe result](previews/cooking-recipe-resolved.json) | Style specification and validation layer; JSON is not proof of a rendered animation. |
-| `text-behind-subject` | Supported | Shot, local foreground matte, title cue → rising title behind person/terrain in one SDR timeline export | Yes | [Synthetic rendered preview](previews/text-behind-subject.gif) | One matte per cue; review thin limbs, terrain edges, and title placement. |
-| `subject-matte` | Supported | Shot + optional terrain polygon → locally inferred person/foreground mask | Prepares timeline asset | [Synthetic composite](previews/text-behind-subject.gif) | Torchvision weights download once; dynamic person mask can miss fine edges. |
-| `overlay` | Supported | Cue sheet + edited source → bounded review MP4 or ASS sidecar | Specialist only | [Five effects](previews/effects.gif) / [location pin](previews/location.gif) | Actual review renders; source untouched; Dolby Vision preview loses RPU. |
-| `cta-stock` | Supported | Compatibility command → silent transparent UHD ProRes 4444 MOV | No | [Classic-bar variant](../../stock-library/previews/classic-bar.gif) | Exact asset preview from the delegated stock generator; select and review placement per shot. |
-| `hdr-compose` | Supported | Versioned manifest + hashes + human approval → HEVC Main10 HLG-base master | No | [HLG example](previews/hdr-compose.md) | Narrow 3840x2160/30 route; five-second intro/CTA; no Dolby Vision RPU preservation. |
+| `themes` | Supported | Sample footage and style options → ten compact theme previews | Prepares theme selection | [Theme gallery](previews/themes.html) | Record the creator’s choice for each video before authoring graphics. |
+| `presets` | Supported | Category + preset ID + proposed cues â†’ resolved preset JSON + cue validation | Specialist only | [Actual cooking-recipe result](previews/cooking-recipe-resolved.json) | Style specification and validation layer; JSON is not proof of a rendered animation. |
+| `text-behind-subject` | Supported | Shot, local foreground matte, title cue â†’ rising title behind person/terrain in one SDR timeline export | Yes | [Synthetic rendered preview](previews/text-behind-subject.gif) | One matte per cue; review thin limbs, terrain edges, and title placement. |
+| `subject-matte` | Supported | Shot + optional terrain polygon â†’ locally inferred person/foreground mask | Prepares timeline asset | [Synthetic composite](previews/text-behind-subject.gif) | Torchvision weights download once; dynamic person mask can miss fine edges. |
+| `overlay` | Supported | Cue sheet + edited source â†’ bounded review MP4 or ASS sidecar | Specialist only | [Five effects](previews/effects.gif) / [location pin](previews/location.gif) | Actual review renders; source untouched; Dolby Vision preview loses RPU. |
+| `cta-stock` | Supported | Compatibility command â†’ silent transparent UHD ProRes 4444 MOV | No | [Classic-bar variant](../../stock-library/previews/classic-bar.gif) | Exact asset preview from the delegated stock generator; select and review placement per shot. |
+| `hdr-compose` | Supported | Versioned manifest + hashes + human approval â†’ HEVC Main10 HLG-base master | No | [HLG example](previews/hdr-compose.md) | Narrow 3840x2160/30 route; five-second intro/CTA; no Dolby Vision RPU preservation. |
 
 ## Named presets
 
@@ -45,9 +46,9 @@ and `VlogTransition` separately.
 ## Evidence note
 
 The GIFs are derived from two already published channel videos; the rendered
-review clips are not committed. The effects ran at 0.2–0.6, 0.75–1.25,
-1.35–1.75, 2.0–2.35, and 2.55–2.9 seconds, in the order above. The location
-card ran at 1–2 seconds on the Dubai Fountain shot. `presets.py` produced the
+review clips are not committed. The effects ran at 0.2â€“0.6, 0.75â€“1.25,
+1.35â€“1.75, 2.0â€“2.35, and 2.55â€“2.9 seconds, in the order above. The location
+card ran at 1â€“2 seconds on the Dubai Fountain shot. `presets.py` produced the
 linked JSON with `--category cooking --preset cooking-recipe`. The HLG route
 still has a command example only because its UHD manifest and human approval
 are specific to a production draft. No private footage or full master is included.

@@ -15,10 +15,15 @@ import os
 import re
 import shutil
 import subprocess
-import tempfile
 import wave
 from fractions import Fraction
+import sys
 from pathlib import Path
+
+# Resolve shared helpers from the actual skill, including installed junctions.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "shared"))
+import task_temp
+
 from types import SimpleNamespace
 
 from common import channel_root, select_channels
@@ -938,7 +943,7 @@ def final_clip(source: Path, output_root: Path, args, log,
                 and chain_matches
                 and report.get("speech_gain", "auto") == speech_gain)
     if not reusable:
-        with tempfile.TemporaryDirectory(prefix="vlog-final-", dir=folder) as scratch:
+        with task_temp.scratch("vlog-final") as scratch:
             work = Path(scratch)
             if audio:
                 generated = enhance_audio(source, audio, work, report, requested,
@@ -971,7 +976,7 @@ def final_clip(source: Path, output_root: Path, args, log,
                 and existing_video.get("height") >= size[1]):
             log(f"{source.name}: final video already current -> {target.name}")
             return target
-    with tempfile.TemporaryDirectory(prefix="vlog-final-", dir=folder) as scratch:
+    with task_temp.scratch("vlog-final") as scratch:
         temp = Path(scratch) / "final.mp4"
         # normalized_segment ignores the Dolby Vision RPU and exports BT.709 SDR,
         # so the final file plays everywhere without a DV proof step.
@@ -985,7 +990,7 @@ def final_clip(source: Path, output_root: Path, args, log,
             source, temp, Path(scratch),
             expected_fix=report.get("audio_validation", {}).get("status") != "skipped",
             kept_ranges=kept)
-        os.replace(temp, target)
+        task_temp.promote(temp, target)
 
     kept_seconds = sum(end - start for start, end in (kept or [(0.0, duration)]))
     report.update({
@@ -1092,7 +1097,7 @@ def process_clip(source: Path, output_root: Path, args, log) -> None:
             raise ProcessingError("enhanced voice WAV is missing")
         proof = folder / "dv-proof.mov"
         try:
-            with tempfile.TemporaryDirectory(prefix="vlog-", dir=folder) as scratch:
+            with task_temp.scratch("vlog") as scratch:
                 rendered = safe_render(source, voice, video, Path(scratch), proof,
                                        [], proof_seconds=3.0)
         except (ProcessingError, OSError, ValueError) as exc:
@@ -1117,7 +1122,7 @@ def process_clip(source: Path, output_root: Path, args, log) -> None:
         voice = folder / "enhanced-voice.wav"
         if not voice.exists():
             raise ProcessingError("enhanced voice WAV is missing")
-        with tempfile.TemporaryDirectory(prefix="vlog-", dir=folder) as scratch:
+        with task_temp.scratch("vlog") as scratch:
             rendered = safe_render(source, voice, video, Path(scratch),
                                    folder / "processed.mov", [])
         existing["render_validation"] = rendered
@@ -1142,7 +1147,7 @@ def process_clip(source: Path, output_root: Path, args, log) -> None:
         voice = folder / "enhanced-voice.wav"
         if not voice.exists():
             raise ProcessingError("enhanced voice WAV is missing; rerun with --force")
-        with tempfile.TemporaryDirectory(prefix="vlog-", dir=folder) as scratch:
+        with task_temp.scratch("vlog") as scratch:
             work = Path(scratch)
             target = folder / ("cut.mov" if dv or source.suffix.lower() == ".mov" else "cut.mp4")
             rendered = safe_render(source, voice, video, work, target, cuts)
@@ -1154,7 +1159,7 @@ def process_clip(source: Path, output_root: Path, args, log) -> None:
         log(f"{source.name}: approved cuts -> {target.name}")
         return
 
-    with tempfile.TemporaryDirectory(prefix="vlog-", dir=folder) as scratch:
+    with task_temp.scratch("vlog") as scratch:
         work = Path(scratch)
         if audio:
             speech_mode = effective_speech_gain(args, applied)
@@ -1287,7 +1292,6 @@ def run(cfg: dict, args, log) -> int:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.unlink(missing_ok=True)
             editing.join_normalized(finals, target,
-                                    scratch=draftlayout.scratch_dir(draft),
                                     size=target_size)
             try:
                 timeline = editing.draft_join_timeline(

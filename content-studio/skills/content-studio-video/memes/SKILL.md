@@ -2,6 +2,8 @@
 name: content-studio-video-memes
 description: Maintain a private local meme catalogue and propose evidence-based, reviewable insertions for travel, cooking and daily vlogs.
 ---
+
+Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for disposable files, including helper scripts, downloaded candidates, frames, logs and caches. Pass absolute scratch paths to tools. Keep deliverables and required evidence outside it. In `finally`, after all workers finish, remove only this run on success or failure. Preserve and report pending review or resume dependencies. For synchronous commands use [the task runner](../../content-studio-video/shared/task_temp.py) with `python <runner> <task> -- <command> ...` and `{temp}` in scratch arguments.
 # Content Studio Memes
 
 For self-created memes, GIFs, and stickers intended as reusable stock across videos, also see the [stock library](../stock-library/SKILL.md) and its per-library `README.md` catalogue. This skill continues to own contextual reaction suggestions and timing review.

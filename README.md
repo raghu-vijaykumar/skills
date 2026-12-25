@@ -22,6 +22,27 @@ npx videogen init <directory>
 
 The installer discovers canonical nested skills. A project can pin a tested package tag and run `npx videogen sync-skill` to refresh its videogen skill.
 
+## Temporary work for every skill
+
+Run disposable work under a unique Windows Temp directory. For example,
+this command prints the temporary directory for one run.
+
+```powershell
+$runner = 'content-studio/skills/content-studio-video/shared/task_temp.py'
+python $runner inspect -- python -c "import tempfile; print(tempfile.gettempdir())"
+```
+
+The runner sets TEMP, TMP and TMPDIR for the child, disables Python bytecode
+writes, and substitutes `{temp}` in command arguments. The working directory
+stays unchanged, so explicitly pass `--out "{temp}\trace"` for a disposable
+trace. Run all steps that consume it in the same synchronous child script.
+Keep final deliverables and approved evidence at explicit durable paths.
+The runner removes its own run on return, including a nonzero exit.
+For detached work run the wrapper **inside** the worker after launch.
+Keep resume checkpoints until verification and assign cleanup to the last
+consumer. A forced process kill can interrupt cleanup. Check ownership and
+dependencies before removing a stranded run.
+
 ## Production workflow
 
 For all narrated videos, [review each sentence for what it adds](content-studio/skills/content-studio-video/review/critique/references/narration-scoring.md#what-does-the-viewer-gain-from-this-line). Give viewers context, knowledge or a human story. Leave self-explanatory shots room to breathe.

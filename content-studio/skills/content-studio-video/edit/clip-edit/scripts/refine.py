@@ -12,9 +12,13 @@ import argparse
 import json
 import subprocess
 import sys
-import tempfile
 from datetime import datetime
 from pathlib import Path
+
+# Resolve shared helpers from the actual skill, including installed junctions.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "shared"))
+import task_temp
+
 
 import numpy as np
 
@@ -154,7 +158,6 @@ def refine(args) -> dict:
     analysis_root = Path(args.analysis_dir).expanduser().resolve() if args.analysis_dir \
         else source_root / ".content-studio" / "enhancement"
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    work = Path(tempfile.mkdtemp(prefix="refine-", dir=output_path.parent))
     report = {"schema_version": 1,
               "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
               "timeline": str(timeline_path), "clips": []}
@@ -172,7 +175,8 @@ def refine(args) -> dict:
                         source, info["duration_seconds"])
         target = {key: float(np.median([color[key] for color in source_colors.values()]))
                   for key in ("r", "g", "b")}
-    try:
+    with task_temp.scratch("refine") as folder:
+        work = Path(folder)
         for track in timeline.get("tracks", []):
             if track.get("kind") != "video":
                 continue
@@ -217,9 +221,6 @@ def refine(args) -> dict:
                                         "score": selected["selected"]["score"],
                                         "alternatives": selected["alternatives"],
                                         "enhancements": items})
-    finally:
-        import shutil
-        shutil.rmtree(work, ignore_errors=True)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(json.dumps(timeline, indent=2) + "\n", encoding="utf-8")
     report_path = output_path.parent / "refine.json"

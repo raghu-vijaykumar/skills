@@ -3,6 +3,8 @@ name: content-studio-video-clipping
 description: Select a hero-led passage from a finished long-form video and deliver a reviewed portrait Reel or Short.
 ---
 
+Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for disposable files, including helper scripts, downloaded candidates, frames, logs and caches. Pass absolute scratch paths to tools. Keep deliverables and required evidence outside it. In `finally`, after all workers finish, remove only this run on success or failure. Preserve and report pending review or resume dependencies. For synchronous commands use [the task runner](../../../content-studio-video/shared/task_temp.py) with `python <runner> <task> -- <command> ...` and `{temp}` in scratch arguments.
+
 # Hero-led long-form clipping
 
 Use this leaf when the editor wants one particular long-form moment, including its visible hero and action, made into a portrait short. A simple requested trim belongs to [clip edit](../clip-edit/SKILL.md); a crop-only request belongs to [reframe](../reframe/SKILL.md). This skill owns the source-linked moment selection and its handoff into the approved delivery timeline. Do not invoke AutoCut unless separately requested.

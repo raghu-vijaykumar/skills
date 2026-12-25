@@ -126,14 +126,6 @@ def export_cookies(port: int, out_path: Path) -> int:
     return 0
 
 
-def cookies_to_temp(port: int) -> tuple[Path | None, Path | None]:
-    import tempfile
-
-    temp = Path(tempfile.mkdtemp(prefix="content-helper-cookies-"))
-    path = temp / "cookies.txt"
-    return (path, temp) if export_cookies(port, path) == 0 and path.exists() else (None, temp)
-
-
 def channel_accessible(port: int, channel_id: str, log: Log) -> bool:
     """Studio can only read the channel the browser session currently has selected."""
     target = new_tab(port, f"https://studio.youtube.com/channel/{channel_id}/videos/upload")

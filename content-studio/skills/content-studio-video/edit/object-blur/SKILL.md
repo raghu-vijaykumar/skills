@@ -3,6 +3,8 @@ name: content-studio-video-object-blur
 description: Find a named object in a finished edited video and blur every reviewed appearance through the delivery timeline.
 ---
 
+Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for disposable files, including helper scripts, downloaded candidates, frames, logs and caches. Pass absolute scratch paths to tools. Keep deliverables and required evidence outside it. In `finally`, after all workers finish, remove only this run on success or failure. Preserve and report pending review or resume dependencies. For synchronous commands use [the task runner](../../../content-studio-video/shared/task_temp.py) with `python <runner> <task> -- <command> ...` and `{temp}` in scratch arguments.
+
 # Object blur
 
 Use this leaf when the editor names an object to conceal in a supplied finished edit. Text selects every matching instance by default. An optional frame click selects one instance; reselect after a cut if identity is uncertain. This is a frame-by-frame redaction aid, not a guarantee that a model found every sensitive detail.

@@ -16,8 +16,12 @@ import json
 import math
 import shutil
 import sys
-import tempfile
 from pathlib import Path
+
+# Resolve shared helpers from the actual skill, including installed junctions.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "shared"))
+import task_temp
+
 from urllib.parse import quote
 
 import numpy as np
@@ -348,7 +352,7 @@ def tune_clip(source: Path, output_root: Path, candidates: list[dict], args, log
     candidate_dir.mkdir(parents=True, exist_ok=True)
     per_candidate: dict[str, list[dict]] = {candidate["name"]: [] for candidate in candidates}
     source_measurements = []
-    with tempfile.TemporaryDirectory(prefix="tune-", dir=folder) as scratch:
+    with task_temp.scratch("tune") as scratch:
         work = Path(scratch)
         for index, (start, end) in enumerate(windows, 1):
             raw = work / f"window-{index}.wav"

@@ -19,6 +19,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+# Resolve shared helpers from the actual skill, including installed junctions.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "shared"))
+import task_temp
+
+
 import numpy as np
 
 VIDEO = Path(__file__).resolve().parents[3]
@@ -295,9 +300,9 @@ def scan(draft: Path, excluded_path: Path, sample_fps: int,
          tilt_sample_fps: int, threshold: float, out: Path) -> dict:
     draft = draft.resolve(strict=True)
     if sample_fps < 2 or sample_fps > 8 or tilt_sample_fps < 1 or sample_fps % tilt_sample_fps:
-        raise ValueError("Scan rates must be 2–8 fps and divisible by tilt sample rate")
+        raise ValueError("Scan rates must be 2â€“8 fps and divisible by tilt sample rate")
     if not 1 <= threshold <= 44:
-        raise ValueError("Tilt threshold must be 1–44 degrees")
+        raise ValueError("Tilt threshold must be 1â€“44 degrees")
     order_file, rows = ordered(draft)
     exclusions = checked_exclusions(draft, excluded_path, order_file)
     scan_dir = out.parent / "day6-scan-v001"
@@ -484,6 +489,11 @@ def reviewed_sources(review_path: Path) -> tuple[dict, list[dict]]:
 def build(draft: Path, review: Path, width: int, height: int, fps: int,
           fit: str, color: str, out: Path, cache_dir: Path | None = None,
           min_free_gib: float | None = None) -> dict:
+    # Explicit resumable caches belong to the caller. Ordinary runs own their segments.
+    if cache_dir is None:
+        with task_temp.scratch("long-cut") as folder:
+            return build(draft, review, width, height, fps, fit, color, out,
+                         Path(folder), min_free_gib)
     draft = draft.resolve(strict=True)
     review = review.resolve(strict=True)
     out = out.resolve()
@@ -508,10 +518,7 @@ def build(draft: Path, review: Path, width: int, height: int, fps: int,
     floor_label = ("5 GiB" if min_free_gib is None else f"{min_free_gib:g} GiB")
     if shutil.disk_usage(out.parent if out.parent.exists() else draft).free < min_free_bytes:
         raise ValueError(f"Less than {floor_label} free before long render")
-    # A caller-supplied cache keeps render intermediates in the task's TEMP
-    # directory while preserving the old resume location for prior projects.
-    cache = (cache_dir.resolve() if cache_dir is not None else
-             draft / ".content-studio" / "tmp" / (out.stem + "-segments"))
+    cache = cache_dir.resolve()
     cache.mkdir(parents=True, exist_ok=True)
     log_path = cache / "render-log.json"
     review_hash = digest(review)

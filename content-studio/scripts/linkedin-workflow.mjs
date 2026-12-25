@@ -1,4 +1,5 @@
 // File-backed LinkedIn approvals survive chat boundaries and expire when inputs change.
+import {taskTemp} from './task-temp.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -166,7 +167,7 @@ function validateFinal(draft, brief, creative) {
     const details = probe(media[brief.format === 'image' ? 'image.png' : 'animation.gif'], brief.format === 'animated-image');
     if (details.videoCodec !== (brief.format === 'image' ? 'png' : 'gif')) throw new Error('LinkedIn image format does not match the approved edition');
     if (brief.format === 'animated-image' && (details.frames < 2 || details.frames > 250))
-      throw new Error('LinkedIn animated GIF needs 2–250 frames');
+      throw new Error('LinkedIn animated GIF needs 2ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“250 frames');
     if (creative.mediaOrigin === 'evidence') {
       const sources = read(path.join(draft, 'sources.json'));
       if (!sources.assets.some((asset) => asset.id === creative.evidenceId)) throw new Error('Image evidenceId is absent from sources.json');
@@ -185,7 +186,7 @@ function validateFinal(draft, brief, creative) {
   } else {
     const details = probe(media['video.mp4']);
     if (probe(media['cover.png']).videoCodec !== 'png') throw new Error('Video cover must be PNG');
-    if (details.duration < 45 || details.duration > 90) throw new Error('LinkedIn video must last 45–90 seconds');
+    if (details.duration < 45 || details.duration > 90) throw new Error('LinkedIn video must last 45ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“90 seconds');
     if (details.videoCodec !== 'h264') throw new Error('LinkedIn video must use H.264');
     if (brief.narration === 'narrated' && details.audioCodec !== 'aac') throw new Error('Narrated video needs AAC audio');
     if (brief.narration === 'narrated') validateSrt(media['captions.srt'], details.duration);
@@ -289,6 +290,15 @@ export function approve(workspace, id, stage, note) {
 }
 
 export async function renderImage(workspace, id) {
+  const scratch = taskTemp('linkedin');
+  try {
+    return await renderCard(workspace, id, scratch);
+  } finally {
+    scratch.cleanup();
+  }
+}
+
+async function renderCard(workspace, id, scratch) {
   const draft = draftPath(workspace, id);
   if (!['draft', 'final'].includes(approvedStage(draft))) throw new Error('Approve the draft before rendering its image');
   const brief = read(path.join(draft, 'brief.json'));
@@ -296,7 +306,7 @@ export async function renderImage(workspace, id) {
   const creative = read(path.join(draft, 'creative.json'));
   const card = creative.card ?? {};
   if (!String(card.heading ?? '').trim()) throw new Error('creative.json card.heading is required for the image renderer');
-  const publicDir = path.join(draft, '.content-studio', 'render-public');
+  const publicDir = path.join(scratch.dir, 'render-public');
   fs.mkdirSync(publicDir, {recursive: true});
   let mediaAsset;
   let evidence;
@@ -319,11 +329,9 @@ export async function renderImage(workspace, id) {
     kind: mediaAsset ? 'image' : 'text', mediaAsset, mediaOrigin: creative.mediaOrigin,
     heading: card.heading, body: card.body ?? '', phase: card.phase ?? 'MY TAKE',
     evidence, width: 1080, height: 1350};
-  const propsFile = path.join(draft, '.content-studio', 'image-props.json');
+  const propsFile = path.join(scratch.dir, 'image-props.json');
   write(propsFile, props);
   const output = path.join(draft, 'image.png');
-  const renderTemp = path.join(draft, '.content-studio', 'tmp');
-  fs.mkdirSync(renderTemp, {recursive: true});
   const cli = path.resolve(bundle, '..', 'node_modules', '@remotion', 'cli', 'remotion-cli.js');
   const entry = path.join(bundle, 'skills', 'content-studio-video', 'animation', 'videogen', 'dist', 'content', 'entry.js');
   const browser = process.env.CONTENT_STUDIO_BROWSER_EXECUTABLE ??
@@ -331,7 +339,7 @@ export async function renderImage(workspace, id) {
   const result = spawnSync(process.execPath, [cli, 'still', entry, 'ContentCard', output,
     `--props=${propsFile}`, '--frame=0', `--public-dir=${publicDir}`,
     ...(browser && fs.existsSync(browser) ? [`--browser-executable=${browser}`] : [])], {cwd: path.resolve(bundle, '..'), encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
-    env: {...process.env, TEMP: renderTemp, TMP: renderTemp, TMPDIR: renderTemp}});
+    env: scratch.env});
   if (result.error || result.status !== 0) throw new Error(`Image render failed: ${result.error?.message ?? `${result.stdout}\n${result.stderr}`.trim().split(/\r?\n/).filter((line) => !/\bprogress\b|\d+%/.test(line)).slice(-22).join(' ')}`);
   probe(output);
   return {file: output, format: 'image', width: 1080, height: 1350};

@@ -3,6 +3,8 @@ name: job-scout
 description: Find international jobs matched to a GitHub resume and learning history, check visa sponsorship and pay, prepare for interviews using company-specific rounds and reported questions, or edit job-search preferences.
 ---
 
+Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for disposable files, including helper scripts, downloaded candidates, frames, logs and caches. Pass absolute scratch paths to tools. Keep deliverables and required evidence outside it. In `finally`, after all workers finish, remove only this run on success or failure. Preserve and report pending review or resume dependencies.
+
 # Job Scout
 
 Read settings.md beside this file when available. For a job search without settings, copy [settings.example.md](settings.example.md) to settings.md and resolve missing profile sources with the user. Keep personal settings local. Apply one-off requests to this search only. For requested lasting changes edit the relevant lines, preserving other markets, and confirm the resulting filters. Ask about missing currencies or ambiguous pay periods before filtering.

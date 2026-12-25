@@ -22,6 +22,7 @@ test('sync-skill uses the nested skill name and removes only managed old copies'
   assert.equal(first.status, 0, first.stderr);
   assert.equal(fs.existsSync(retired), false);
   assert.ok(fs.existsSync(path.join(current, '.videogen-version')));
+  assert.ok(fs.existsSync(path.join(current, 'task_temp.py')));
   assert.match(fs.readFileSync(path.join(current, 'SKILL.md'), 'utf8'), /name: content-studio-video-videogen/);
 
   // An old skill without the sync marker belongs to the project and survives another sync.

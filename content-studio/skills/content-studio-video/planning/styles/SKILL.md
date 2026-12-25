@@ -3,6 +3,8 @@ name: content-studio-video-styles
 description: List built-in and project-enabled Content Studio styles, then plan scene-aware visual treatments, validate renderers, and generate reviewable style and look manifests.
 ---
 
+Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for disposable files, including helper scripts, downloaded candidates, frames, logs and caches. Pass absolute scratch paths to tools. Keep deliverables and required evidence outside it. In `finally`, after all workers finish, remove only this run on success or failure. Preserve and report pending review or resume dependencies. For synchronous commands use [the task runner](../../../content-studio-video/shared/task_temp.py) with `python <runner> <task> -- <command> ...` and `{temp}` in scratch arguments.
+
 # Content Studio Styles
 
 Use this skill to inspect the editorial style registry and to plan a visual storytelling treatment. It combines the style catalog with the style engine; it extends `content-studio-video-motion-graphics` (vlog cue presets) and does not replace it.

@@ -8,12 +8,14 @@ import subprocess
 import sys
 from pathlib import Path
 
+# Resolve shared helpers from the actual skill, including installed junctions.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "shared"))
+import task_temp
+
+
 SKILL = Path(__file__).resolve().parents[1]
 ROOT = next(parent for parent in Path(__file__).resolve().parents
             if parent.name == "content-studio-video")
-REPO = next(parent for parent in Path(__file__).resolve().parents
-            if (parent / ".git").exists())
-sys.path.insert(0, str(ROOT / "shared"))
 from preview_gif import write_comparison  # noqa: E402
 
 
@@ -25,13 +27,11 @@ def run(args: list[str]) -> None:
         raise RuntimeError(result.stderr[-1200:])
 
 
-def main() -> None:
+def main(work) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-video", type=Path, required=True)
     parser.add_argument("--at", type=float, default=245)
     args = parser.parse_args()
-    work = REPO / "tmp/capability-gallery/color-preset"
-    work.mkdir(parents=True, exist_ok=True)
     source, grade = work / "source.mp4", work / "warm-golden.mp4"
     run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-ss",
          str(args.at), "-i", str(args.source_video), "-f", "lavfi",
@@ -54,4 +54,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    with task_temp.scratch("gallery") as folder:
+        main(Path(folder))

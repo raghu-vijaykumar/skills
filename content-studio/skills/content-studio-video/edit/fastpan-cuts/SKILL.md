@@ -3,6 +3,8 @@ name: content-studio-video-fastpan-cuts
 description: Find fast camera pans, review frame-accurate removals with synchronized audio, and hand approved cuts to the native delivery timeline.
 ---
 
+Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for disposable files, including helper scripts, downloaded candidates, frames, logs and caches. Pass absolute scratch paths to tools. Keep deliverables and required evidence outside it. In `finally`, after all workers finish, remove only this run on success or failure. Preserve and report pending review or resume dependencies. For synchronous commands use [the task runner](../../../content-studio-video/shared/task_temp.py) with `python <runner> <task> -- <command> ...` and `{temp}` in scratch arguments.
+
 # Fast pan cuts
 
 Use this leaf when a rapid camera sweep makes footage hard to watch and the editor prefers removing that interval to slowing blurry frames. Complete the mandatory [`content-studio-workflow`](../../../content-studio-workflow/SKILL.md) precheck and obtain approval of its current plan before any production edit. A read-only scan and short comparison previews may inform that plan. Name the exact command, source, output, time estimate, fallback, and review criterion. A changed plan needs renewed human review.

@@ -1,3 +1,4 @@
+import os from 'node:os';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -5,9 +6,11 @@ import path from 'node:path';
 import {loadContentPackage} from '../scripts/content-package.mjs';
 
 test('a video edition resolves from a published archive folder', () => {
-  const root = fs.mkdtempSync(path.join(process.cwd(), 'videogen-archive-test-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'videogen-archive-test-'));
   const original = process.env.VIDEOGEN_PROJECT;
+  const previous = process.cwd();
   try {
+    process.chdir(root);
     const id = 'archived-story';
     const dir = path.join(root, 'content', id);
     fs.mkdirSync(dir, {recursive: true});
@@ -28,6 +31,7 @@ test('a video edition resolves from a published archive folder', () => {
     fs.writeFileSync(path.join(folder, 'content', 'video.yaml'), 'video:\n  style: other-style\n');
     assert.throws(() => loadContentPackage(id), /must use style archive-style/);
   } finally {
+    process.chdir(previous);
     if (original === undefined) delete process.env.VIDEOGEN_PROJECT;
     else process.env.VIDEOGEN_PROJECT = original;
     fs.rmSync(root, {recursive: true, force: true});

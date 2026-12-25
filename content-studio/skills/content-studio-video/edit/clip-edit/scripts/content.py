@@ -13,6 +13,11 @@ import sys
 import time
 from pathlib import Path
 
+# Resolve shared helpers from the actual skill, including installed junctions.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "shared"))
+import task_temp
+
+
 import draftlayout
 import drive
 import gitrepo
@@ -122,44 +127,39 @@ def private_pass(settings: dict, cfg: dict, args, root: Path, staging: Path,
     browser = settings["browser"]
     launched = False
     cookies = Path(args.cookies).expanduser() if getattr(args, "cookies", None) else None
-    temp_dir = None
-    if not cookies:
-        launched = studio.launch(browser, port, log)
-        if not launched:
-            log("could not open a debuggable browser; private pass skipped")
-            return 0, 0, 0
-        cookies, temp_dir = studio.cookies_to_temp(port)
-        if not cookies:
-            log("cookie export failed; private pass skipped")
+    # Only exported cookies are disposable. Never delete a supplied cookie file.
+    with task_temp.scratch("studio") as folder:
+        try:
+            if not cookies:
+                launched = studio.launch(browser, port, log)
+                if not launched:
+                    log("could not open a debuggable browser; private pass skipped")
+                    return 0, 0, 0
+                cookies = Path(folder) / "cookies.txt"
+                if studio.export_cookies(port, cookies) != 0 or not cookies.exists():
+                    log("cookie export failed; private pass skipped")
+                    return 0, 0, 0
+                if not studio.channel_accessible(port, settings["channel_id"], log):
+                    return 0, 0, 0
+
+            rows = studio.rows(settings["channel_id"], port, log) if launched else []
+            have = archive_ids(archive)
+            pending = [r for r in rows if r.get("id") and r["id"] not in have
+                       and r.get("visibility") in ("Scheduled", "Private", "Unlisted")]
+            for row in pending:
+                log(f"{row['visibility']}: {row['id']} {str(row.get('title', ''))[:60]}")
+
+            fetched = filed = rc = 0
+            if pending:
+                before = len(archive_ids(archive))
+                rc = ytdlp.download([f"https://www.youtube.com/watch?v={r['id']}" for r in pending],
+                                    staging / "scheduled", archive, settings["quality"], log, cookies)
+                fetched = max(0, len(archive_ids(archive)) - before)
+                filed = ytdlp.promote(staging / "scheduled", root, log)
+            return rc, fetched, filed
+        finally:
             if launched:
                 studio.stop(browser, log)
-            return 0, 0, 0
-        if not studio.channel_accessible(port, settings["channel_id"], log):
-            shutil.rmtree(temp_dir, ignore_errors=True)
-            if launched:
-                studio.stop(browser, log)
-            return 0, 0, 0
-
-    rows = studio.rows(settings["channel_id"], port, log) if launched else []
-    have = archive_ids(archive)
-    pending = [r for r in rows if r.get("id") and r["id"] not in have
-               and r.get("visibility") in ("Scheduled", "Private", "Unlisted")]
-    for row in pending:
-        log(f"{row['visibility']}: {row['id']} {str(row.get('title', ''))[:60]}")
-
-    fetched = filed = rc = 0
-    if pending:
-        before = len(archive_ids(archive))
-        rc = ytdlp.download([f"https://www.youtube.com/watch?v={r['id']}" for r in pending],
-                            staging / "scheduled", archive, settings["quality"], log, cookies)
-        fetched = max(0, len(archive_ids(archive)) - before)
-        filed = ytdlp.promote(staging / "scheduled", root, log)
-
-    if launched:
-        studio.stop(browser, log)
-    if temp_dir:
-        shutil.rmtree(temp_dir, ignore_errors=True)
-    return rc, fetched, filed
 
 
 def sync(cfg: dict, args, log: Log) -> int:

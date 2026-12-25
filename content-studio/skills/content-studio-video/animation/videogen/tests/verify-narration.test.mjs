@@ -1,3 +1,4 @@
+import os from 'node:os';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -8,7 +9,7 @@ import {fileURLToPath} from 'node:url';
 
 const verifier = fileURLToPath(new URL('../scripts/verify-narration.mjs', import.meta.url));
 test('narration cache accepts matching audio and rejects changed source text', () => {
-  const root = fs.mkdtempSync(path.join(process.cwd(), 'videogen-test-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'videogen-test-'));
   try {
     const contentDir = path.join(root, 'content');
     const audioDir = path.join(root, 'assets', 'generated', 'audio');

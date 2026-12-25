@@ -3,6 +3,8 @@ name: content-studio-social-linkedin-author
 description: Turn a rough professional opinion into a reviewed personal LinkedIn text, image, animated image, document carousel or video post and publish it only after explicit authorization.
 ---
 
+Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for disposable files, including helper scripts, downloaded candidates, frames, logs and caches. Pass absolute scratch paths to tools. Keep deliverables and required evidence outside it. In `finally`, after all workers finish, remove only this run on success or failure. Preserve and report pending review or resume dependencies. For synchronous commands use [the task runner](../../../content-studio-video/shared/task_temp.py) with `python <runner> <task> -- <command> ...` and `{temp}` in scratch arguments.
+
 # LinkedIn Author
 
 Use this skill for an idea, opinion, source link, notes or owned asset intended for the user's personal LinkedIn profile. Drafts persist outside chat in the separate personal workspace. Any chat can run `content-studio linkedin list` to find a draft, then `content-studio linkedin resume --draft <id>` and continue from the reported checkpoint. Read [the draft contract and commands](references/workflow.md) when starting or resuming a draft.

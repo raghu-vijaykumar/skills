@@ -3,6 +3,8 @@ name: content-studio-video-captions
 description: Prepare and review requested captions as a hashed ASS sidecar for the Content Studio delivery timeline.
 ---
 
+Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for disposable files, including helper scripts, downloaded candidates, frames, logs and caches. Pass absolute scratch paths to tools. Keep deliverables and required evidence outside it. In `finally`, after all workers finish, remove only this run on success or failure. Preserve and report pending review or resume dependencies. For synchronous commands use [the task runner](../../../content-studio-video/shared/task_temp.py) with `python <runner> <task> -- <command> ...` and `{temp}` in scratch arguments.
+
 # Requested captions
 
 Use this skill only when the editor explicitly requests captions or supplies an approved caption treatment. Vlog drafts do not generate transcripts or captions by default. Before creating a sidecar, run the mandatory `content-studio-workflow` precheck with `--method captions-ass`, show the exact cue/font plan, and obtain human approval of that plan revision. The `create` command checks that approval and the selected method ID.

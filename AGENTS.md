@@ -30,6 +30,13 @@ never clear the whole Windows temp directory or disturb existing scratch whose
 dependencies have not been checked. Document any tool whose cache location
 cannot be redirected and clean that cache when it is safe.
 
+Apply this to every skill, including future skills and ad hoc validation.
+Use the synchronous task runner described in README.md or an equivalent
+scoped temporary directory. Wait for all consumers, then clean the owned
+run in a finally block on success and failure. For detached or resumable
+work, give the final worker cleanup responsibility. Report any retained
+path, its owner and the condition for removing it. Never sweep other runs.
+
 ## Before changing code
 
 1. Read the owning `SKILL.md`, its `references/`, and `methods.json` when present. Nested skills under `content-studio-video/` are individually callable.

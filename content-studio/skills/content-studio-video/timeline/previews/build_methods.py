@@ -5,6 +5,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+# Resolve shared helpers from the actual skill, including installed junctions.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "shared"))
+import task_temp
+
+
 ROOT = Path(__file__).resolve().parents[5]
 SKILL = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SKILL / "scripts"))
@@ -13,9 +18,7 @@ import compiler  # noqa: E402
 import model  # noqa: E402
 from preview_gif import write_comparison  # noqa: E402
 
-WORK = ROOT / "tmp/capability-gallery/timeline"
 OUT = SKILL / "previews/methods"
-WORK.mkdir(parents=True, exist_ok=True)
 OUT.mkdir(parents=True, exist_ok=True)
 
 
@@ -161,4 +164,6 @@ Dialogue: 0,0:00:00.00,0:00:02.00,Default,,0,0,0,,TIMELINE GRAPHIC
 
 
 if __name__ == "__main__":
-    main()
+    with task_temp.scratch("gallery") as folder:
+        WORK = Path(folder)
+        main()

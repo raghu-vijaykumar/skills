@@ -13,9 +13,14 @@ import json
 import math
 import os
 import subprocess
-import tempfile
 from fractions import Fraction
+import sys
 from pathlib import Path
+
+# Resolve shared helpers from the actual skill, including installed junctions.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "shared"))
+import task_temp
+
 
 import editing
 
@@ -308,7 +313,7 @@ def render(source: Path, output: Path, report: Path, removals: list[str]) -> dic
         report.write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
         return evidence
     try:
-        with tempfile.TemporaryDirectory(prefix="smart-cut-", dir=output.parent) as temporary:
+        with task_temp.scratch("smart-cut") as temporary:
             scratch = Path(temporary)
             pieces = []
             copied = []
@@ -356,7 +361,7 @@ def render(source: Path, output: Path, report: Path, removals: list[str]) -> dic
             run_command(args)
             # A comparison candidate is retained even if a proof fails, but is
             # never marked usable without all checks passing.
-            os.replace(candidate, output)
+            task_temp.promote(candidate, output)
             evidence["copied_packets"] = copy_proof(source, output, copied,
                                                    output_packet_index)
             count, maximum = frame_proof(source, output, ranges,

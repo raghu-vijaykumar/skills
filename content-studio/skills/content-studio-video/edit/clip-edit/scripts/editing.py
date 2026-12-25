@@ -8,8 +8,13 @@ import os
 import re
 import shutil
 import subprocess
-import tempfile
+import sys
 from pathlib import Path
+
+# Resolve shared helpers from the actual skill, including installed junctions.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "shared"))
+import task_temp
+
 
 from common import channel_root, select_channels
 import draftlayout
@@ -197,7 +202,7 @@ def render_ranges(source: Path, target: Path, ranges: list[tuple[float, float]],
     if target.exists() or source.resolve() == target.resolve():
         raise EditError(f"output already exists or matches input: {target}")
     # A temporary file prevents a failed encode from being mistaken for a cut.
-    with tempfile.TemporaryDirectory(prefix="vlog-edit-", dir=target.parent) as scratch:
+    with task_temp.scratch("vlog-edit") as scratch:
         temp = Path(scratch) / ("render" + target.suffix)
         cmd = ["ffmpeg", "-nostdin", "-y", "-hide_banner", "-loglevel", "error",
                "-i", str(source), "-filter_complex", ";".join(graph), "-map", vmap]
@@ -227,7 +232,7 @@ def render_ranges(source: Path, target: Path, ranges: list[tuple[float, float]],
         expected = sum(end - start for start, end in ranges)
         if abs(actual - expected) > max(0.2, expected * 0.005):
             raise EditError(f"edited duration mismatch: expected {expected:.3f}s, got {actual:.3f}s")
-        os.replace(temp, target)
+        task_temp.promote(temp, target)
 
 
 def draft_sources(draft: Path, log, utc_offset: str | None = None) -> list[tuple[Path, Path | None]]:
@@ -336,9 +341,11 @@ def normalized_segment(source: Path, sidecar: Path | None, target: Path,
         raise EditError(f"Dolby Vision clip has no supported HDR base layer: {source.name}")
     color_policy = output_color_policy([video], color_policy)
     work = None
+    staging = None
     try:
         if stabilize:
-            work = Path(tempfile.mkdtemp(prefix="vlog-stab-", dir=target.parent))
+            staging = task_temp.scratch("vlog-stab")
+            work = Path(staging.name)
             detect_stabilization(source, work)
         # Convert only when the chosen output space differs from the source.
         # Edited Dolby Vision uses its 10-bit HLG base layer, not its RPU.
@@ -424,8 +431,8 @@ def normalized_segment(source: Path, sidecar: Path | None, target: Path,
                 or abs(actual - expected) > max(0.25, expected * 0.005):
             raise EditError(f"normalized clip failed duration/audio/size validation: {source.name}")
     finally:
-        if work is not None:
-            shutil.rmtree(work, ignore_errors=True)
+        if staging is not None:
+            staging.cleanup()
 
 
 def join(sources: list[tuple[Path, Path | None]], target: Path, log,
@@ -447,9 +454,7 @@ def join(sources: list[tuple[Path, Path | None]], target: Path, log,
                        and not is_dolby(video) for video in videos)
     color_policy = "sdr" if untagged_sdr else output_color_policy(videos)
     target.parent.mkdir(parents=True, exist_ok=True)
-    scratch_root = scratch or target.parent
-    scratch_root.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="vlog-join-", dir=scratch_root) as scratch_dir:
+    with task_temp.scratch("vlog-join", parent=scratch) as scratch_dir:
         work = Path(scratch_dir)
         segments = []
         for index, (source, sidecar) in enumerate(sources, 1):
@@ -472,7 +477,7 @@ def join(sources: list[tuple[Path, Path | None]], target: Path, log,
         if not audio or video.get("width") != width or video.get("height") != height \
                 or abs(actual - expected) > max(0.5, len(segments) * 0.08):
             raise EditError(f"joined export failed validation: {actual:.3f}s vs {expected:.3f}s")
-        os.replace(output, target)
+        task_temp.promote(output, target)
 
 
 def join_normalized(sources: list[Path], target: Path, scratch: Path | None = None,
@@ -503,9 +508,7 @@ def join_normalized(sources: list[Path], target: Path, scratch: Path | None = No
     if expected_transfer is None or first_format[3] != expected_transfer:
         raise EditError("normalized segment color does not match requested output")
     target.parent.mkdir(parents=True, exist_ok=True)
-    scratch_root = scratch or target.parent
-    scratch_root.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="vlog-join-", dir=scratch_root) as scratch_dir:
+    with task_temp.scratch("vlog-join", parent=scratch) as scratch_dir:
         work = Path(scratch_dir)
         manifest = work / "concat.txt"
         # Concat otherwise offsets the next video by the AAC-padded container
@@ -526,7 +529,7 @@ def join_normalized(sources: list[Path], target: Path, scratch: Path | None = No
                           "color_transfer", "color_space", "avg_frame_rate")) != first_format \
                 or abs(actual - expected) > max(0.5, len(sources) * 0.08):
             raise EditError(f"joined export failed validation: {actual:.3f}s vs {expected:.3f}s")
-        os.replace(output, target)
+        task_temp.promote(output, target)
 
 
 def strip_audio(source: Path, target: Path) -> None:
@@ -558,9 +561,9 @@ def write_edit_timeline(entries: list[dict], output: Path, master: Path, root: P
     rows = "".join(
         "<tr>"
         f"<td>{item['order']}</td>"
-        f"<td>{float(item['timeline_start']):.2f}–{float(item['timeline_end']):.2f}</td>"
+        f"<td>{float(item['timeline_start']):.2f}â€“{float(item['timeline_end']):.2f}</td>"
         f"<td>{html.escape(item.get('source') or '')}</td>"
-        f"<td>{float(item['source_in']):.2f}–{float(item['source_out']):.2f}</td>"
+        f"<td>{float(item['source_in']):.2f}â€“{float(item['source_out']):.2f}</td>"
         f"<td>{float(item['duration']):.2f}</td>"
         f"<td>{html.escape(item.get('note') or '')}</td>"
         "</tr>" for item in entries)
@@ -572,10 +575,10 @@ def write_edit_timeline(entries: list[dict], output: Path, master: Path, root: P
             "th{background:#f8fafc;font-size:.8rem;letter-spacing:.04em;text-transform:uppercase;color:#475569}"
             "tr:hover td{background:#f8fafc}code{font-family:ui-monospace,monospace}</style>"
             "<h1>Edit timeline</h1>"
-            f"<p>{len(entries)} source contribution(s) · {document['duration_seconds']:.2f}s master · "
+            f"<p>{len(entries)} source contribution(s) Â· {document['duration_seconds']:.2f}s master Â· "
             f"<code>{html.escape(document['master'])}</code></p>"
             "<table><thead><tr><th>#</th><th>Master time (s)</th><th>Source</th>"
-            "<th>Source in–out (s)</th><th>Duration (s)</th><th>Note</th></tr></thead>"
+            "<th>Source inâ€“out (s)</th><th>Duration (s)</th><th>Note</th></tr></thead>"
             f"<tbody>{rows}</tbody></table>")
     (output / "edit-timeline.html").write_text(page, encoding="utf-8")
     return output / "edit-timeline.json"
@@ -685,8 +688,7 @@ def run(cfg: dict, args, log) -> int:
             size = parse_target_size(getattr(args, "size", None),
                                      [source for source, _ in sources])
             join(sources, target, log, fit=getattr(args, "fit", "blur"),
-                 size=size,
-                 scratch=draftlayout.scratch_dir(draft_dir) if draft_dir else None)
+                 size=size)
             if draft_dir is not None:
                 timeline = draft_join_timeline(draft_dir, sources, target)
                 log(f"edit join: timeline -> {timeline}")

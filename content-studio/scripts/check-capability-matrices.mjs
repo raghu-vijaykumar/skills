@@ -22,7 +22,7 @@ const expectedUnsupported = new Set([
 // The documentary route adds four independently callable setup, scaffold,
 // narration and render methods with a reviewed capability matrix.
 // Count registered methods across the current video skill catalogue.
-const expectedMethodCount = 188;
+const expectedMethodCount = 189;
 const expectedMatrixCount = 56;
 
 const skills = discoverSkills(path.join(root, 'content-studio', 'skills'))

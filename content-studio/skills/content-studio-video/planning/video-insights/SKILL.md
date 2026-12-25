@@ -3,6 +3,8 @@ name: content-studio-video-insights
 description: Refresh and write evidence-linked Video Insights for a channel and its published videos, then use them to guide future edits.
 ---
 
+Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for disposable files, including helper scripts, downloaded candidates, frames, logs and caches. Pass absolute scratch paths to tools. Keep deliverables and required evidence outside it. In `finally`, after all workers finish, remove only this run on success or failure. Preserve and report pending review or resume dependencies. For synchronous commands use [the task runner](../../../content-studio-video/shared/task_temp.py) with `python <runner> <task> -- <command> ...` and `{temp}` in scratch arguments.
+
 # Published Video Insights
 
 Use this skill when an editor asks what the channel's published archive teaches about a new video. The insight notes belong to the **published channel archive**, not a draft. Use the configured channel in `../../edit/clip-edit/config.json` and read the [channel helper](../../edit/clip-edit/references/channel-helper.md) and [measurement guidance](../ideagen/references/measurement.md).

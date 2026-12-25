@@ -3,6 +3,8 @@ name: content-studio-video-autocut
 description: Create a reviewable, non-destructive rough cut from a folder of videos using transcript-aware speech selection, shot detection, quality signals, and a configurable story outline.
 ---
 
+Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for disposable files, including helper scripts, downloaded candidates, frames, logs and caches. Pass absolute scratch paths to tools. Keep deliverables and required evidence outside it. In `finally`, after all workers finish, remove only this run on success or failure. Preserve and report pending review or resume dependencies. For synchronous commands use [the task runner](../../../content-studio-video/shared/task_temp.py) with `python <runner> <task> -- <command> ...` and `{temp}` in scratch arguments.
+
 # Content Studio AutoCut
 
 The Story rough cut is experimental and explicit-request-only. A raw camera folder defaults to individual clip preprocessing and manual editing; do not start this skill from that request alone.

@@ -15,8 +15,13 @@ import math
 import os
 import shutil
 import subprocess
-import tempfile
+import sys
 from pathlib import Path
+
+# Resolve shared helpers from the actual skill, including installed junctions.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "shared"))
+import task_temp
+
 
 import numpy as np
 from PIL import Image
@@ -304,7 +309,7 @@ def preview_clip(source: Path, target: tuple[int, int] | None,
     times = [round(seconds * fraction, 3) for fraction in (0.2, 0.5, 0.8)]
     lanczos_metrics = sample_metrics(lanczos_video, times)
     ai_metrics = sample_metrics(ai_video, times)
-    with tempfile.TemporaryDirectory(prefix="restoration-", dir=work) as scratch:
+    with task_temp.scratch("restoration") as scratch:
         temporal = temporal_profile(lanczos_video, ai_video,
                                     round(seconds * 0.3, 3), Path(scratch))
     preview = {
@@ -401,7 +406,7 @@ def verify_delivery(source: Path, output: Path, target: tuple[int, int],
         reference_metrics = sample_metrics(reference, times)
         delivered_metrics = sample_metrics(output,
                                            [output_offset + at for at in times])
-        with tempfile.TemporaryDirectory(prefix="verify-", dir=verify_dir) as scratch:
+        with task_temp.scratch("verify") as scratch:
             temporal = temporal_profile(
                 reference, output, round(window * 0.3, 3), Path(scratch),
                 candidate_at=output_offset + round(window * 0.3, 3))

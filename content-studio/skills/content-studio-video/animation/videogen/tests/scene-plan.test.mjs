@@ -1,3 +1,4 @@
+import os from 'node:os';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -8,7 +9,7 @@ import {validateScenePlan} from '../scripts/scene-plan.mjs';
 import {alignmentSegments} from '../scripts/align-narration.mjs';
 import {writeScoreWav} from '../scripts/procedural-score.mjs';
 
-const scratch = path.resolve('tmp');
+const scratch = os.tmpdir();
 fs.mkdirSync(scratch, {recursive: true});
 test('Core Explainer scaffold creates a valid scene contract for portrait and landscape', () => {
   const cwd = fs.mkdtempSync(path.join(scratch, 'explainer-plan-'));

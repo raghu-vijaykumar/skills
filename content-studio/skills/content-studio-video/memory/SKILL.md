@@ -3,6 +3,8 @@ name: content-studio-video-memory
 description: Store confirmed Content Studio editing preferences and review decisions in a private SQLite database shared across chats.
 ---
 
+Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for disposable files, including helper scripts, downloaded candidates, frames, logs and caches. Pass absolute scratch paths to tools. Keep deliverables and required evidence outside it. In `finally`, after all workers finish, remove only this run on success or failure. Preserve and report pending review or resume dependencies. For synchronous commands use [the task runner](../../content-studio-video/shared/task_temp.py) with `python <runner> <task> -- <command> ...` and `{temp}` in scratch arguments.
+
 # Editing memory
 
 The database defaults to `%LOCALAPPDATA%/ContentStudio/editing-memory.sqlite` on Windows and the XDG state directory on other systems. Set `CONTENT_STUDIO_MEMORY_DB` to use another private path, or pass `--db` to one command. Keep the database outside Git. A new chat reads the same database through the workflow precheck; if it does not exist, the plan reports that no preferences were found. Chat history itself is not the editing memory.

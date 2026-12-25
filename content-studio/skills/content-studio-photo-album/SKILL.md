@@ -3,6 +3,8 @@ name: content-studio-photo-album
 description: Turn a photo dump into a curated travel book, wedding album, birthday keepsake, family yearbook or other themed photo story. Select strong images, write personal captions and original quote lines, art-direct individual pages and export a custom-size PDF and JPEGs.
 ---
 
+Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for disposable files, including helper scripts, downloaded candidates, frames, logs and caches. Pass absolute scratch paths to tools. Keep deliverables and required evidence outside it. In `finally`, after all workers finish, remove only this run on success or failure. Preserve and report pending review or resume dependencies. For synchronous commands use [the task runner](../content-studio-video/shared/task_temp.py) with `python <runner> <task> -- <command> ...` and `{temp}` in scratch arguments.
+
 # Photo Album
 
 **Page size is mandatory.** Obtain the finished width, height and units of one page from the user before starting. If missing or ambiguous, ask for the size and orientation. Never assume a default or infer it from the photos. Record the exact same size in preflight and album.json. Use width first, for example `8x10in`, `297x210mm` or `25x25cm`. Confirm whether supplied spread dimensions refer to a pair of pages.

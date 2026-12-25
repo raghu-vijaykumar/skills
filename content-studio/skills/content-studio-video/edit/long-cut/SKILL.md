@@ -3,6 +3,8 @@ name: content-studio-video-long-cut
 description: Assemble ordered camera originals into one long reviewable video after human-approved blur, fast-pan, and tilt removals. Use when the editor asks for a full-length technical cut rather than AutoCut story selection.
 ---
 
+Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for disposable files, including helper scripts, downloaded candidates, frames, logs and caches. Pass absolute scratch paths to tools. Keep deliverables and required evidence outside it. In `finally`, after all workers finish, remove only this run on success or failure. Preserve and report pending review or resume dependencies. For synchronous commands use [the task runner](../../../content-studio-video/shared/task_temp.py) with `python <runner> <task> -- <command> ...` and `{temp}` in scratch arguments.
+
 # Long cut
 
 Use the [vlog form](../../../../prompts/full-vlog.md) with **AutoCut mode · Long Cut** to capture the editor's source, cut, and output choices.

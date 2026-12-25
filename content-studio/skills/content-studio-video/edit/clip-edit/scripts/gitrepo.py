@@ -6,9 +6,14 @@ import json
 import re
 import shutil
 import subprocess
-import tempfile
 import time
+import sys
 from pathlib import Path
+
+# Resolve shared helpers from the actual skill, including installed junctions.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "shared"))
+import task_temp
+
 
 from common import Log, channel_path, human_size, read_json, run_stream, write_json
 
@@ -238,18 +243,19 @@ def restore(drive_folder: str, dest: Path, log: Log, name: str | None = None) ->
         log(f"no snapshots on Drive at {source}")
         return 1
     chosen = name or bundles[-1]
-    temp = Path(tempfile.mkdtemp(prefix="content-helper-restore-"))
-    rc = subprocess.run(["rclone", "copyto", f"{source}/{chosen}", str(temp / chosen)],
-                        capture_output=True, text=True, encoding="utf-8", errors="replace")
-    if rc.returncode != 0:
-        log(f"download failed: {rc.stderr.strip()[:200]}")
-        return 1
-    if dest.exists() and any(dest.iterdir()):
-        log(f"{dest} is not empty; refusing to clone over it")
-        return 1
-    clone = subprocess.run(["git", "clone", str(temp / chosen), str(dest)],
-                           capture_output=True, text=True, encoding="utf-8", errors="replace")
-    shutil.rmtree(temp, ignore_errors=True)
+    # Cleanup also applies when download fails or the destination is occupied.
+    with task_temp.scratch("restore") as folder:
+        temp = Path(folder)
+        rc = subprocess.run(["rclone", "copyto", f"{source}/{chosen}", str(temp / chosen)],
+                            capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if rc.returncode != 0:
+            log(f"download failed: {rc.stderr.strip()[:200]}")
+            return 1
+        if dest.exists() and any(dest.iterdir()):
+            log(f"{dest} is not empty; refusing to clone over it")
+            return 1
+        clone = subprocess.run(["git", "clone", str(temp / chosen), str(dest)],
+                               capture_output=True, text=True, encoding="utf-8", errors="replace")
     if clone.returncode != 0:
         log(f"clone failed: {clone.stderr.strip()[:200]}")
         return 1

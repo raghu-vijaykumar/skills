@@ -3,6 +3,8 @@ name: content-studio-video-ideagen
 description: Find and research a short or long video idea using a channel's own analytics, curated digest, and public comparison videos. Use before creating a draft or when reviewing which style experiment to try next.
 ---
 
+Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for disposable files, including helper scripts, downloaded candidates, frames, logs and caches. Pass absolute scratch paths to tools. Keep deliverables and required evidence outside it. In `finally`, after all workers finish, remove only this run on success or failure. Preserve and report pending review or resume dependencies. For synchronous commands use [the task runner](../../../content-studio-video/shared/task_temp.py) with `python <runner> <task> -- <command> ...` and `{temp}` in scratch arguments.
+
 # Content Studio Ideas
 
 Choose a channel from `content-studio-video/edit/clip-edit/config.json` and its ignored local override. Use [Social YouTube Analytics](../../../content-studio-social/youtube/analytics/SKILL.md) to refresh and interpret the channel's owned measurements before planning an idea. Read its `analysis/analytics/insights.json`, dataset and retention report; note unavailable CTR, VTR, or retention explicitly. Use [measurement guidance](references/measurement.md) to turn the data into reviewable recommendations.

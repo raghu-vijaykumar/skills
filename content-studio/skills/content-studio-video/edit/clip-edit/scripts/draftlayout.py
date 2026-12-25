@@ -10,7 +10,7 @@ deliverables in predictable places:
         analysis/duplicates/       quarantined duplicates
         rough-cut/                 rough cut, timelines, review media
         audio/                     internal audio manifests
-        tmp/                       temporary join/normalization work
+        tmp/                       legacy scratch, no longer created
         _timeline.csv              capture order
       <draft>-rough-cut.mp4        rough-cut video
       <draft>-preprocessed.mp4     full preprocessed video
@@ -68,10 +68,6 @@ def timeline_path(draft: Path) -> Path:
 def rough_cut_dir(draft: Path) -> Path:
     """Internal folder for the rough-cut video, timelines, and review media."""
     return draft / INTERNAL / ROUGH_CUT
-
-
-def scratch_dir(draft: Path) -> Path:
-    return draft / INTERNAL / "tmp"
 
 
 def rough_cut_path(draft: Path) -> Path:
@@ -199,7 +195,7 @@ def ensure_layout(draft: Path) -> None:
     if not in_place_marker(draft).is_file():
         original_dir(draft).mkdir(parents=True, exist_ok=True)
     for folder in (internal_dir(draft), processed_dir(draft),
-                   rough_cut_dir(draft), audio_dir(draft), scratch_dir(draft)):
+                   rough_cut_dir(draft), audio_dir(draft)):
         folder.mkdir(parents=True, exist_ok=True)
 
 

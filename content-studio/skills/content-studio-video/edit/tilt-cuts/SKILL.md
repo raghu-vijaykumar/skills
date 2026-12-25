@@ -3,6 +3,8 @@ name: content-studio-video-tilt-cuts
 description: Detect sustained camera roll, review removals above a chosen angle, and hand exact picture and audio cuts to the native delivery timeline.
 ---
 
+Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for disposable files, including helper scripts, downloaded candidates, frames, logs and caches. Pass absolute scratch paths to tools. Keep deliverables and required evidence outside it. In `finally`, after all workers finish, remove only this run on success or failure. Preserve and report pending review or resume dependencies. For synchronous commands use [the task runner](../../../content-studio-video/shared/task_temp.py) with `python <runner> <task> -- <command> ...` and `{temp}` in scratch arguments.
+
 # Tilt cuts
 
 Use this leaf when the camera is visibly slanted and the editor prefers removing the affected footage. Start with the mandatory [`content-studio-workflow`](../../../content-studio-workflow/SKILL.md) precheck. A read-only scan and short join previews can inform the plan; obtain human approval of the current detailed plan before editing or final rendering. A changed plan requires another review. Record the source, threshold, exact method commands and arguments, output, time estimate, fallback, and review criteria.

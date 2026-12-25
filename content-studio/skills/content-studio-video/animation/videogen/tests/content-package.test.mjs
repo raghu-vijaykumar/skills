@@ -1,3 +1,4 @@
+import os from 'node:os';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -5,9 +6,11 @@ import path from 'node:path';
 import {loadContentPackage} from '../scripts/content-package.mjs';
 
 test('custom style is accepted and unregistered style is rejected', () => {
-  const root = fs.mkdtempSync(path.join(process.cwd(), 'videogen-test-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'videogen-test-'));
   const original = process.env.VIDEOGEN_PROJECT;
+  const previous = process.cwd();
   try {
+    process.chdir(root);
     const id = 'custom-story';
     const dir = path.join(root, id);
     fs.mkdirSync(dir);
@@ -21,6 +24,7 @@ test('custom style is accepted and unregistered style is rejected', () => {
     fs.writeFileSync(path.join(dir, 'content.yaml'), content('not-registered'));
     assert.throws(() => loadContentPackage(id), /unknown content style/);
   } finally {
+    process.chdir(previous);
     if (original === undefined) delete process.env.VIDEOGEN_PROJECT;
     else process.env.VIDEOGEN_PROJECT = original;
     fs.rmSync(root, {recursive: true, force: true});

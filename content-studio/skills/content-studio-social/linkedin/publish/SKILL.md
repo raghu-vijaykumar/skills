@@ -3,6 +3,8 @@ name: content-studio-social-linkedin-publish
 description: Publish an exact approved personal LinkedIn package through the Content Studio dry run and explicit confirmation gates.
 ---
 
+Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for disposable files, including helper scripts, downloaded candidates, frames, logs and caches. Pass absolute scratch paths to tools. Keep deliverables and required evidence outside it. In `finally`, after all workers finish, remove only this run on success or failure. Preserve and report pending review or resume dependencies. For synchronous commands use [the task runner](../../../content-studio-video/shared/task_temp.py) with `python <runner> <task> -- <command> ...` and `{temp}` in scratch arguments.
+
 # LinkedIn Publish
 
 Use the reviewed draft created by [LinkedIn Author](../author/SKILL.md). The existing `content-studio linkedin` CLI owns OAuth, media upload, the versioned Posts API and receipts; this leaf adds no second publisher.

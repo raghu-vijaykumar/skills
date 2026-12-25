@@ -1,3 +1,4 @@
+import os from 'node:os';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -6,7 +7,7 @@ import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 
 const cli = fileURLToPath(new URL('../scripts/cli.mjs', import.meta.url));
-const tempRoot = path.resolve('tmp');
+const tempRoot = os.tmpdir();
 fs.mkdirSync(tempRoot, {recursive: true});
 
 test('CLI exposes YouTube now, Instagram now, and native YouTube scheduling as dry runs', () => {

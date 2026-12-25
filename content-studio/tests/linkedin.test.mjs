@@ -1,3 +1,4 @@
+import os from 'node:os';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,7 +8,7 @@ import {createDraft, approve, status, approvedStage, renderImage, buildCarousel,
 import {authorizationUrl, exchangeCode, loadToken, publishLinkedin, publicationPlan} from '../scripts/linkedin-publish.mjs';
 
 function fixture() {
-  const root = path.resolve('tmp');
+  const root = os.tmpdir();
   fs.mkdirSync(root, {recursive: true});
   const workspace = fs.mkdtempSync(path.join(root, 'content-studio-linkedin-'));
   const id = 'test-opinion';
@@ -97,7 +98,7 @@ test('content card renders an original illustration without evidence labelling',
     approve(f.workspace, f.id, 'draft', 'User approved card');
     const result = await renderImage(f.workspace, f.id);
     assert.equal(result.width, 1080);
-    if (process.env.CONTENT_STUDIO_KEEP_RENDER) fs.copyFileSync(result.file, path.resolve('tmp', 'linkedin-render-evidence.png'));
+    if (process.env.CONTENT_STUDIO_KEEP_RENDER) fs.copyFileSync(result.file, path.join(os.tmpdir(), 'linkedin-render-evidence.png'));
     approve(f.workspace, f.id, 'final', 'User reviewed image');
   } finally { f.cleanup(); }
 });

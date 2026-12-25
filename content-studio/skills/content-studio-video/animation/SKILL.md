@@ -3,6 +3,8 @@ name: content-studio-video-animation
 description: Route code-driven video authoring, rendering, validation, and approved 3D assets.
 ---
 
+Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for disposable files, including helper scripts, downloaded candidates, frames, logs and caches. Pass absolute scratch paths to tools. Keep deliverables and required evidence outside it. In `finally`, after all workers finish, remove only this run on success or failure. Preserve and report pending review or resume dependencies. For synchronous commands use [the task runner](../../content-studio-video/shared/task_temp.py) with `python <runner> <task> -- <command> ...` and `{temp}` in scratch arguments.
+
 # content-studio-video-animation
 
 For evidence-led STEM stories with a continuous camera world, use the [cinematic documentary](cinematic-documentary/SKILL.md) route. Its new projects generate measured word cues; use those onsets for visual changes and review the full rendered film.

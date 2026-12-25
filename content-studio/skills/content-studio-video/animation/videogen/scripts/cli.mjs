@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // The CLI reads one project contract and resolves composition metadata through
 // Remotion itself; source text and repository names never identify a render.
+import {taskTemp} from '../../../../../scripts/task-temp.mjs';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
@@ -24,7 +25,13 @@ const [command, id, ...args] = process.argv.slice(2);
 
 function die(message) { throw new Error(message); }
 function run(executable, argv, label) {
-  const result = spawnSync(executable, argv, {cwd, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024});
+  const scratch = taskTemp('videogen');
+  let result;
+  try {
+    result = spawnSync(executable, argv, {cwd, env: scratch.env, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024});
+  } finally {
+    scratch.cleanup();
+  }
   if (result.error || result.status !== 0) {
     const lines = `${result.stdout ?? ''}\n${result.stderr ?? ''}`.trim().split(/\r?\n/).filter(Boolean);
     die(`${label}: ${result.error?.message ?? lines.slice(-10).join('\n')}`);
@@ -141,6 +148,13 @@ async function main() {
     if (fs.existsSync(target) && !fs.existsSync(path.join(target, '.videogen-version'))) die(`${target} is not a managed copy; inspect it before replacement`);
     if (fs.existsSync(target)) fs.rmSync(target, {recursive: true, force: true});
     fs.cpSync(source, target, {recursive: true});
+    // The standalone copy cannot follow links back through the installed bundle.
+    fs.copyFileSync(path.resolve(source, '../../shared/task_temp.py'), path.join(target, 'task_temp.py'));
+    for (const file of fs.readdirSync(target, {recursive: true}).filter(f => path.basename(f) === 'SKILL.md')) {
+      const entry = path.join(target, file);
+      const runner = path.relative(path.dirname(entry), path.join(target, 'task_temp.py')).split(path.sep).join('/');
+      fs.writeFileSync(entry, fs.readFileSync(entry, 'utf8').replace(/\[the task runner\]\([^)]+\)/, '[the task runner](' + runner + ')'));
+    }
     const version = JSON.parse(fs.readFileSync(path.resolve(toolkit, '..', '..', '..', '..', '..', 'package.json'), 'utf8')).version;
     fs.writeFileSync(path.join(target, '.videogen-version'), `${version}\n`);
     // Remove only a managed legacy copy after its replacement is complete.

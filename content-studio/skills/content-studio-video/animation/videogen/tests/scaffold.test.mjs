@@ -1,3 +1,4 @@
+import os from 'node:os';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -5,7 +6,7 @@ import {test} from 'node:test';
 import {parse} from 'yaml';
 import {scaffoldDraft} from '../scripts/scaffold.mjs';
 
-const scratch = path.resolve('tmp');
+const scratch = os.tmpdir();
 fs.mkdirSync(scratch, {recursive: true});
 test('scaffold creates one independent composition and preserves an idea brief', () => {
   const cwd = fs.mkdtempSync(path.join(scratch, 'videogen-scaffold-'));

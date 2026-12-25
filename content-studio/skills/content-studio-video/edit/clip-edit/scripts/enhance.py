@@ -23,6 +23,11 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+# Resolve shared helpers from the actual skill, including installed junctions.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "shared"))
+import task_temp
+
+
 import numpy as np
 from PIL import Image
 import yaml
@@ -399,7 +404,7 @@ def write_html(report: dict, path: Path) -> None:
             issues = ", ".join(f"{name}:{issue['action']}" for name, issue in scene["issues"].items()) or "none"
             rows.append("<tr>"
                         f"<td>{clip['name']}</td><td>{scene['id']}</td>"
-                        f"<td>{scene['start_seconds']:.2f}–{scene['end_seconds']:.2f}</td>"
+                        f"<td>{scene['start_seconds']:.2f}â€“{scene['end_seconds']:.2f}</td>"
                         f"<td>{scene['decision']}</td><td>{issues}</td>"
                         f"<td>{scene['metrics']['luma_mean']:.3f}</td>"
                         f"<td>{scene['metrics']['saturation_mean']:.3f}</td>"
@@ -411,7 +416,7 @@ def write_html(report: dict, path: Path) -> None:
             "th{background:#f8fafc;text-transform:uppercase;font-size:.75rem;letter-spacing:.04em}"
             "tr:hover td{background:#f8fafc}.review{color:#b45309}.fix{color:#047857}</style>"
             "<h1>Enhancement analysis</h1>"
-            f"<p>{len(report['clips'])} clip(s) · generated {report['generated_at']}</p>"
+            f"<p>{len(report['clips'])} clip(s) Â· generated {report['generated_at']}</p>"
             "<table><thead><tr><th>Clip</th><th>Scene</th><th>Time (s)</th><th>Decision</th>"
             "<th>Issues</th><th>Luma</th><th>Saturation</th><th>Glare</th></tr></thead>"
             f"<tbody>{''.join(rows)}</tbody></table>")
@@ -642,9 +647,8 @@ def render_manifest(manifest_path: Path, output: Path,
         shutil.copy2(source, output)
         validation = {"status": "skipped", "reason": "no approved corrections"}
     else:
-        temp = output.with_name(output.stem + ".tmp" + output.suffix)
-        temp.unlink(missing_ok=True)
-        try:
+        with task_temp.scratch("enhance") as folder:
+            temp = Path(folder) / output.name
             if masks:
                 dimensions = probe_video(source)
                 width = int(dimensions["display_width"])
@@ -690,9 +694,7 @@ def render_manifest(manifest_path: Path, output: Path,
                                            encoding="utf-8")
                 temp.unlink(missing_ok=True)
                 raise EnhanceError("quality validation rejected the correction")
-            os.replace(temp, output)
-        finally:
-            temp.unlink(missing_ok=True)
+            task_temp.promote(temp, output)
     validation_path = manifest_path.parent / "validation.json"
     validation_path.write_text(json.dumps(validation, indent=2) + "\n", encoding="utf-8")
     if validation["status"] in {"passed", "review_required"}:
@@ -864,8 +866,8 @@ def run_benchmark(source: Path, config_path: Path, output_root: Path,
             "border-bottom:1px solid #e2e8f0;text-align:left}"
             "th{background:#f8fafc;text-transform:uppercase;font-size:.75rem}</style>"
             f"<h1>Reflection benchmark: {name}</h1>"
-            f"<p>License: {config.get('license') or 'unspecified'} · "
-            f"accepted {summary['accepted']}/{summary['samples']} · "
+            f"<p>License: {config.get('license') or 'unspecified'} Â· "
+            f"accepted {summary['accepted']}/{summary['samples']} Â· "
             f"mean runtime {summary['mean_runtime_seconds'] or '-'}s</p>"
             "<table><thead><tr><th>Scene</th><th>Runtime (s)</th><th>Glare reduction</th>"
             "<th>Luma delta</th><th>Sharpness ratio</th><th>Accepted</th><th>Error</th>"
