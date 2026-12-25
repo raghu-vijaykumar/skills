@@ -1,0 +1,4 @@
+interface:
+  display_name: "Job Scout"
+  short_description: "Find sponsored jobs that match your experience"
+  default_prompt: "Use $job-scout to find open roles matching my saved markets, pay requirements and profile."

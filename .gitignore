@@ -18,3 +18,6 @@ content-studio/skills/content-studio-video/edit/clip-edit/tests/tmp*/
 *.ckpt
 *.safetensors
 *.onnx
+
+# Keep personal job search preferences and profile paths local.
+/job-scout/settings.md
