@@ -20,3 +20,11 @@ An authorized app may supply a local ignored `secrets/linkedin-read-token.json` 
 Prefer explicit timestamps. For an original post without one, the CLI can infer the activity creation time from a 19-digit activity ID. Omit publishedAt, set dateSource to `activity-id` and record independent dateEvidence from the public post and indexed snapshot. Treat this as an inference. Reject inconsistencies, reshares with ambiguous dates and undated leads. Never use a parent ID to date a reply.
 
 For a post from the past seven days, describe a visible comment in commentEvidence when its exact timestamp is unavailable. Leave lastActivityAt absent. The comment cannot predate the post. For older posts require a verified lastActivityAt. A crawl date alone never establishes engagement.
+
+## Ranking English discussions
+
+Record language as English only after reading the original post. English UI, hashtags, translated extracts or an English draft do not establish language. Exclude uncertain and non-English originals.
+
+For each eligible post collect visible reactions and comments as separate integer counts with source link and observation time. When possible include up to four other recent original English posts from the same author in authorPosts, newest first, each with url, reactions, comments and observedAt. Use a comparable period and report the sample size. Never infer counts from a snippet or a partial list of comments.
+
+Rank by median reactions plus comments per distinct sampled post, then relevance to the target topics, then contribution and discussion scores. Label a single observation as a one-post estimate. If either count is missing, skip that sample. Rank unknowns last and show unavailable. Follower totals and impression estimates do not count. Keep the existing quality, freshness and duplicate filters before final ranking.

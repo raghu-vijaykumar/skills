@@ -19,10 +19,34 @@ function identity(item) {
   return (id || clean(route.replace(/\/$/, ''))) + ':' + (item.commentId || url.searchParams.get('commentUrn') || '');
 }
 
+// Compare typical visible interactions per post, so a single viral outlier
+// does not dominate an author's history. Never substitute follower counts.
+function engagement(item) {
+  const samples = new Map();
+  const valid = n => Number.isSafeInteger(n) && n >= 0;
+  for (const post of [item, ...(item.authorPosts ?? [])]) {
+    if (!valid(post.comments) || !valid(post.reactions)) continue;
+    const key = identity({url:post.url}).split(':')[0];
+    if (!samples.has(key)) samples.set(key, post.comments + post.reactions);
+    if (samples.size === 5) break;
+  }
+  const values = [...samples.values()].sort((a,b) => a-b);
+  const n = values.length;
+  const median = n ? (values[Math.floor((n-1)/2)] + values[Math.floor(n/2)]) / 2 : null;
+  return {interactions:median, sampledPosts:n};
+}
+
+function byEngagement(a,b) {
+  return (b.interactions ?? -1) - (a.interactions ?? -1) ||
+    b.relevance - a.relevance || b.rank - a.rank || Number(b.fresh) - Number(a.fresh);
+}
+
 export function shortlist(items, history, now) {
   const seen = new Set(history.map(identity));
   const candidates = [];
   for (const item of items) {
+    // Language describes the original post, independent of UI locale or draft.
+    if (!/^(english|en(?:-[a-z]{2})?)$/i.test(String(item.language ?? '').trim())) continue;
     const key = identity(item);
     // Opt in only for corroborated post links. A parent ID cannot date a reply.
     const id = key.match(/^(\d{19}):$/)?.[1];
@@ -40,16 +64,16 @@ export function shortlist(items, history, now) {
     if (!['comment','reply','react','follow','connect','message'].includes(item.action) ||
         ![item.reason, item.context, item.source].every(present)) continue;
     if (!['react','follow'].includes(item.action) && !present(item.draft)) continue;
-    candidates.push({...item, publishedAt, fresh, rank: item.relevance + item.value + score(item.discussion)});
+    candidates.push({...item, ...engagement(item), publishedAt, fresh, rank: item.relevance + item.value + score(item.discussion)});
   }
   const selected = [];
-  for (const item of candidates.sort((a,b) => Number(b.fresh) - Number(a.fresh) || b.rank - a.rank)) {
+  for (const item of candidates.sort((a,b) => Number(b.fresh) - Number(a.fresh) || byEngagement(a,b))) {
     if (selected.length >= 10 || (!item.fresh && selected.length >= 5)) break;
     const key = identity(item);
     if (!seen.has(key)) selected.push(item);
     seen.add(key);
   }
-  return selected;
+  return selected.sort(byEngagement);
 }
 
 function lineup(items, history, run) {

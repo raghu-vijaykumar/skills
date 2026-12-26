@@ -6,7 +6,7 @@ import {taskTemp} from '../scripts/task-temp.mjs';
 import {observe,record,shortlist} from '../scripts/linkedin-presence.mjs';
 
 const now = Date.parse('2026-12-20T10:00Z');
-const item = {url:'https://www.linkedin.com/posts/abc-activity-123-x', source:'sample',
+const item = {language:'English', url:'https://www.linkedin.com/posts/abc-activity-123-x', source:'sample',
   reason:'Explains the tradeoff', context:'Queue backpressure', action:'comment', draft:'What is your queue limit?',
   relevance:5, value:4, discussion:4, publishedAt:'2026-12-20T02:00Z'};
 function setup(t) {
@@ -92,4 +92,17 @@ test('a visible comment bounds recency only when the parent itself is within one
   assert.equal(shortlist([post],[],instant+5*86400000).length,0);
   for (const overrides of [{dateEvidence:''},{commentEvidence:''},{action:'reply'},{lastActivityAt:'2099-01-01'}])
     assert.deepEqual(shortlist([{...post,...overrides}],[],instant),[]);
+});
+
+test('English originals only, ranked by author interactions then relevance', () => {
+  const post = (name,reactions,comments=2) => ({...item,url:'https://www.linkedin.com/posts/'+name,reactions,comments});
+  const regular = {...post('regular',1), relevance:4, authorPosts:[post('other',80),post('other',80),post('third',200)]};
+  const results = shortlist([post('unknown',null),post('topic',30),
+    {...post('tie',30),relevance:4},regular,{...post('popular',500),language:'German'},
+    {...post('unknown-language',999),language:undefined},{...post('off-topic',800),relevance:2},
+    {...post('active',110),language:'en-US',publishedAt:'2026-12-17',commentEvidence:'Follow-up question'}],[],now);
+  assert.deepEqual(results.map(i=>i.interactions),[112,82,32,32,null]);
+  assert.deepEqual(shortlist([post('unknown',null),post('zero',0,0)],[],now).map(i=>i.interactions),[0,null]);
+  assert.equal(results[1].sampledPosts,3);
+  assert.equal(results[2].relevance,5);
 });
