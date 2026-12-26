@@ -1,4 +1,5 @@
 // File-backed LinkedIn approvals survive chat boundaries and expire when inputs change.
+import {record, observe} from './linkedin-presence.mjs';
 import {taskTemp} from './task-temp.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -50,7 +51,7 @@ function ensureIgnore(workspace) {
   fs.mkdirSync(workspace, {recursive: true});
   const ignore = path.join(workspace, '.gitignore');
   const current = fs.existsSync(ignore) ? fs.readFileSync(ignore, 'utf8') : '';
-  const additions = ['secrets/', 'drafts/**/image.png', 'drafts/**/animation.gif', 'drafts/**/carousel.pdf',
+  const additions = ['secrets/', 'presence/', 'drafts/**/image.png', 'drafts/**/animation.gif', 'drafts/**/carousel.pdf',
     'drafts/**/video.mp4', 'drafts/**/cover.png',
     'drafts/**/captions.srt', 'drafts/**/.content-studio/render-public/', 'drafts/**/.content-studio/tmp/',
     'drafts/**/.content-studio/preflight/system.json'];
@@ -203,11 +204,12 @@ function fingerprint(draft, stage) {
   const plan = path.join(draft, '.content-studio', 'preflight', 'plan.json');
   if (stage === 'angle') return hash(['angle', fileHash(path.join(draft, 'idea.md')), fileHash(path.join(draft, 'brief.json')),
     fileHash(path.join(draft, 'sources.json')), fileHash(plan), fileHash(presetFile(draft, brief.brand))]);
-  const angle = state.approvals.angle;
+  // Private preparation validates inputs without inventing early human approvals.
+  const angle = state.privatePreparation ? {fingerprint: fingerprint(draft, 'angle')} : state.approvals.angle;
   if (!angle || angle.fingerprint !== fingerprint(draft, 'angle')) throw new Error('Angle approval is missing or stale');
   const {creative} = validateDraft(draft, brief);
   if (stage === 'draft') return hash(['draft', angle.fingerprint, fileHash(path.join(draft, 'post.md')), fileHash(path.join(draft, 'creative.json'))]);
-  const draftApproval = state.approvals.draft;
+  const draftApproval = state.privatePreparation ? {fingerprint: fingerprint(draft, 'draft')} : state.approvals.draft;
   if (!draftApproval || draftApproval.fingerprint !== fingerprint(draft, 'draft')) throw new Error('Draft approval is missing or stale');
   const media = validateFinal(draft, brief, creative);
   return hash(['final', draftApproval.fingerprint, ...Object.values(media).map(fileHash)]);
@@ -216,7 +218,7 @@ function fingerprint(draft, stage) {
 export function approvedStage(draft) {
   const state = read(path.join(draft, 'linkedin-state.json'));
   let last = null;
-  for (const stage of stages) {
+  for (const stage of state.privatePreparation ? ['final'] : stages) {
     try {
       const expected = fingerprint(draft, stage);
       if (state.approvals[stage]?.fingerprint !== expected) break;
@@ -233,37 +235,79 @@ export function status(workspace, id) {
   const approved = approvedStage(draft);
   const receiptFile = path.join(draft, 'linkedin-receipt.json');
   const receipt = fs.existsSync(receiptFile) ? read(receiptFile) : null;
-  return {id, draft, approved, nextReview: receipt?.postId ? null : receipt?.postAttemptedAt ? 'reconcile' :
-    approved === 'final' ? 'publish' : stages[stages.indexOf(approved) + 1],
+  const prepared = Boolean(state.privatePreparation);
+  let current = false;
+  if (prepared && state.checks?.final) {
+    try { current = state.checks.final === fingerprint(draft, 'final'); } catch { /* edited or incomplete */ }
+  }
+  return {id, draft, approved, privatePreparation: prepared, nextReview: receipt?.postId ? null : receipt?.postAttemptedAt ? 'reconcile' :
+    approved === 'final' ? 'publish' : prepared ? (current ? 'final' : 'prepare') : stages[stages.indexOf(approved) + 1],
     published: Boolean(receipt?.postId), postId: receipt?.postId ?? null,
     files: {idea: path.join(draft, 'idea.md'), brief: path.join(draft, 'brief.json'), sources: path.join(draft, 'sources.json'),
       post: path.join(draft, 'post.md'), creative: path.join(draft, 'creative.json'), plan: path.join(draft, '.content-studio', 'preflight', 'plan.json')},
     createdAt: state.createdAt};
 }
 
-export function createDraft(workspace, id, idea) {
+export function createDraft(workspace, id, idea, privatePreparation = false) {
   const draft = draftPath(workspace, id);
   if (fs.existsSync(draft)) throw new Error(`LinkedIn draft already exists: ${id}`);
   if (!idea.trim()) throw new Error('An idea is required');
   ensureIgnore(workspace);
-  fs.mkdirSync(draft, {recursive: true});
+  fs.mkdirSync(path.dirname(draft), {recursive: true});
+  fs.mkdirSync(draft); // Exclusive creation prevents overlapping weekly jobs overwriting a slot.
   fs.writeFileSync(path.join(draft, 'idea.md'), `${idea.trim()}\n`);
   write(path.join(draft, 'brief.json'), {angle: '', stance: '', audience: '', format: '', formatReason: '',
     brand: 'personal', narration: null, language: 'English'});
   write(path.join(draft, 'sources.json'), {claims: [], assets: []});
   fs.writeFileSync(path.join(draft, 'post.md'), '');
   write(path.join(draft, 'creative.json'), {});
-  write(path.join(draft, 'linkedin-state.json'), {schemaVersion: 1, createdAt: new Date().toISOString(), approvals: {}});
+  write(path.join(draft, 'linkedin-state.json'), {schemaVersion: 1, privatePreparation, createdAt: new Date().toISOString(), approvals: {}});
   runPreflight(draft, 'profile', '--social');
   runPreflight(draft, 'init', '--kind', 'linkedin', '--goal', 'Prepare a reviewed personal LinkedIn opinion post',
     '--input', 'idea.md, brief.json and sources.json', '--deliverable', 'Approved LinkedIn copy and optional media');
   return status(workspace, id);
 }
 
-export function approve(workspace, id, stage, note) {
+function privateCheck(draft, stage) {
+  const file = path.join(draft, 'linkedin-state.json');
+  const state = read(file);
+  if (!state.privatePreparation) throw new Error('Only new --private drafts support preparation');
+  const brief = read(path.join(draft, 'brief.json'));
+  validateProductionPlan(draft, brief.format);
+  runPreflight(draft, 'review');
+  const sources = read(path.join(draft, 'sources.json'));
+  if (!sources.claims?.length) throw new Error('Record the main claim and its provenance');
+  const digest = fingerprint(draft, stage);
+  state.checks = {...state.checks, [stage]: digest, checkedAt: new Date().toISOString()};
+  write(file, state);
+  return digest;
+}
+
+function canRender(draft) {
+  if (read(path.join(draft, 'linkedin-state.json')).privatePreparation) return privateCheck(draft, 'draft');
+  return ['draft', 'final'].includes(approvedStage(draft));
+}
+
+export function approve(workspace, id, stage, note, reviewedDigest) {
   if (!stages.includes(stage)) throw new Error('Approval stage must be angle, draft or final');
   if (!String(note ?? '').trim()) throw new Error('Approval needs the user review note');
   const draft = draftPath(workspace, id);
+  const prior = read(path.join(draft, 'linkedin-state.json'));
+  if (prior.privatePreparation) {
+    if (stage !== 'final') throw new Error('Private drafts have one final human review');
+    // Bind the decision to the exact package previously presented to the user.
+    if (!reviewedDigest || prior.checks?.final !== reviewedDigest || reviewedDigest !== fingerprint(draft, 'final')) throw new Error('Prepare and present the current package first');
+    runPreflight(draft, 'approve', '--note', note);
+    for (const step of ['S01', 'S02', 'S03', 'S04', 'S05']) {
+      runPreflight(draft, 'set', '--id', step, '--status', 'done', '--evidence',
+        step === 'S04' ? 'Automated package validation ' + prior.checks.final : 'Combined final review: ' + note);
+    }
+    runPreflight(draft, 'verify', '--phase', 'complete');
+    if (prior.checks.final !== fingerprint(draft, 'final')) throw new Error('Package changed during review');
+    prior.approvals.final = {fingerprint: prior.checks.final, note: note.trim(), at: new Date().toISOString()};
+    write(path.join(draft, 'linkedin-state.json'), prior);
+    return status(workspace, id);
+  }
   if (stage === 'angle') {
     const brief = read(path.join(draft, 'brief.json'));
     validateBrief(brief);
@@ -300,7 +344,7 @@ export async function renderImage(workspace, id) {
 
 async function renderCard(workspace, id, scratch) {
   const draft = draftPath(workspace, id);
-  if (!['draft', 'final'].includes(approvedStage(draft))) throw new Error('Approve the draft before rendering its image');
+  if (!canRender(draft)) throw new Error('Approve the draft before rendering its image');
   const brief = read(path.join(draft, 'brief.json'));
   if (brief.format !== 'image') throw new Error('render-image needs an image edition');
   const creative = read(path.join(draft, 'creative.json'));
@@ -347,7 +391,7 @@ async function renderCard(workspace, id, scratch) {
 
 export function buildCarousel(workspace, id) {
   const draft = draftPath(workspace, id);
-  if (!['draft', 'final'].includes(approvedStage(draft))) throw new Error('Approve the draft before assembling a carousel');
+  if (!canRender(draft)) throw new Error('Approve the draft before assembling a carousel');
   if (read(path.join(draft, 'brief.json')).format !== 'carousel') throw new Error('build-carousel needs a carousel edition');
   const slides = path.join(draft, 'slides');
   const names = fs.existsSync(slides) ? fs.readdirSync(slides).filter((name) => name.endsWith('.png')).sort() : [];
@@ -364,6 +408,11 @@ export function buildCarousel(workspace, id) {
 export async function runLinkedinCommand(args) {
   const [command] = args;
   const workspace = path.resolve(option(args, 'workspace') ?? defaultWorkspace());
+  if (command === 'observe') return observe(workspace, option(args, 'urn'));
+  if (['history','scan','week','analytics','note'].includes(command)) {
+    if (command !== 'history') ensureIgnore(workspace);
+    return record(workspace, command, option(args, 'run'), option(args, 'input'));
+  }
   if (command === 'connect') { ensureIgnore(workspace); return connectLinkedin(workspace, {clientFile: option(args, 'client-file'), port: option(args, 'port')}); }
   if (command === 'list') {
     const root = path.join(workspace, 'drafts');
@@ -377,11 +426,17 @@ export async function runLinkedinCommand(args) {
     const idea = ideaFile ? fs.readFileSync(path.resolve(ideaFile), 'utf8') : option(args, 'idea');
     if (!idea) throw new Error('linkedin new needs --idea or --idea-file');
     const chosenId = id ?? `${new Date().toISOString().slice(0, 10)}-${idea.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)}`;
-    return createDraft(workspace, chosenId, idea);
+    return createDraft(workspace, chosenId, idea, flag(args, 'private'));
   }
   if (!id) throw new Error(`linkedin ${command ?? 'command'} needs --draft`);
   if (command === 'status' || command === 'resume') return status(workspace, id);
-  if (command === 'approve') return approve(workspace, id, option(args, 'stage'), option(args, 'note'));
+  if (command === 'prepare') {
+    const draft = draftPath(workspace, id);
+    const digest = privateCheck(draft, 'final');
+    return {...status(workspace, id), digest, copy: fs.readFileSync(path.join(draft, 'post.md'), 'utf8'),
+      sources: read(path.join(draft, 'sources.json')), media: selectedFiles(draft, read(path.join(draft, 'brief.json')))};
+  }
+  if (command === 'approve') return approve(workspace, id, option(args, 'stage'), option(args, 'note'), option(args, 'digest'));
   if (command === 'render-image') return renderImage(workspace, id);
   if (command === 'build-carousel') return buildCarousel(workspace, id);
   if (command === 'publish') {

@@ -53,7 +53,13 @@ scripts and references, and leave user-owned skill folders untouched.
 
 ## Mandatory precheck before Content Studio editing
 
-Before any production edit, including a direct specialist skill call, use the
+For the [LinkedIn presence agent](content-studio/skills/content-studio-social/linkedin/SKILL.md)
+only, a new private LinkedIn draft may combine plan, copy and package review
+at the final human decision. Preserve the precheck, automated validation and
+checklist. Never substitute an automated check for a user decision. Standalone
+video production and publication permissions remain separate.
+
+For all other work, before any production edit, including a direct specialist skill call, use the
 precheck in `content-studio-workflow`. Inspect the channel, draft, source media,
 system capacity, and bounded benchmarks; show the user a detailed, editable
 plan with recommended routes, selected method IDs, exact script commands and

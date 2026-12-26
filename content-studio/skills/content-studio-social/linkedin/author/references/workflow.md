@@ -22,6 +22,10 @@ content-studio linkedin publish --draft my-idea --confirm --authorization-note "
 
 The plan in `.content-studio/preflight/plan.json` must name selected methods, exact argv, benchmark basis, fallbacks and review criteria before angle approval. Step S04 needs `method_id`, `inputs`, and `fallback`; every media plan also needs a `command` argv array for its selected renderer. `approve` records the user's decision and checklist evidence. Approval hashes are checked again on resume and publish; editing upstream material or the selected preset requires reviewing the affected checkpoint again. `linkedin publish` stores a local dry-run fingerprint and shows exact copy and file hashes; `--confirm` refuses a package that has not been shown in a matching dry run.
 
+## Private agent preparation
+
+Only the [presence agent](../SKILL.md) starts a draft with `new --private`. Run `prepare --draft <id>` to validate and present the package. Its checks never count as approval. After review use `approve --stage final --draft <id> --digest <presented-digest> --note "<decision>"`. Edited inputs invalidate the package. The normal publishing gates still apply.
+
 ## Personal account connection
 
 Create a LinkedIn developer app with the **Share on LinkedIn** and **Sign In with LinkedIn using OpenID Connect** products. Configure its redirect URI as `http://127.0.0.1:53621/callback` (or the chosen `--port`). Put `{ "clientId": "...", "clientSecret": "..." }` in the ignored `<workspace>/secrets/linkedin-client.json`, then run `content-studio linkedin connect`. Open the printed URL and authorize `openid profile w_member_social`. The token and member URN are stored in `<workspace>/secrets/linkedin-token.json`; expired tokens require reconnecting. The default REST header version is `202610`, overridable with `CONTENT_STUDIO_LINKEDIN_API_VERSION` after checking [LinkedIn's current versioning](https://learn.microsoft.com/en-us/linkedin/marketing/versioning).

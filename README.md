@@ -10,6 +10,7 @@ Editable source for the Content Studio skill bundle and `@raghu-vijaykumar/video
 | Code-driven video and 3D | [Animation](content-studio/skills/content-studio-video/animation/SKILL.md), [Blender gallery](content-studio/skills/content-studio-video/animation/blender/README.md), and [videogen](content-studio/skills/content-studio-video/animation/videogen/SKILL.md) |
 | Post images | [Image styles and examples](content-studio/skills/content-studio-image/README.md) |
 | Photo dump, trip or celebration | [Photo Album](content-studio/skills/content-studio-photo-album/SKILL.md) for curated, captioned PDF books and individual pages |
+| Personal LinkedIn presence | [LinkedIn agent](content-studio/skills/content-studio-social/linkedin/SKILL.md) for weekly drafts, daily discussion suggestions and analytics |
 | YouTube, LinkedIn, or Instagram | [Social](content-studio/skills/content-studio-social/SKILL.md) |
 | Owned video and sound assets | [Stock library](content-studio/skills/content-studio-video/stock-library/README.md) |
 
@@ -47,7 +48,7 @@ dependencies before removing a stranded run.
 
 For all narrated videos, [review each sentence for what it adds](content-studio/skills/content-studio-video/review/critique/references/narration-scoring.md#what-does-the-viewer-gain-from-this-line). Give viewers context, knowledge or a human story. Leave self-explanatory shots room to breathe.
 
-Before any production edit, run the [workflow precheck](content-studio/skills/content-studio-workflow/SKILL.md). Review its exact methods, commands, estimates, outputs, fallbacks, and criteria, then approve the current plan. Record checklist evidence and review the delivered result. A changed plan needs fresh approval; publication needs separate authorization.
+For private LinkedIn agent drafts, follow the [combined final review](AGENTS.md#mandatory-precheck-before-content-studio-editing). Otherwise, before any production edit, run the [workflow precheck](content-studio/skills/content-studio-workflow/SKILL.md). Review its exact methods, commands, estimates, outputs, fallbacks, and criteria, then approve the current plan. Record checklist evidence and review the delivered result. A changed plan needs fresh approval; publication needs separate authorization.
 
 | Starting point | Next step |
 | --- | --- |

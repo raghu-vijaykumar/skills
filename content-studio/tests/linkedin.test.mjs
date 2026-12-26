@@ -309,3 +309,30 @@ test('video publisher uploads parts, cover and captions before creating one post
     assert.ok(calls.findIndex((url) => url.endsWith('/captions')) < calls.findIndex((url) => url.endsWith('/posts')));
   } finally { f.cleanup(); }
 });
+
+test('private preparation combines reviews without inventing an approval', async t => {
+  const f = fixture();
+  t.after(f.cleanup);
+  const run = (...args) => runLinkedinCommand([...args, '--workspace', f.workspace, '--draft', 'private']);
+  const {draft} = await run('new','--private','--idea','Test private copy');
+  fillBrief(draft,'text');
+  fs.writeFileSync(path.join(draft,'post.md'), 'A useful opinion.');
+  await assert.rejects(run('prepare'), /main claim/);
+  write(path.join(draft,'sources.json'), {claims:[{type:'opinion',text:'A useful opinion.'}],assets:[]});
+  const prepared = await run('prepare');
+  assert.equal(prepared.nextReview,'final');
+  assert.equal(prepared.approved,null);
+  await assert.rejects(run('publish'), /approval/);
+  const approveFinal = (digest = prepared.digest) => run('approve','--stage','final','--digest',digest,'--note','Reviewed this exact package');
+  fs.appendFileSync(path.join(draft,'post.md'),' More.');
+  await assert.rejects(approveFinal(), /present/);
+  const updated = await run('prepare');
+  await assert.rejects(approveFinal(), /present/);
+  assert.equal((await approveFinal(updated.digest)).approved,'final');
+  assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(draft,'linkedin-state.json'))).approvals),['final']);
+  assert.equal(status(f.workspace,f.id).approved,null);
+  await assert.rejects(run('publish','--confirm','--authorization-note','test'), /dry run/i);
+  await run('publish');
+  fs.appendFileSync(path.join(draft,'post.md'),' Edit');
+  await assert.rejects(run('publish'), /approval/);
+});
