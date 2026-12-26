@@ -13,13 +13,13 @@ Start with the folder, the audience and what is worth remembering. Use supplied 
 
 ## Read the photographs
 
-Use Python 3.11+ with Pillow 10+ and Georgia and Arial on Windows (DejaVu fallback). Resolve the script relative to this skill. Keep the draft outside the photo folder. Use a fresh output path for every run and unique Windows TEMP/content-studio/album/<run-id> storage for studies.
+Use Python 3.11+ with Pillow 10+, pillow-heif 1.8+ for HEIC/HEIF, and Georgia and Arial on Windows (DejaVu fallback). Resolve the script relative to this skill. Keep the draft outside the photo folder. Use a fresh output path for every run and unique Windows TEMP/content-studio/album/<run-id> storage for studies.
 
 ```powershell
 python "$skill/scripts/album.py" scan "$photos" "$scratch/index"
 ```
 
-Inspect every numbered sheet against index.json. Check skipped files and report gaps, including HEIC and RAW. Request compatible exports if important moments are missing. Use capture times as clues, checking camera clock changes. Group related scenes and bursts visually. Exact duplicates share a selection. Compare similar frames at full size for eye focus, expression, gesture, lighting, distractions and printable detail. Edge scores favor texture and noise. Preserve an irreplaceable imperfect moment in a smaller frame when useful. Document picks, alternates and exclusions by ID.
+Inspect every numbered sheet against index.json. Check skipped files and report gaps, including unavailable HEIC codecs and RAW. Request compatible exports if important moments are missing. Use capture times as clues, checking camera clock changes. Group related scenes and bursts visually. Exact duplicates share a selection. Compare similar frames at full size for eye focus, expression, gesture, lighting, distractions and printable detail. Edge scores favor texture and noise. Preserve an irreplaceable imperfect moment in a smaller frame when useful. Document picks, alternates and exclusions by ID.
 
 ## Shape the book
 
@@ -33,7 +33,7 @@ Write the story in one sentence, then give each page a job. Choose enough pages 
 
 ## Choose a reusable template
 
-For an occasion album, set `template` and `palette` at book level. Omit the older `theme` field when using a template. Switch either value independently while keeping the five layout names, photos, labels and text. Recheck every crop and line break after switching.
+For an occasion album, set `template` and `palette` at book level. Omit the older `theme` field when using a template. Switch either value independently while keeping layout names, photos, labels and text. Recheck every crop and line break after switching.
 
 - **heirloom** uses arched portraits, fine rules, centered serif titles and paired arches for echo. Check faces near the curved corners. Use vista for an unmasked wide photograph.
 - **editorial** uses bold left-aligned typography and asymmetric photography. Try vista for a setting, portrait for the protagonist and echo for action and reaction.
@@ -55,7 +55,11 @@ python "$skill/scripts/compare.py" "$photos" "$scratch/styles.html" --plan "$dra
 
 ## Plan and produce
 
-Write album.json in the draft. Copy file and sha256 from index.json. Focus controls the crop bias on the excess axis from 0 (left/top) to 1 (right/bottom), default 0.5. Supply two photo objects only for echo.
+Write album.json in the draft. Copy file and sha256 from index.json. Focus controls the crop bias on the excess axis from 0 (left/top) to 1 (right/bottom), default 0.5. Use one photo for plate or folio, two for duet, echo, shore, letter, passage or crossing, and three for sequence. For a no-repeat album add `"unique_photos": true` and copy each selected scan record including its dhash. This rejects repeated bytes and close horizontal gradient hashes (seven bits or fewer). Compare visually across days and phones for different crops or near-identical poses that pass the check. A match can also be a false alarm. Pick an alternate if in doubt.
+
+For day folders use `scan` with `--glob "Day */Photos/**/*"` to exclude unrelated videos and previous drafts. The scan may use embedded previews. Confirm final selects against the full originals, particularly faces, rotation, color and sharpness. Use `similar_to` as a review hint. For large collections check output volume space and use a separate album draft.
+
+For interior storytelling use either template. Choose **shore** or **letter** for a landscape above a detail and short reflection, **passage** for a tall lead and small companion, **crossing** for two wide frames separated by one line, **sequence** for a portrait and two related details, **duet** for paired phone portraits, and **plate** or **folio** for a single portrait with a brief caption. Vary pace, leave breathing room and check the focal points in the actual page aspect ratio.
 
 ```json
 {

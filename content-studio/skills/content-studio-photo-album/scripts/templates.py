@@ -29,6 +29,22 @@ TEMPLATES = {
     },
 }
 
+# Keep the lead photo first, followed by supporting details in reading order.
+# Portrait books can show a whole landscape without forcing it into a tall slot.
+INTERIORS = {
+    "duet": ([(45, 100, 485, 464), (550, 215, 405, 387)], (80, 668, 840, 260)),
+    "folio": ([(65, 44, 870, 817)], (65, 880, 870, 114)),
+    "shore": ([(0, 0, 1000, 520), (580, 565, 360, 380)], (55, 605, 480, 335)),
+    "passage": ([(432, 0, 568, 1000), (55, 100, 322, 298)], (55, 485, 328, 445)),
+    "sequence": ([(52, 50, 538, 545), (615, 50, 333, 330), (615, 400, 333, 440)],
+                 (52, 666, 520, 285)),
+    "letter": ([(60, 55, 880, 454), (60, 537, 385, 405)], (492, 600, 453, 335)),
+    "plate": ([(0, 0, 1000, 824)], (57, 856, 886, 128)),
+    "crossing": ([(56, 54, 888, 406), (56, 611, 888, 335)], (56, 481, 888, 116)),
+}
+for layouts in TEMPLATES.values():
+    layouts.update(INTERIORS)
+
 
 def colors(palette):
     if isinstance(palette, str) and palette in PALETTES:
@@ -49,7 +65,7 @@ def colors(palette):
 
 def mount(canvas, frame, pos, template, layout, accent, scale):
     # A semicircular crown changes the visible crop. Keep wide vistas rectangular.
-    if template != "heirloom" or layout == "vista":
+    if template != "heirloom" or layout == "vista" or layout in INTERIORS:
         canvas.paste(frame, pos)
         return
     w, h = frame.size
@@ -67,13 +83,15 @@ def mount(canvas, frame, pos, template, layout, accent, scale):
         outline.line((edge, y+crown//2, edge, y+h), fill=accent, width=max(1, scale(1)))
 
 
-def decorate(canvas, template, bounds, label, accent, small, scale):
+def decorate(canvas, template, bounds, label, accent, small, scale, layout=None):
     draw = ImageDraw.Draw(canvas)
     x, y, w, _ = bounds
     if template == "heirloom":
         pad = scale(30)
-        draw.rectangle((pad, pad, canvas.width-pad, canvas.height-pad), outline=accent,
-                       width=max(1, scale(1)))
+        # Avoid drawing a border through photographs that reach a page edge.
+        if layout not in INTERIORS:
+            draw.rectangle((pad, pad, canvas.width-pad, canvas.height-pad), outline=accent,
+                           width=max(1, scale(1)))
         mid = x+w//2
         r = scale(6)
         draw.polygon([(mid-r,y), (mid,y-r), (mid+r,y), (mid,y+r)], fill=accent)

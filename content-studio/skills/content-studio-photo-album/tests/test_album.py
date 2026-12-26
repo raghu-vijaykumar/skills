@@ -13,6 +13,33 @@ from compare import compare
 
 
 class AlbumTest(unittest.TestCase):
+    @unittest.skipUnless(album.pillow_heif, "Optional HEIF codec")
+    def test_phone_photo(self):
+        phone = self.root / "trip.heic"
+        Image.new("RGB", (400, 600), "navy").save(phone, format="HEIF")
+        album.scan(self.root, self.base, "*.heic")
+        item, = json.loads((self.base / "index.json").read_text())
+        self.assertEqual(item["size"], [400, 600])
+        self.assertEqual(len(item["dhash"]), 16)
+        album.compose(self.root, dict(self.page, photos=[item]), "atlas", (300, 420), 1)
+
+    def test_unique_selection(self):
+        first = dict(self.photo, dhash="0000000000000000")
+        with self.assertRaisesRegex(ValueError, "Repeated"):
+            album.check_unique([dict(photos=[first]), dict(photos=[first])])
+        with self.assertRaisesRegex(ValueError, "Similar"):
+            album.check_unique([dict(photos=[first, dict(first, sha256="new", dhash="7f")])])
+        album.check_unique([dict(photos=[first, dict(first, sha256="new", dhash="ffff")])])
+
+    def test_portrait_interiors(self):
+        for template in TEMPLATES:
+            for layout, (slots, _) in album.INTERIORS.items():
+                page = dict(self.page, layout=layout, photos=[self.photo]*len(slots),
+                            text="A walk by the river before breakfast.")
+                image, info = album.compose(self.root, page, None, (827, 1169), 12, template, "lagoon")
+                self.assertEqual(image.size, (827, 1169))
+                self.assertEqual(len(info), len(slots))
+
     def test_template_switch(self):
         for style in TEMPLATES:
             for layout, (frames, _) in album.LAYOUTS.items():

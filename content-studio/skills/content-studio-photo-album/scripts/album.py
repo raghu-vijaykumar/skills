@@ -1,12 +1,15 @@
 """Local photo index and page compositor. Originals are opened read-only."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+from itertools import islice
 import hashlib
+from io import BytesIO
 import json
 from pathlib import Path
 
 from page_size import dimensions
-from templates import TEMPLATES, colors, decorate, mount
-from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageStat, ImageFilter
+from templates import INTERIORS, TEMPLATES, colors, decorate, mount
+from PIL import Image, ImageCms, ImageDraw, ImageFont, ImageOps, ImageStat, ImageFilter
 
 # Page regions use thousandths of each axis. Type scales with the shorter edge.
 THEMES = {
@@ -41,33 +44,80 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def scan(root, out):
-    records, seen, sheets = [], {}, 0
-    for path in sorted(root.rglob("*")):
-        if not path.is_file() or not path.resolve().is_relative_to(root):
-            continue
-        item = {"file": path.relative_to(root).as_posix()}
-        records.append(item)
-        if path.suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff", ".bmp"}:
-            item["status"] = "unsupported"
-            continue
-        try:
-            key = item["sha256"] = digest(path)
-            if key in seen:
-                item["duplicate_of"] = seen[key]
-                continue
+# HEIF is optional for existing JPEG workflows. Let libheif apply container rotation.
+try:
+    import pillow_heif
+    pillow_heif.register_heif_opener()
+except ImportError:
+    pillow_heif = None
+
+
+def inspect_photo(pair):
+    root, path = pair
+    item = {"file": path.relative_to(root).as_posix()}
+    heif = path.suffix.lower() in {".heic", ".heif"}
+    if heif and not pillow_heif:
+        return dict(item, error="Install pillow-heif to decode HEIC"), None
+    if not heif and path.suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff", ".bmp"}:
+        return dict(item, status="unsupported"), None
+    try:
+        item["sha256"] = digest(path)
+        # Embedded thumbnails keep large phone libraries practical. Always render from the original.
+        container = pillow_heif.open_heif(path) if heif else None
+        if container and container.info.get("thumbnails"):
+            pic = container[container.primary_index].get_thumbnail(0).to_pillow().convert("RGB")
+            item["size"] = container.size
+            if (pic.width > pic.height) != (container.size[0] > container.size[1]):
+                # A rotated thumbnail can mislead the crop review. Decode the original instead.
+                pic = container.to_pillow().convert("RGB")
+            item["preview"] = "embedded"
             with Image.open(path) as src:
+                exif = src.getexif()
+        else:
+            with Image.open(path) as src:
+                exif = src.getexif()
                 pic = ImageOps.exif_transpose(src).convert("RGB")
                 item["size"] = pic.size
-                item["taken"] = src.getexif().get_ifd(34665).get(36867) or src.getexif().get(306)
-                pic.thumbnail((300, 218))
-                # Edge energy is a comparison hint within a burst, never a veto.
-                edges = pic.convert("L").filter(ImageFilter.FIND_EDGES)
-                if min(edges.size) > 4:
-                    item["edge"] = round(ImageStat.Stat(edges.crop((2, 2, edges.width-2, edges.height-2))).mean[0], 2)
-        except (OSError, ValueError, Image.DecompressionBombError) as error:
-            item["error"] = str(error)
+        item["taken"] = exif.get_ifd(34665).get(36867) or exif.get(306)
+        pic.thumbnail((300, 218))
+        gray = pic.convert("L")
+        # Horizontal gradients identify similar compositions for review, never automatic deletion.
+        tiny = gray.resize((9, 8), Image.Resampling.LANCZOS)
+        bits = sum((tiny.getpixel((x,y)) > tiny.getpixel((x+1,y))) << (y*8+x)
+                   for y in range(8) for x in range(8))
+        item["dhash"] = f"{bits:016x}"
+        if min(gray.size) > 4:
+            edge = gray.filter(ImageFilter.FIND_EDGES)
+            item["edge"] = round(ImageStat.Stat(edge.crop((2,2,edge.width-2,edge.height-2))).mean[0], 2)
+        return item, pic
+    except (OSError, ValueError, RuntimeError, IndexError, Image.DecompressionBombError) as error:
+        return dict(item, error=str(error)), None
+
+
+def inventory(root, pattern):
+    paths = ((root, p) for p in sorted(root.glob(pattern)) if p.is_file() and p.resolve().is_relative_to(root))
+    # Bound decoded images in flight and preserve IDs in file order.
+    with ThreadPoolExecutor(max_workers=4) as workers:
+        while batch := list(islice(paths, 32)):
+            yield from workers.map(inspect_photo, batch)
+
+
+def scan(root, out, pattern="**/*"):
+    records, seen, sheets = [], {}, 0
+    hashes = []
+    for item, pic in inventory(root, pattern):
+        records.append(item)
+        if pic is None:
             continue
+        key = item["sha256"]
+        if key in seen:
+            item["duplicate_of"] = seen[key]
+            continue
+        value = int(item["dhash"], 16)
+        matches = [(value ^ old).bit_count() for old in hashes]
+        if matches and min(matches) <= 7:
+            item["similar_to"] = matches.index(min(matches)) + 1
+        hashes.append(value)
         i = len(seen)
         seen[key] = item["id"] = i + 1
         if i % 16 == 0:
@@ -96,6 +146,8 @@ def compose(root, page, theme, dimensions_px, number, template=None, palette=Non
             raise ValueError("Use heirloom or editorial with palette and omit theme")
         paper, ink, accent = colors(palette)
         face = "georgia.ttf" if template == "heirloom" else "arialbd.ttf"
+        if page["layout"] in INTERIORS:
+            face = "georgiai.ttf" if template == "heirloom" else "georgia.ttf"
         slots, copy = TEMPLATES[template][page["layout"]]
     if len(page["photos"]) != len(slots):
         raise ValueError(f"Page {number} needs {len(slots)} photos")
@@ -113,6 +165,10 @@ def compose(root, page, theme, dimensions_px, number, template=None, palette=Non
             raise ValueError("Invalid focus")
         with Image.open(path) as src:
             pic = ImageOps.exif_transpose(src).convert("RGB")
+            # Retain the appearance of wide-gamut phone photos on sRGB pages.
+            profile = src.info.get("icc_profile")
+            if profile and src.mode in ("RGB", "RGBA"):
+                pic = ImageCms.profileToProfile(pic, BytesIO(profile), ImageCms.createProfile("sRGB"))
             pixels = (sx(x+w)-sx(x), sy(y+h)-sy(y))
             factor = max(pixels[0]/pic.width, pixels[1]/pic.height)
             evidence.append({"file": photo["file"], "enlarged": factor > 1,
@@ -125,11 +181,12 @@ def compose(root, page, theme, dimensions_px, number, template=None, palette=Non
     small = font("arialbd.ttf", scale(17 if template else 14))
     if draw.textlength(label, small) > w:
         raise ValueError(f"Shorten label on page {number}")
-    decorate(canvas, template, (x, y, w, h), label, accent, small, scale)
+    decorate(canvas, template, (x, y, w, h), label, accent, small, scale, page["layout"])
     # Fit the actual glyph bounds. Reject overflow instead of clipping a quote.
     words = page["text"].split()
     cover_size = {"editorial": 91, "heirloom": 73, None: 65}[template]
-    for size in range(cover_size if page["layout"] == "cover" else 44, 25, -1):
+    start_size = 37 if page["layout"] in INTERIORS else 44
+    for size in range(cover_size if page["layout"] == "cover" else start_size, 25, -1):
         style = font(face, scale(size))
         lines = []
         for word in words:
@@ -148,11 +205,28 @@ def compose(root, page, theme, dimensions_px, number, template=None, palette=Non
     raise ValueError(f"Rewrite text on page {number}")
 
 
+def check_unique(pages):
+    """Reject exact repeats and require review for visually close pairs."""
+    seen = {}
+    for page in pages:
+        for photo in page["photos"]:
+            key = photo["sha256"]
+            if key in seen:
+                raise ValueError(f"Repeated photo: {photo['file']}")
+            value = int(photo["dhash"], 16)
+            for other in seen.values():
+                if (value ^ int(other["dhash"], 16)).bit_count() <= 7:
+                    raise ValueError(f"Similar photos: {other['file']} and {photo['file']}")
+            seen[key] = photo
+
+
 def render(root, out, plan, proof):
     dpi = 100 if proof else 300
     pixels = dimensions(plan.get("page_size"), dpi)
     if not plan["pages"]:
         raise ValueError("Empty album")
+    if plan.get("unique_photos"):
+        check_unique(plan["pages"])
     report = []
     for number, page in enumerate(plan["pages"], 1):
         canvas, evidence = compose(root, page, plan.get("theme"), pixels, number,
@@ -174,6 +248,7 @@ if __name__ == "__main__":
     parser.add_argument("root", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--plan", type=Path)
+    parser.add_argument("--glob", default="**/*", help="Scan only matching relative paths")
     args = parser.parse_args()
     root, out = args.root.resolve(), args.out.resolve()
     if not root.is_dir() or out.is_relative_to(root):
@@ -188,6 +263,6 @@ if __name__ == "__main__":
             parser.error(str(error))
     out.mkdir(parents=True)
     if args.action == "scan":
-        scan(root, out)
+        scan(root, out, args.glob)
     else:
         render(root, out, plan, args.action == "proof")
