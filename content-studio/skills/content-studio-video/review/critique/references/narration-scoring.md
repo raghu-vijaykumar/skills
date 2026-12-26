@@ -48,10 +48,11 @@ Write one complete thought as a spoken paragraph. Keep a question with its answe
 
 Listen across every join. Reject a stranded question or unfinished explanation even if each sentence has its own ID. Require the grouped cadence report for new takes.
 
-Score the written script on six axes, each 1–5 with cue-linked evidence:
+Score the written script on seven axes, each 1–5 with cue-linked evidence:
 
 | Axis | Passing evidence |
 | --- | --- |
+| Opening hook | Cite the first and last cues. Explain why the opening matters to this audience and how the story pays it off. Score each Short independently, without averaging across a batch. |
 | Creator truth and factual integrity | Current stated reactions, itinerary and sourced facts are consistent; unknown specifics are omitted or unresolved. |
 | Story progress | The hook establishes the actual subject, each beat advances the same goal, and the ending answers the question set up by the hook. |
 | Added value | Lines add context, insight, genuine experience or a useful takeaway beyond naming what is on screen; exhibit-heavy chapters explain verified visible subjects instead of generic setting changes. |
@@ -59,7 +60,7 @@ Score the written script on six axes, each 1–5 with cue-linked evidence:
 | Scene fit | Every cue has reviewed start/middle/end frames and begins on its visual anchor. Its audible end stays within the matching scene, unless the current creator brief explicitly permits a thought to carry over adjacent same-topic shots and the full spoken span has been checked for contradiction. |
 | Natural language | Phrasing and requested language mix sound conversational when read aloud; no forced code switching, footage-meta wording or unsupported first-person claims. |
 
-Require **at least 4.5/5 overall**, **at least 4/5 on every axis**, complete cue/chapter and source-research coverage, and no unresolved factual or scene flags before the full voice batch. Scores are the reviewer's evidenced judgment; the script checker verifies completeness, hashes and thresholds, not the truth of a rating. A machine `pass` without a real frame and editorial review is not a 4.5/5 creative result. For the vlog route, use `review/understand/scripts/narrative_gate.py` followed by `script_review.py prepare` and `check`; the latter binds the scorecard to exact script and picture-review hashes. For code-driven narration, keep an equivalent chapter and cue scorecard even when its scene workflow differs.
+Require **at least 4.5/5 overall and 4.5/5 for the opening hook**, **at least 4/5 on every axis**, complete cue/chapter and source-research coverage, and no unresolved factual or scene flags before the full voice batch. Scores are the reviewer's evidenced judgment; the script checker verifies completeness, hashes and thresholds, not the truth of a rating. A machine `pass` without a real frame and editorial review is not a 4.5/5 creative result. For the vlog route, use `review/understand/scripts/narrative_gate.py` followed by `script_review.py prepare` and `check`; the latter binds the scorecard to exact script and picture-review hashes. For code-driven narration, keep an equivalent chapter and cue scorecard even when its scene workflow differs.
 
 After recording or synthesis, score performance separately for intelligibility, pronunciation, emphasis, natural pacing, pause shape and picture sync. Require 4.5/5 overall and no axis below 4/5 before placing the full voice; mark an unlistened section `pending`, never award it a proxy score. Listen to representative opening, transition, dense and ending cues before a long batch, then to the assembled **entire** voice and the exact encoded mix. Measure raw and placed takes at 1.0×. There is **no default maximum gap between complete spoken cues**: choose silence from the story and listen to it with the intended music or source sound. Set a maximum only when the current brief asks for one. Reject added silence inside a cue, a stalled final word, a cue overrun and a line sped up to fit. Shorten or rewrite, regenerate the affected take, and rescore. An ASR match, word count or waveform timing pass cannot establish pronunciation or expressive quality.
 

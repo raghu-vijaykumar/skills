@@ -99,6 +99,20 @@ class ScriptReviewTests(unittest.TestCase):
         self.assertEqual(report["average"], 4.6)
         self.assertEqual(report["cue_count"], 4)
 
+    def test_hook_and_unrounded_average_are_independent_floors(self):
+        card = self.reviewed()
+        hook = card["ratings"]["opening_hook"]
+        hook["score"] = 4.49
+        self.assertEqual(self.audit(card)["status"], "fail")
+        hook.update(score=5, cue_ids=["a"])
+        self.assertEqual(self.audit(card)["status"], "fail")
+        hook["cue_ids"].append("d")
+        for item in card["ratings"].values():
+            item["score"] = 4.5
+        self.assertEqual(self.audit(card)["status"], "pass")
+        card["ratings"]["variety"]["score"] = 4.499
+        self.assertEqual(self.audit(card)["status"], "fail")
+
     def test_high_average_cannot_hide_filler_or_missing_cue_review(self):
         for patch in ({"kind": "visible_action"}, {"adds": ""}, {"adds": "Reviewed picture beat"},
                       {"adds": "What will we discover here?"}, {"kind": "pending"}):
@@ -252,6 +266,14 @@ class ScriptReviewTests(unittest.TestCase):
                             "--out", str(report_path)], check=True, capture_output=True)
             report = json.loads(report_path.read_text(encoding="utf-8"))
             self.assertEqual(report["status"], "pass")
+
+            reviewer.verify_for_voice(script_path, report_path)
+            context_path.write_text("{}", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "stale creator_context"):
+                reviewer.verify_for_voice(script_path, report_path)
+            script_path.write_text("{}", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "stale script"):
+                reviewer.verify_for_voice(script_path, report_path)
 
 
 if __name__ == "__main__":

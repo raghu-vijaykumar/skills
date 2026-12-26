@@ -20,6 +20,23 @@ import narration  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "review" / "understand" / "scripts"))
 import scene_review  # noqa: E402
 import narrative_gate  # noqa: E402
+import script_review  # noqa: E402
+
+
+def require_story_review(workspace, script_path, script, args):
+    # A plain segments file in a planned batch is still production narration.
+    explicit = getattr(args, "script_review_report", None)
+    planned = any((folder / ".content-studio/preflight/plan.json").is_file()
+                  for folder in (Path(workspace), script_path.parent))
+    if getattr(args, "dry_run", False) or not (
+            explicit or planned or script.get("source_sha256") or script.get("narration_perspective")
+            or str(script.get("kind", "")).lower() in ("vlog", "short", "shorts", "reel")):
+        return
+    report = Path(explicit).expanduser() if explicit else script_path.with_suffix(".review.json")
+    try:
+        script_review.verify_for_voice(script_path, report)
+    except (OSError, ValueError, KeyError, AttributeError, TypeError) as exc:
+        _fail(f"Run script_review.py check for this script and supply --script-review-report {report}: {exc}")
 
 
 def checked_segments(script):
@@ -253,7 +270,9 @@ def cmd_synthesize(workspace, args):
     script_path = Path(args.script).expanduser().resolve()
     if not script_path.is_file():
         _fail("Narration script not found: " + str(script_path))
-    segments = checked_segments(narration.load_json(script_path))
+    script = narration.load_json(script_path)
+    segments = checked_segments(script)
+    require_story_review(workspace, script_path, script, args)
     if args.only:
         wanted = {item.strip() for item in args.only.split(",") if item.strip()}
         unknown = wanted - {segment["id"] for segment in segments}
@@ -786,6 +805,7 @@ def main():
     synth.add_argument("--cfg-strength", type=float, default=2.0)
     synth.add_argument("--speed", type=float, default=1.0)
     synth.add_argument("--device", default="cuda")
+    synth.add_argument("--script-review-report", help="Bound script_review.py check output")
     synth.add_argument("--only", default="")
     synth.add_argument("--force", action="store_true")
     synth.add_argument("--allow-partial-weights", action="store_true")

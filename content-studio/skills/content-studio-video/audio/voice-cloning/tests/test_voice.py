@@ -13,6 +13,19 @@ spec=importlib.util.spec_from_file_location("voice_bootstrap",SOURCE)
 voice=importlib.util.module_from_spec(spec);spec.loader.exec_module(voice)
 
 class VoiceBootstrapTests(unittest.TestCase):
+    def test_planned_bare_script_requires_review_even_for_one_cue(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "speech.json"
+            args = SimpleNamespace(only="a")
+            voice.require_story_review(tmp, path, {}, args)
+            plan = Path(tmp) / ".content-studio/preflight/plan.json"
+            plan.parent.mkdir(parents=True)
+            plan.write_text("{}")
+            with self.assertRaisesRegex(SystemExit, "script_review"):
+                voice.require_story_review(tmp, path, {}, args)
+            args.dry_run = True
+            voice.require_story_review(tmp, path, {}, args)
+
     def test_reused_vlog_scripts_pass_the_same_perspective_gate(self):
         script = {"kind": "vlog", "segments": [
             {"id": "cow", "start": 0, "end": 8, "text": "We were talking about white spots."}]}

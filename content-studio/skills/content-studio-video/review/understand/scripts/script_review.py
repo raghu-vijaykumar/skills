@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import math
+import os
 import json
 from pathlib import Path
 import sys
@@ -21,7 +23,7 @@ import scene_review
 
 
 AXES = ("creator_truth", "story_progress", "added_value", "variety",
-        "scene_fit", "natural_language")
+        "scene_fit", "natural_language", "opening_hook")
 CHAPTER_FIELDS = ("viewer_question", "new_information",
                   "experience_or_mechanism", "payoff", "evidence")
 VALUE_KINDS = {"fact", "folklore", "experience", "story", "humour", "explanation", "advice"}
@@ -233,17 +235,22 @@ def audit(script: dict, scene: dict, screen: dict, review: dict, *,
             errors.append(f"{axis}: score must be 1–5")
             continue
         scores[axis] = float(score)
-        if score < 4:
-            errors.append(f"{axis}: score below the 4.0 axis floor")
+        floor = 4.5 if axis == "opening_hook" else 4.0
+        if score < floor:
+            errors.append(f"{axis}: score below the {floor} axis floor")
         if not str(item.get("evidence") or "").strip():
             errors.append(f"{axis}: evidence is missing")
         examples = item.get("cue_ids")
         if not isinstance(examples, list) or not examples or any(
                 cue_id not in cue_ids for cue_id in examples):
             errors.append(f"{axis}: cite reviewed cue IDs")
-    average = round(sum(scores.values()) / len(AXES), 3) if len(scores) == len(AXES) else None
+        elif axis == "opening_hook" and not {cue_ids[0], cue_ids[-1]}.issubset(examples):
+            errors.append("opening_hook: cite the first and last cues to assess the promise and payoff")
+    # Display rounding must never promote a near miss to a pass.
+    min_average = max(4.5, min_average)
+    average = math.fsum(scores.values()) / len(AXES) if len(scores) == len(AXES) else None
     if average is not None and average < min_average:
-        errors.append(f"overall {average:.3f}/5 is below {min_average:.2f}/5")
+        errors.append(f"overall {average:g}/5 is below {min_average:.2f}/5")
     unresolved = review.get("unresolved")
     if not isinstance(unresolved, list):
         errors.append("unresolved must be an array")
@@ -258,6 +265,40 @@ def audit(script: dict, scene: dict, screen: dict, review: dict, *,
         "errors": errors,
         "limitation": "A complete scorecard cannot prove creative quality or spoken delivery; listen to pilot, full voice and encoded video.",
     }
+
+
+def input_binding(path: Path, folder: Path) -> dict:
+    # Keep a moved review package usable, including across Windows volumes.
+    try:
+        name = os.path.relpath(path.resolve(), folder.resolve())
+    except ValueError:
+        name = str(path.resolve())
+    return {"path": name, "sha256": sha256(path)}
+
+
+def verify_for_voice(script_path: Path, report_path: Path) -> None:
+    """Recheck live evidence before generating or reusing production speech."""
+    def read(path):
+        return json.loads(path.read_text(encoding="utf-8-sig"))
+
+    report = read(report_path)
+    if report.get("status") != "pass" or report.get("script_sha256") != sha256(script_path):
+        raise ValueError("missing, failed or stale script review")
+    paths = {}
+    for key in ("review", "scene_review", "narrative_screen", "creator_context"):
+        binding = report["inputs"][key]
+        path = (report_path.parent / binding["path"]).resolve()
+        if sha256(path) != binding["sha256"]:
+            raise ValueError(f"stale {key}")
+        paths[key] = path
+    result = audit(read(script_path), read(paths["scene_review"]),
+                   read(paths["narrative_screen"]), read(paths["review"]),
+                   script_hash=sha256(script_path), scene_hash=sha256(paths["scene_review"]),
+                   screen_hash=sha256(paths["narrative_screen"]),
+                   context_hash=sha256(paths["creator_context"]),
+                   review_root=paths["scene_review"].parent)
+    if result["status"] != "pass":
+        raise ValueError(", ".join(result["errors"]))
 
 
 def main() -> int:
@@ -296,6 +337,9 @@ def main() -> int:
                    context_hash=context_hash,
                    review_root=args.scene_review.parent,
                    min_average=args.min_average)
+    report["script_sha256"] = script_hash
+    report["inputs"] = {key: input_binding(getattr(args, key), args.out.parent)
+                        for key in ("review", "scene_review", "narrative_screen", "creator_context")}
     args.out.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n",
                         encoding="utf-8")
     print(f"narration script {report['status']}: {report['average']}/5; "

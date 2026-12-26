@@ -30,6 +30,10 @@ python content-studio/skills/content-studio-video/audio/voice-cloning/scripts/vo
 
 Requires FFmpeg and FFprobe. Each sample must have at least 3 seconds of audio and all samples together at least 20 seconds. The tool rejects missing, invalid and non-audio files. It never overwrites an existing profile. Workspace profiles live at `<workspace>/.content-studio/voice/profiles/<profile>/` and are normally kept outside Git. Bundled profiles under this skill's `profiles/<name>/` (for example `rakshitha`) are read-only fallbacks: `--profile` resolves the workspace copy first, then the bundled copy. A bundled profile contains consented biometric audio and is committed only at the owner's explicit request.
 
+## Production narration review
+
+Before synthesis, run the understand skill’s script_review.py check separately per Short. Pass its report to synthesize with `--script-review-report <report.json>` or save it beside speech.json as speech.review.json. Require a 4.5/5 opening hook and overall script, with the other axes at least 4/5. Cite the first and last cues and explain the payoff. Rewrite and recheck failures internally. The command rechecks the bound inputs before cue selection or reuse for planned workspaces, scripts beside plans, sourced or perspective scripts and declared vlogs, Shorts and reels. Standalone technical probes and dry runs remain available. Listen to and score the voice and final mix separately.
+
 ## Synthesize with IndicF5
 
 Write the internally validated narration candidate as a JSON script with ordered sections:

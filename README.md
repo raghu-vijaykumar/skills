@@ -64,6 +64,8 @@ Preview the [ten compact motion themes](content-studio/skills/content-studio-vid
 
 Copy the [full vlog form](content-studio/prompts/full-vlog.md) and choose **AutoCut · Long Cut** for an ordered assembly or **AutoCut · Story rough cut** for a shorter selected edit.
 
+For production voice cloning, review each Short separately. Require at least 4.5/5 for the opening hook and overall script before synthesis. Supply the current `script_review.py check` report using `--script-review-report`. See the [narration rubric](content-studio/skills/content-studio-video/review/critique/references/narration-scoring.md) for independent listening and delivery checks.
+
 ## Timeline and render support
 
 The target for edited video is one versioned timeline containing approved cuts, enhancements, graphics, transitions, and audio, followed by one final render. Source-aware HDR preservation is the default: the [delivery-timeline pilot](content-studio/skills/content-studio-video/timeline/SKILL.md) copies an uncut HDR/Dolby Vision picture for audio-only edits, while the mixed-camera [Long Cut specialist](content-studio/skills/content-studio-video/edit/long-cut/SKILL.md) can render reviewed HLG and SDR footage as 10-bit HLG. Native timeline picture processing remains SDR only; it stops on HDR sources rather than silently converting them. AI upscale, other HDR picture operations, and several specialist effects still use separate paths. Validate method coverage before approval; unsupported operations must stop before export.
