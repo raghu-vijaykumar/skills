@@ -24,15 +24,23 @@ export function shortlist(items, history, now) {
   const candidates = [];
   for (const item of items) {
     const key = identity(item);
-    const age = now - Date.parse(item.publishedAt);
+    // Opt in only for corroborated post links. A parent ID cannot date a reply.
+    const id = key.match(/^(\d{19}):$/)?.[1];
+    const derived = item.publishedAt == null && item.dateSource === 'activity-id' &&
+      item.action !== 'reply' && id && present(item.dateEvidence);
+    const publishedAt = derived ? new Date(Number(BigInt(id) >> 22n)).toISOString() : item.publishedAt;
+    const age = now - Date.parse(publishedAt);
     const active = now - Date.parse(item.lastActivityAt);
     const fresh = age >= 0 && age <= 2 * day;
-    const recent = age > 2 * day && age <= 30 * day && active >= 0 && active <= 7 * day && active <= age;
+    // Any visible comment on a week-old or newer post is itself inside the window.
+    const bounded = item.lastActivityAt == null && age <= 7 * day && present(item.commentEvidence);
+    const dated = active >= 0 && active <= 7 * day && active <= age;
+    const recent = age > 2 * day && age <= 30 * day && (bounded || dated);
     if (seen.has(key) || !(fresh || recent) || score(item.relevance) < 4 || score(item.value) < 4) continue;
     if (!['comment','reply','react','follow','connect','message'].includes(item.action) ||
         ![item.reason, item.context, item.source].every(present)) continue;
     if (!['react','follow'].includes(item.action) && !present(item.draft)) continue;
-    candidates.push({...item, fresh, rank: item.relevance + item.value + score(item.discussion)});
+    candidates.push({...item, publishedAt, fresh, rank: item.relevance + item.value + score(item.discussion)});
   }
   const selected = [];
   for (const item of candidates.sort((a,b) => Number(b.fresh) - Number(a.fresh) || b.rank - a.rank)) {

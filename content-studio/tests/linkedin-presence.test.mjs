@@ -79,3 +79,17 @@ test('observations require separate scopes and only GET known posts', async t =>
   assert.equal((await observe(root,urn,async()=>({ok:false,status:403}))).metrics.COMMENT,null);
   await assert.rejects(observe(root,'https://invalid.example',request),/URN/);
 });
+
+test('a visible comment bounds recency only when the parent itself is within one week', () => {
+  const post = {...item, url:'https://cn.linkedin.com/posts/example-activity-7541675213193793536-test',
+    publishedAt:null, dateSource:'activity-id', dateEvidence:'Public result dated two days ago',
+    commentEvidence:'Discussion about latency budgets'};
+  const instant = Date.parse('2026-12-26T15:16Z');
+  const [result] = shortlist([post],[],instant);
+  assert.equal(result.publishedAt,'2026-12-24T01:24:48.375Z');
+  assert.equal(result.fresh,false);
+  assert.equal(result.lastActivityAt,undefined);
+  assert.equal(shortlist([post],[],instant+5*86400000).length,0);
+  for (const overrides of [{dateEvidence:''},{commentEvidence:''},{action:'reply'},{lastActivityAt:'2099-01-01'}])
+    assert.deepEqual(shortlist([{...post,...overrides}],[],instant),[]);
+});

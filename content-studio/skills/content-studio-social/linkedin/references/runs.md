@@ -14,3 +14,9 @@ Use `linkedin <scan|week|analytics|note> --run <lowercase-slug> --input <absolut
 For a known post use `linkedin observe --urn urn:li:share:123` or a ugcPost URN. Use own posts for metrics. This reads the first page of comments and available lifetime totals. Treat feedback as partial. Inspect gaps and fall back to supplied evidence. Never request write access for reads or display tokens.
 
 An authorized app may supply a local ignored `secrets/linkedin-read-token.json` with accessToken, ISO expiresAt and space-separated scope. Otherwise the existing token is checked. The ordinary publisher connection alone does not grant [comment reads](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/comments-api) or [member post analytics](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/members/post-statistics). These need r_member_social_feed and r_member_postAnalytics respectively. The API version follows CONTENT_STUDIO_LINKEDIN_API_VERSION. Never assume access or treat a failed read as an empty discussion.
+
+## Public discussion dates
+
+Prefer explicit timestamps. For an original post without one, the CLI can infer the activity creation time from a 19-digit activity ID. Omit publishedAt, set dateSource to `activity-id` and record independent dateEvidence from the public post and indexed snapshot. Treat this as an inference. Reject inconsistencies, reshares with ambiguous dates and undated leads. Never use a parent ID to date a reply.
+
+For a post from the past seven days, describe a visible comment in commentEvidence when its exact timestamp is unavailable. Leave lastActivityAt absent. The comment cannot predate the post. For older posts require a verified lastActivityAt. A crawl date alone never establishes engagement.
