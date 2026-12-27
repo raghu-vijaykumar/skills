@@ -137,3 +137,45 @@ class ArtifactScoreTests(unittest.TestCase):
         fixed = summarize(self.ledger, repeat, self.ledger["render_sha256"])
         self.assertEqual(fixed["artifacts"][-1]["status"], "ready_for_review")
         self.assertEqual(retest_checklist(fixed), "# Artifact retests\n\nNo open retests.\n")
+
+    def short_review(self, stage="script", voice="script"):
+        def item(kind):
+            return {**self.script, "id": kind, "kind": kind, "ratings": {
+                key: {"score": 4.5, "observation": "00:02, tested opening"}
+                for key in ARTIFACT_AXES[kind]}}
+        return {**self.ledger, "format": "Shorts", "stage": stage, "render_sha256": "abc",
+                "artifacts": [item(voice), item("virality")]}
+
+    def test_shorts_independent_means_and_boundary(self):
+        for index in (0, 1):
+            ledger = self.short_review()
+            self.assertEqual(summarize(ledger, None, "abc")["short_gate"], "pass")
+            for rating in ledger["artifacts"][1-index]["ratings"].values():
+                rating["score"] = 5
+            ledger["artifacts"][index]["ratings"][("clarity", "ending")[index]]["score"] = 4
+            report = summarize(ledger, None, "abc")
+            self.assertEqual(report["short_gate"], "revise")
+            self.assertIn("below 4.5", retest_checklist(report))
+
+    def test_shorts_missing_changed_or_pending(self):
+        ledger = self.short_review()
+        with self.assertRaisesRegex(ValueError, "SHA-256"):
+            summarize(ledger, None, "changed")
+        ledger["artifacts"].pop()
+        with self.assertRaisesRegex(ValueError, "virality"):
+            summarize(ledger, None, "abc")
+        ledger["artifacts"].append(dict(id="appeal", kind="virality", state="pending", reason="unseen"))
+        with self.assertRaisesRegex(ValueError, "virality"):
+            summarize(ledger, None, "abc")
+
+    def test_shorts_require_heard_master_and_opening(self):
+        ledger = self.short_review("master")
+        with self.assertRaisesRegex(ValueError, "narration"):
+            summarize(ledger, None, "abc")
+        ledger["voiceless"] = True
+        self.assertEqual(summarize(ledger, None, "abc")["short_gate"], "pass")
+        ledger = self.short_review("master", "narration")
+        ratings = ledger["artifacts"][1]["ratings"]
+        ratings["first_three_seconds"]["score"] = 4
+        ratings["ending"]["score"] = 5
+        self.assertEqual(summarize(ledger, None, "abc")["short_gate"], "revise")

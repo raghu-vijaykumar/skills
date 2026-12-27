@@ -13,6 +13,8 @@ SCENE_3D_AXES = json.loads((Path(__file__).resolve().parents[1] /
                           "references" / "3d-scene-axes.json").read_text(encoding="utf-8"))
 
 ARTIFACT_AXES = {
+    "virality": ("scroll_stop", "first_three_seconds", "retention", "share_save",
+                 "emotion", "replay", "distinctiveness", "ending"),
     "script": ("factual_accuracy", "hook", "rehooks", "clarity", "variety", "payoff"),
     # Even a clear, well-paced beat must teach or advance a human story.
     "script_beat": ("clarity", "story_progress", "added_value", "cadence"),
@@ -31,7 +33,10 @@ ARTIFACT_AXES = {
 }
 
 
-def assess_item(item):
+SHORT_MINIMUM = 4.5
+
+
+def assess_item(item, short=False):
     item_id = item["id"]
     if not has_text(item_id) or item["kind"] not in ARTIFACT_AXES:
         raise ValueError("Each artifact needs a stable ID and a recognized kind")
@@ -52,12 +57,14 @@ def assess_item(item):
         raise ValueError(f"{item_id}: give each excluded axis a reason and no rating")
     if not ratings or set(ratings) | set(excluded) != set(ARTIFACT_AXES[item["kind"]]):
         raise ValueError(f"{item_id}: supply each axis for {item['kind']}")
+    # Rate the written narration before recording and the heard take on the master.
+    gated = short and item["kind"] in ("script", "virality", "narration")
     for axis, rating in ratings.items():
         score = rating.get("score")
         valid = (type(score) in (int, float) and 1 <= score <= 5 and score * 2 % 1 == 0
-                 if scene_review else type(score) is int and 1 <= score <= 5)
+                 if scene_review or gated else type(score) is int and 1 <= score <= 5)
         if not valid or not has_text(rating.get("observation")):
-            scale = "in half-point increments" if scene_review else "as a whole number"
+            scale = "in half-point increments" if scene_review or gated else "as a whole number"
             raise ValueError(f"{item_id}/{axis}: supply a score from 1 to 5 {scale} and a located observation")
     blockers = item.get("blockers", [])
     if not isinstance(blockers, list) or not all(map(has_text, blockers)):
@@ -68,17 +75,39 @@ def assess_item(item):
         if rating["score"] < (PRODUCTION_MINIMUM if scene_review else
                               4 if axis in ("factual_accuracy", "text_accuracy", "added_value") else 3)
     ]
+    average = sum(rating["score"] for rating in ratings.values()) / len(ratings)
+    if gated:
+        below = [axis for axis, rating in ratings.items()
+                 if rating["score"] < (SHORT_MINIMUM if axis in ("hook", "first_three_seconds") else 4)]
+        if average < SHORT_MINIMUM:
+            blockers = [*blockers, f"{item['kind']} average {average:g} below {SHORT_MINIMUM}"]
+            item = {**item, "blockers": blockers}
     status = "revise" if below or blockers else "ready_for_review"
     if status == "revise" and not has_text(item.get("retest")):
         raise ValueError(f"{item_id}: specify a correction and a retest")
     return {**item, "status": status, "below_floor": below,
-            "average": round(sum(rating["score"] for rating in ratings.values()) / len(ratings), 2)}
+            "average": round(average, 2)}
 
 
 def summarize(ledger, previous=None, render_sha256=None):
     if not all(has_text(ledger.get(key)) for key in ("audience", "scope")):
         raise ValueError("State the audience and selected review scope")
-    rows = [assess_item(item) for item in ledger["artifacts"]]
+    short = str(ledger.get("format", "")).strip().lower() in ("short", "shorts", "youtube shorts")
+    if not short and any(item["kind"] == "virality" for item in ledger["artifacts"]):
+        raise ValueError("Use format short for the paired virality and narration review")
+    rows = [assess_item(item, short) for item in ledger["artifacts"]]
+    if short:
+        stage = ledger.get("stage")
+        if stage not in ("script", "master"):
+            raise ValueError("Shorts require stage script or master")
+        # One ledger per Short prevents a strong episode masking a weak one.
+        voice = "script" if stage == "script" or ledger.get("voiceless") is True else "narration"
+        for kind in (voice, "virality"):
+            matches = [row for row in rows if row["kind"] == kind]
+            if len(matches) != 1 or matches[0]["state"] != "scored":
+                raise ValueError(f"Supply one scored {kind} per Short")
+        if not render_sha256 or ledger.get("render_sha256") != render_sha256:
+            raise ValueError("Shorts require the SHA-256 of the exact script or master via --render")
     if not rows or len({row["id"] for row in rows}) != len(rows):
         raise ValueError("Supply a nonempty inventory of unique artifact IDs")
     scene_ids = [row["id"] for row in rows if row["kind"] in SCENE_3D_AXES]
@@ -129,6 +158,9 @@ def summarize(ledger, previous=None, render_sha256=None):
                         row["status"] = "revise"
     counts = {state: sum(row["status"] == state for row in rows)
               for state in ("ready_for_review", "revise", "pending", "not_generated", "not_applicable")}
+    if short:
+        passed = all(row["status"] == "ready_for_review" for row in rows)
+        ledger = {**ledger, "short_gate": "pass" if passed else "revise", "minimum": SHORT_MINIMUM}
     return {**ledger, "artifacts": rows, "counts": counts}
 
 
@@ -160,13 +192,16 @@ def retest_checklist(report):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ledger", required=True, type=Path)
-    parser.add_argument("--render", type=Path, help="Verify the exact proof or master for 3D scene reviews.")
+    parser.add_argument("--render", type=Path, help="Verify the exact Short script, proof or master.")
+    parser.add_argument("--short", action="store_true", help="Require both Shorts scores for this exact file.")
     parser.add_argument("--previous", type=Path)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--retests", type=Path, help="Write a Markdown checklist of deficits, pending reviews, and regressions.")
     args = parser.parse_args()
     try:
         ledger = json.loads(args.ledger.read_text(encoding="utf-8-sig"))
+        if args.short:
+            ledger["format"] = "short"
         previous = json.loads(args.previous.read_text(encoding="utf-8-sig")) if args.previous else None
         render_sha256 = None
         if args.render:
@@ -184,6 +219,8 @@ def main():
     except (KeyError, TypeError, ValueError, AttributeError, OSError) as error:
         parser.exit(1, f"Artifact review failed: {error}\n")
     print(", ".join(f"{count} {state}" for state, count in report["counts"].items()))
+    if report.get("short_gate") == "revise":
+        parser.exit(2, "Short requires revision and rescoring before proceeding.\n")
 
 
 if __name__ == "__main__":

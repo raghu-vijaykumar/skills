@@ -3,6 +3,8 @@ name: content-studio-workflow
 description: Profile a Content Studio draft, agree an editable production plan and checklist with the user, then run a resumable workflow after mandatory human review.
 ---
 
+All Shorts require [paired critique](../content-studio-video/review/critique/references/artifact-scoring.md#shorts) before recording or rendering and again on the exact master. Require **4.5/5 each for narration and virality potential**. Add both checks to the plan and checklist. Revise weak beats and rescore before proceeding. Keep existing narration and listening checks.
+
 Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for disposable files, including helper scripts, downloaded candidates, frames, logs and caches. Pass absolute scratch paths to tools. Keep deliverables and required evidence outside it. In `finally`, after all workers finish, remove only this run on success or failure. Preserve and report pending review or resume dependencies. For synchronous commands use [the task runner](../content-studio-video/shared/task_temp.py) with `python <runner> <task> -- <command> ...` and `{temp}` in scratch arguments.
 # Content Studio Workflow
 

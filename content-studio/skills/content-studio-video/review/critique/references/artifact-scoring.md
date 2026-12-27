@@ -26,3 +26,26 @@ Run `python scripts/score_artifacts.py --ledger artifact-review.json --out artif
 - Set generated, inspected items to `scored`. Record `evidence` identifying the file, version or hash, and `ratings` keyed by the kind’s axes. Each rating has a `score` and an `observation` with a timecode, cue, or source line.
 - Mark absent or unassessed items `pending`, `not_generated`, or `not_applicable` and give a `reason`. Keep them visible until covered or excluded by the selected scope. Use `blockers` for material failures and give each item needing revision a concrete `retest`.
 - Reuse the same IDs and audience on retest. Compare each changed axis. Watch the full export for regressions at shot boundaries and across longer stretches of narration.
+
+## Shorts
+
+For every Short in every channel run the following command per episode before recording or rendering, then again before accepting the delivered master. Use fresh paths for each run.
+
+`python scripts/score_artifacts.py --short --ledger review.json --render EXACT_FILE --out scores.json --retests retests.md`
+
+Set `format` to `short` and `render_sha256` to the SHA-256 of EXACT_FILE. At `stage` = `script`, use the exact timed script and shot plan with one script rating and one virality rating. At `stage` = `master`, watch and listen to the complete encoded file, then score narration and virality anew against that file. Preserve the script review and the separate performance review. Never infer heard delivery from text. For intentionally voiceless Shorts score the visual narrative using the script axes at both stages, setting `voiceless` to true. Do not invent a vocal performance.
+
+Rate each axis from 1 to 5 in half points with located observations. A 3 is generic, a 4 is clear and specific, and a 5 needs unusually strong evidence. Evaluate these eight axes independently.
+
+| Virality axis | Evidence to look for |
+| --- | --- |
+| scroll_stop | A first frame or line that interrupts scrolling |
+| first_three_seconds | A clear promise worth staying for by three seconds |
+| retention | New questions, discoveries or stakes through the middle |
+| share_save | A concrete reason to send it or keep it |
+| emotion | A moment of surprise, identification, delight or relief |
+| replay | A detail, sequence or demonstration worth seeing twice |
+| distinctiveness | Firsthand evidence or perspective that sets this apart |
+| ending | A satisfying answer to the opening promise |
+
+Require independent unrounded means of at least 4.5/5 for narration and virality potential, at least 4.5 for the script hook and first three seconds, and at least 4 on every paired axis. Keep stricter existing checks. Never average across episodes. Include a concrete retest for weak items. Require exit 0 and short_gate pass. Exit 1 indicates invalid or incomplete evidence. Exit 2 retains feedback and blocks progression. Revise and rescore with the new hash. Ratings are editorial judgments. Only audience data can establish actual retention or reach.
