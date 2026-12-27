@@ -10,6 +10,12 @@ import polish
 
 
 class PolishTest(unittest.TestCase):
+    def test_sdr_polish_never_tone_maps_hdr_implicitly(self):
+        for info in [{"color_transfer": "arib-std-b67"}, {"color_transfer": "smpte2084"},
+                     {"dolby_vision": True}]:
+            with self.assertRaisesRegex(polish.PolishError, "preserve HDR"):
+                polish.build_filter(None, info)
+
     def make_video(self, path, color="red"):
         subprocess.run([
             "ffmpeg", "-nostdin", "-y", "-hide_banner", "-loglevel", "error",

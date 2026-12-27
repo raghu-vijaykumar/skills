@@ -95,6 +95,8 @@ def probe_video(path: Path) -> dict:
         "codec": video.get("codec_name"),
         "pix_fmt": video.get("pix_fmt"),
         "color_transfer": video.get("color_transfer"),
+        "dolby_vision": any("dv_profile" in side or "DOVI" in side.get("side_data_type", "").upper()
+                            for side in video.get("side_data_list") or []),
         "has_audio": audio is not None,
     }
 

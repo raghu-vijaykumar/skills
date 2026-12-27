@@ -99,7 +99,9 @@ def main():
         for attempt in range(retries+1):
             state["steps"][name]={"status":"running","fingerprint":fingerprint,"attempt":attempt+1}
             save(state_path,state)
-            result=subprocess.run(cmd,cwd=root,check=False)
+            # Keep noninteractive step launches silent even under a detached runner.
+            result=subprocess.run(cmd,cwd=root,check=False,
+                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             if result.returncode==0 and all(x.exists() for x in outputs):break
             if attempt<retries:time.sleep(min(2**attempt,8))
         else:

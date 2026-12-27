@@ -71,7 +71,7 @@ def ensure_sdr(source):
         raise ValueError("No video stream found")
     stream = streams[0]
     if stream.get("color_transfer") in ("smpte2084", "arib-std-b67") or stream.get("color_primaries") == "bt2020":
-        raise ValueError("HDR/HLG source unsupported: tone-map to SDR first")
+        raise ValueError("HDR/HLG source unsupported: preserve HDR and select an HDR-capable filter")
 
 
 def validate_looks(looks, presets=None, root=None):

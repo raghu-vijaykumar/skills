@@ -251,7 +251,7 @@ export function approvePackage(draft, id, note) {
   if (!files.thumbnail) throw new Error('An approved thumbnail is required');
   validateDraftRecord(draft, files, options);
   validateChecklist(draft, 'pre_publish');
-  validatePreflight(draft, 'complete');
+  validatePreflight(draft, 'complete', files.master);
   const approval = {approvedAt: new Date().toISOString(), note: note.trim(), files: fingerprint(files)};
   fs.writeFileSync(path.join(draft, 'package-approval.json'), JSON.stringify(approval, null, 2) + '\n');
   return approval;
@@ -268,7 +268,7 @@ export function verifyPackage(draft, id) {
   const files = packageFiles(draft, id, options);
   validateDraftRecord(draft, files, {...options, approvedObjectScores: approved.files.objectScores});
   validateChecklist(draft, 'pre_publish');
-  validatePreflight(draft, 'complete');
+  validatePreflight(draft, 'complete', files.master);
   const current = fingerprint(files);
   for (const [name, hash] of Object.entries(current)) {
     if (approved.files[name] !== hash) throw new Error(`${name} changed since package approval`);

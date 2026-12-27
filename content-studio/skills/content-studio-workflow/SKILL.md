@@ -8,6 +8,14 @@ All Shorts require [paired critique](../content-studio-video/review/critique/ref
 Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for disposable files, including helper scripts, downloaded candidates, frames, logs and caches. Pass absolute scratch paths to tools. Keep deliverables and required evidence outside it. In `finally`, after all workers finish, remove only this run on success or failure. Preserve and report pending review or resume dependencies. For synchronous commands use [the task runner](../content-studio-video/shared/task_temp.py) with `python <runner> <task> -- <command> ...` and `{temp}` in scratch arguments.
 # Content Studio Workflow
 
+## Background processes
+
+Run noninteractive Windows tasks without opening terminal windows. Set `creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)` on each Python `run` and `Popen` call for background tools, including FFmpeg, FFprobe, per-frame checks and generated project scripts. New console settings are per launch. Hiding the parent or redirecting output alone does not hide its children. Use `windowsHide: true` in Node and `Start-Process -WindowStyle Hidden` in PowerShell. Preserve logs and exit codes. Keep user-requested interactive tools visible.
+
+## Planning
+
+For every video, apply [HDR preservation](references/planning.md#hdr-preservation) before selecting tools. Inspect originals alongside the supplied edit, require an HDR-capable path through every stage, and probe the delivered file. An SDR proxy or preset never authorizes SDR conversion.
+
 Use `init --kind album --page-size <width>x<height><unit>` for [photo albums](../content-studio-photo-album/SKILL.md). Benchmark a representative photo page and include the page plan in the reviewed revision.
 
 For creator-led vlogs, speak in first person from inside the visit. Use I for personal observations, we for shared experience and direct invitations to the viewer. Use the source conversation as evidence. Say what caught your eye or ask the actual question instead of reporting that you discussed it. Keep other people's opinions, offers and product claims attributed. Never invent a reaction or force a pronoun into every sentence. Review every line, including reused takes, in the original language. Apply a different perspective only on explicit direction.

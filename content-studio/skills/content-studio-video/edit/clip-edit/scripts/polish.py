@@ -27,7 +27,6 @@ import task_temp
 
 import numpy as np
 
-import editing
 import enhance
 
 DENOISE = {
@@ -84,9 +83,9 @@ def build_filter(args, info: dict) -> tuple[list[str], dict]:
     filters = []
     used = {}
     hdr = info.get("color_transfer") in {"arib-std-b67", "smpte2084"}
-    if hdr:
-        filters.append(editing.tone_map(info).rstrip(","))
-        used["tone_map"] = info.get("color_transfer")
+    # The polish encoder is SDR only. A requested effect never implies tone mapping.
+    if hdr or info.get("dolby_vision"):
+        raise PolishError("SDR polish cannot preserve HDR. Use a reviewed HDR-capable effect or keep the source.")
     if args.lens_k1 is not None or args.lens_k2 is not None:
         k1 = float(args.lens_k1 or 0.0)
         k2 = float(args.lens_k2 or 0.0)

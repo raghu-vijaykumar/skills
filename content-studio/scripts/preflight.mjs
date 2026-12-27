@@ -2,8 +2,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 
-export function validatePreflight(draft, phase = 'start') {
+export function validatePreflight(draft, phase = 'start', master = null) {
   const base = path.join(draft, '.content-studio', 'preflight');
   const read = (name) => {
     try { return JSON.parse(fs.readFileSync(path.join(base, name), 'utf8')); }
@@ -25,6 +27,13 @@ export function validatePreflight(draft, phase = 'start') {
       !(item.status === 'done' && Array.isArray(item.evidence) && item.evidence.length) &&
       !(item.status === 'not_applicable' && !plan.steps[index].required && item.reason));
     if (pending.length) throw new Error(`Preflight checklist incomplete: ${pending.map((item) => item.id).join(', ')}`);
+    // Apply the same source-aware gate to the file actually selected for packaging.
+    if (['edited', 'remotion'].includes(plan.kind) && plan.stage !== 'source-prep') {
+      const gate = fileURLToPath(new URL('../skills/content-studio-workflow/scripts/hdr_policy.py', import.meta.url));
+      const result = spawnSync(process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3'),
+        ['-B', gate, draft, ...(master ? [master] : [])], {encoding:'utf8', windowsHide:true});
+      if (result.status !== 0) throw new Error(result.error?.message || result.stderr.trim() || 'HDR check failed');
+    }
   } else if (phase !== 'start') throw new Error(`Unknown preflight phase: ${phase}`);
   return {plan, approval, checklist};
 }

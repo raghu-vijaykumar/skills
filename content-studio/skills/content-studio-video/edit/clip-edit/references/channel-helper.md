@@ -412,15 +412,15 @@ python scripts/content.py edit join --input clip-trim.mp4 --input clip-cut.mp4 -
 
 Trim keeps the given range; cut removes the listed ranges. Both re-encode video and
 audio for frame accuracy, validate duration, and require a new output filename. SDR
-clips keep their camera color tags; HLG clips remain 10-bit HLG. Dolby Vision cuts
-require `--sdr`, which explicitly tone maps the HLG/PQ base layer to BT.709 SDR.
+clips keep their camera color tags and HLG clips remain 10-bit HLG. Use a reviewed
+HDR route for Dolby Vision or PQ cuts. Reserve `--sdr` for an explicit creator request.
 
 Draft join uses `.content-studio/_timeline.csv` order and prefers approved `cut.*`,
 then `processed.*`, then voice-only video or original footage with the enhanced voice
 sidecar when available. It creates `<id>-final.mp4` and writes
 `.content-studio/rough-cut/edit-timeline.json` plus `edit-timeline.html`. Each clip is normalized to
-the highest source resolution, BT.709 SDR at 30 fps with stereo AAC before joining. Mixed resolutions use the largest canvas and upscale smaller clips, never downscaling the largest. The full frame is kept
-with padding where needed; HDR is tone mapped. The explicit repeated `--input` form
+the highest source resolution at 30 fps with stereo AAC before joining. Mixed resolutions use the largest canvas and upscale smaller clips, never downscaling the largest. The full frame is kept
+with padding where needed. HLG selects 10-bit BT.2020 HLG, including compatible Dolby Vision base layers. Map tagged BT.709 inserts into HLG. Stop on unsupported PQ, unverified HDR or incompatible SDR-only polish. The explicit repeated `--input` form
 joins only the files named, in that order. Review the result, especially clip
 transitions, audio sync, and color, before using it as a final edit.
 

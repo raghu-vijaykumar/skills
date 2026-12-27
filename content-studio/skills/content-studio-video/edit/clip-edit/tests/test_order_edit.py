@@ -384,6 +384,20 @@ class DedupeTest(unittest.TestCase):
 
 
 class EditingTest(unittest.TestCase):
+    def test_standalone_segment_preserves_hlg_without_a_flag(self):
+        source = dict(color_transfer="arib-std-b67", color_primaries="bt2020",
+                      color_space="bt2020nc", pix_fmt="yuv420p10le", width=1920, height=1080)
+        with patch.object(editing, "probe", return_value=(1.0, source, True)), \
+                patch.object(editing, "command") as encode:
+            editing.normalized_segment(Path("camera.mov"), None, Path("output.mp4"))
+            args = encode.call_args.args[0]
+            self.assertIn("yuv420p10le", args)
+            self.assertIn("arib-std-b67", args)
+            self.assertNotIn("tonemap", " ".join(map(str, args)))
+            source["color_transfer"] = "smpte2084"
+            with self.assertRaisesRegex(editing.EditError, "PQ HDR"):
+                editing.normalized_segment(Path("pq.mov"), None, Path("output.mp4"))
+
     def make_video(self, path, color):
         subprocess.run(["ffmpeg", "-nostdin", "-y", "-hide_banner", "-loglevel", "error",
                         "-f", "lavfi", "-i", f"color=c={color}:s=320x240:r=30:d=1",
@@ -524,8 +538,8 @@ class EditingTest(unittest.TestCase):
             self.assertEqual((video["width"], video["height"]), (1920, 1080))
             self.assertTrue(audio)
 
-    def test_dolby_cut_requires_explicit_sdr(self):
-        with self.assertRaisesRegex(editing.EditError, "require --sdr"):
+    def test_dolby_cut_requires_reviewed_hdr_route(self):
+        with self.assertRaisesRegex(editing.EditError, "HDR base-layer"):
             editing.render_ranges(Path("in.mov"), Path("out.mp4"), [(0, 1)],
                                   {"side_data_list": [{"side_data_type": "DOVI configuration record"}]},
                                   True)

@@ -1,5 +1,15 @@
 # Workflow precheck plan and benchmarks
 
+## HDR preservation
+
+After adding or replacing footage, run `python scripts/preflight.py --folder <draft> refresh-hdr` from the workflow skill. This resets the colour decision to the source default. Review the revised plan before approval.
+
+Keep HDR in HDR from the first decode through effects, grading, previews and delivery. Include the Kdenlive project and camera paths in the plan. Inspect all sources, including inserts. An 8-bit BT.709 render can hide HLG or PQ originals. Use that render for timing and framing only and conform the camera files. If originals cannot be located, stop and ask for them. Changing tags cannot restore missing highlight detail.
+
+For audio changes copy untouched HDR picture packets. For picture changes use a verified 10-bit or higher path in the source transfer, preserving source precision. Map SDR graphics and inserts into the HDR working space. Review mixed HLG and PQ explicitly. Identify the Dolby Vision base layer and disclose lost dynamic metadata when re-encoding. Never force an unsupported effect through an SDR intermediate. Compare original and graded HDR samples on an HDR display, then check the exact export for matching transfer, gamut, precision, clipping, timing and temporal consistency. Tags alone cannot prove preservation.
+
+Video plan initialization records source metadata under `hdr_policy`. Keep the actual master path in `deliverables`. Refresh the source inventory after input changes and obtain new plan approval. For mixed transfers set `output_transfer` to the reviewed HDR target. Only an explicit creator request for SDR permits `mode: explicit-sdr` with the request recorded in `creator_request` and the tone mapping reviewed. A generic approval does not request SDR.
+
 Repeat `--method <timeline-method-id>` on `profile` for the current method choices. `system.json` records selected filters and encoders as `available`, `missing`, or `unknown`, along with audio streams, display rotation, sampled frame timing, and a full sample SHA-256. Set `method_id` on each production plan step that runs a selected method; plan validation refuses missing or unknown capability. Short timing windows can suggest VFR but do not prove constant timing over the whole file. Copy the current system report into a revised plan and obtain fresh review when method choices change.
 
 The draft stores `.content-studio/preflight/system.json`, `plan.json`, `approval.json`, and `checklist.json`. `plan.json` is editable before review. Its `steps` array determines the checklist after approval; each step has an ID, title, route, output, acceptance criterion, and `required` flag. Keep source review and the stage's required final review step. Add, reorder or change other steps to match the user's workflow. Do not include passwords or unpublished personal data in the plan.

@@ -7,6 +7,10 @@ Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for di
 
 # Content Studio
 
+On Windows, keep background processing hidden. Apply this to every worker and nested tool launch, including draft-specific scripts, FFmpeg and FFprobe. See [background processes](../content-studio-workflow/SKILL.md#background-processes).
+
+Keep HDR footage in HDR throughout source preparation, editing, effects, previews and delivery. Check camera originals and the editing project even when a supplied export is SDR. Follow the [HDR workflow](../content-studio-workflow/references/planning.md#hdr-preservation) before selecting any video route.
+
 For a photo dump, travel book or occasion album, use [Photo Album](../content-studio-photo-album/SKILL.md) to curate the story and design the pages.
 
 For creator-led vlogs, speak in first person from inside the visit. Use I for personal observations, we for shared experience and direct invitations to the viewer. Use the source conversation as evidence. Say what caught your eye or ask the actual question instead of reporting that you discussed it. Keep other people's opinions, offers and product claims attributed. Never invent a reaction or force a pronoun into every sentence. Review every line, including reused takes, in the original language. Apply a different perspective only on explicit direction.

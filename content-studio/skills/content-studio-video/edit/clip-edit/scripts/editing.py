@@ -174,10 +174,10 @@ def render_ranges(source: Path, target: Path, ranges: list[tuple[float, float]],
                   video: dict, has_audio: bool, sdr: bool = False) -> None:
     dv = is_dolby(video)
     if dv and not sdr:
-        raise EditError("Dolby Vision cuts require --sdr; RPU cannot survive a frame-accurate edit")
+        raise EditError("Use a reviewed HDR base-layer route for Dolby Vision cuts. RPU cannot survive this edit.")
     hdr = video.get("color_transfer") in {"arib-std-b67", "smpte2084"}
     if hdr and not sdr and video.get("color_transfer") != "arib-std-b67":
-        raise EditError("PQ HDR cuts require --sdr")
+        raise EditError("Use a PQ-preserving HDR cutter for this footage")
     graph = []
     for index, (start, end) in enumerate(ranges):
         graph.append(f"[0:v:0]trim=start={start:.6f}:end={end:.6f},setpts=PTS-STARTPTS[v{index}]")
@@ -228,7 +228,11 @@ def render_ranges(source: Path, target: Path, ranges: list[tuple[float, float]],
                         cmd += [option, video[key]]
         cmd += ["-movflags", "+faststart", str(temp)]
         command(cmd)
-        actual, _, _ = probe(temp)
+        actual, rendered, _ = probe(temp)
+        if hdr and not sdr:
+            # Duration alone cannot establish that an encoder preserved HLG.
+            if output_color_policy([rendered]) != "hlg":
+                raise EditError("Edited clip lost its HLG transfer")
         expected = sum(end - start for start, end in ranges)
         if abs(actual - expected) > max(0.2, expected * 0.005):
             raise EditError(f"edited duration mismatch: expected {expected:.3f}s, got {actual:.3f}s")
@@ -334,11 +338,16 @@ def normalized_segment(source: Path, sidecar: Path | None, target: Path,
                        ranges: list[tuple[float, float]] | None = None,
                        size: tuple[int, int] = (1920, 1080),
                        fit: str = "blur", stabilize: bool = False,
-                       color_policy: str = "sdr") -> None:
+                       color_policy: str = "auto") -> None:
     duration, video, has_audio = probe(source)
     hdr = video.get("color_transfer") in {"arib-std-b67", "smpte2084"}
     if is_dolby(video) and not hdr:
         raise EditError(f"Dolby Vision clip has no supported HDR base layer: {source.name}")
+    # Match the legacy join exception only for untagged 8-bit SDR footage.
+    if (color_policy == "auto" and video.get("color_transfer") in {None, "unknown"}
+            and video.get("pix_fmt") == "yuv420p" and video.get("color_primaries") in {None, "unknown"}
+            and not is_dolby(video)):
+        color_policy = "sdr"
     color_policy = output_color_policy([video], color_policy)
     work = None
     staging = None

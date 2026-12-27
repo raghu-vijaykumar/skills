@@ -139,7 +139,7 @@ that timeline before final rendering.
 - For `apply`, confirm the total duration is unchanged and narration is still in sync.
 - For `join`, confirm every boundary, the audio crossfade, and the reported duration change.
 - Reject a transition that hides a face, food, landmark, or on-screen text, or that draws more attention than the shot.
-- HDR/HLG and BT.2020 input is refused; tone-map to SDR first. Dolby Vision is not supported.
+- This renderer cannot process HDR, HLG, BT.2020 or Dolby Vision. Preserve the footage and use an HDR-capable route or skip the transition.
 - Outputs are always new files. Preserve the source master, cue sheet, and preview together.
 
 ## Boundaries

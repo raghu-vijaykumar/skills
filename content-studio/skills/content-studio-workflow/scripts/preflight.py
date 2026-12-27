@@ -20,6 +20,8 @@ from fractions import Fraction
 from pathlib import Path
 
 PLAN_DIR = Path(".content-studio/preflight")
+# Resolve beside this script even when a caller imports it by absolute file path.
+HDR_POLICY = runpy.run_path(str(Path(__file__).with_name("hdr_policy.py")))
 
 
 def timestamp() -> str:
@@ -89,7 +91,8 @@ def paths(draft: Path) -> tuple[Path, Path, Path, Path]:
 def run_quiet(argv: list[str], timeout: int = 20) -> subprocess.CompletedProcess:
     # FFprobe can echo UTF-8 metadata even when Windows defaults to a legacy code page.
     return subprocess.run(argv, text=True, capture_output=True, timeout=timeout,
-                          check=False, encoding="utf-8", errors="replace")
+                          check=False, encoding="utf-8", errors="replace",
+                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
 
 def memory_gib() -> float | None:
@@ -560,7 +563,7 @@ def validate_plan(plan: dict) -> None:
             raise ValueError(f"Required review step missing: {title}")
 
 
-def approved(draft: Path) -> tuple[dict, dict, dict]:
+def approved(draft: Path, *, check_media: bool = True) -> tuple[dict, dict, dict]:
     _, plan_file, approval_file, checklist_file = paths(draft)
     plan = read_json(plan_file)
     validate_plan(plan)
@@ -573,6 +576,8 @@ def approved(draft: Path) -> tuple[dict, dict, dict]:
     checklist = read_json(checklist_file)
     if checklist.get("plan_sha256") != digest or [item.get("id") for item in checklist.get("items", [])] != [step["id"] for step in plan["steps"]]:
         raise ValueError("Preflight checklist does not match the approved plan")
+    if check_media:
+        HDR_POLICY["check"](draft, plan)
     return plan, approval, checklist
 
 
@@ -597,6 +602,7 @@ def main(argv: list[str] | None = None) -> int:
     init.add_argument("--goal", required=True)
     init.add_argument("--input", action="append", required=True, dest="inputs")
     init.add_argument("--deliverable", action="append", required=True, dest="deliverables")
+    sub.add_parser("refresh-hdr", help="Rebuild the camera inventory and reset to the source colour default")
     sub.add_parser("review")
     approve = sub.add_parser("approve")
     approve.add_argument("--note", required=True, help="record the user's explicit review decision")
@@ -639,9 +645,20 @@ def main(argv: list[str] | None = None) -> int:
                 "notes": "Edit routes, steps, estimates and review criteria before asking for approval."}
         if args.kind == "album":
             plan["page_size"] = args.page_size
+        if args.kind in {"edited", "remotion"} and plan["stage"] != "source-prep":
+            plan["hdr_policy"] = HDR_POLICY["inventory"](draft, plan)
         validate_plan(plan)
         write_json(plan_file, plan)
         print(plan_file)
+        return 0
+    if args.command == "refresh-hdr":
+        plan = read_json(plan_file)
+        if plan["kind"] not in {"edited", "remotion"} or plan["stage"] == "source-prep":
+            raise ValueError("HDR refresh applies to video delivery plans")
+        plan["hdr_policy"] = HDR_POLICY["inventory"](draft, plan)
+        validate_plan(plan)
+        write_json(plan_file, plan)
+        print("Refreshed HDR sources. Review any revised plan before approval.")
         return 0
     if args.command == "review":
         plan = read_json(plan_file)
@@ -652,6 +669,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "approve":
         plan = read_json(plan_file)
         validate_plan(plan)
+        HDR_POLICY["check"](draft, plan)
         note = args.note.strip()
         if not note:
             raise ValueError("Human review note is required")
@@ -662,7 +680,7 @@ def main(argv: list[str] | None = None) -> int:
             {"id": step["id"], "status": "pending", "evidence": [], "reason": ""} for step in plan["steps"]]})
         print(f"Approved {digest}; checklist reset to {len(plan['steps'])} pending steps")
         return 0
-    plan, _, checklist = approved(draft)
+    plan, _, checklist = approved(draft, check_media=args.command == "verify" and args.phase == "start")
     if args.command == "set":
         step = next((step for step in plan["steps"] if step["id"] == args.id), None)
         item = next((item for item in checklist["items"] if item["id"] == args.id), None)
@@ -684,6 +702,7 @@ def main(argv: list[str] | None = None) -> int:
                                   (item.get("status") == "not_applicable" and not step.get("required") and item.get("reason")))]
             if incomplete:
                 raise ValueError("Preflight checklist incomplete: " + ", ".join(incomplete))
+            HDR_POLICY["check"](draft, plan, complete=True)
         print(f"Preflight {args.phase} gate passed: {len(checklist['items'])} approved steps")
         return 0
     return 1

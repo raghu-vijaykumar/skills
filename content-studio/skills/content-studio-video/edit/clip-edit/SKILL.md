@@ -7,6 +7,8 @@ Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for di
 
 # Clip editing and compatibility engine
 
+Preserve HDR from originals through review and export. Use automatic source colour selection for segments, including standalone cuts. Skip SDR-only polish on HDR. Never select an SDR fallback just to complete an effect.
+
 For a channel intro in an HLG edit, use `scripts/intro.py`'s
 `hlg_intro_filter` on the intro only. Follow the [intro colour checks](references/channel-helper.md#intro)
 for both prepended intros and intros placed after a teaser.

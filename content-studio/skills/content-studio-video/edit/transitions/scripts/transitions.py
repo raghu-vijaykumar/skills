@@ -276,7 +276,7 @@ def ensure_sdr(media: dict) -> None:
     if media.get("color_transfer") in ("smpte2084", "arib-std-b67") or media.get(
         "color_primaries"
     ) == "bt2020":
-        raise ValueError("HDR/HLG source unsupported: tone-map to SDR first")
+        raise ValueError("HDR/HLG source unsupported: preserve HDR and select an HDR-capable transition")
 
 
 def validate_join(

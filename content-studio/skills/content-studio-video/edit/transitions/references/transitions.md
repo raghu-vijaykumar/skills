@@ -86,8 +86,8 @@ change.
 Custom joins use original per-pixel expressions over both clips. They are
 rendered directly in the join graph, including the delivery timeline's single
 final export. The results approximate the named visual ideas; no proprietary
-or filmed motion asset is present. Normalize source color to SDR before using
-these effects. Review entrance, midpoint, and exit frames and motion at the
+or filmed motion asset is present. Use these effects only with SDR footage.
+Review entrance, midpoint, and exit frames and motion at the
 intended delivery size.
 
 ## Cue semantics
@@ -131,6 +131,6 @@ edit already has a sound design.
   physical page curl, filmed fire, or liquid footage still needs a separately
   sourced asset and its own reviewed render route.
 - No automatic cut detection or auto-placement.
-- HDR/HLG and BT.2020 are refused; tone-map to SDR first. Dolby Vision is unsupported.
+- Keep HDR footage in HDR. Skip unsupported effects or use a reviewed HDR-capable route.
 - The native timeline renderer does not consume `point_transitions` annotations yet.
 - Transition sound effects and music are out of scope.

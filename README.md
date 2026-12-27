@@ -68,6 +68,8 @@ For production voice cloning, review each Short separately. Require at least 4.5
 
 ## Timeline and render support
 
+The [HDR preflight](content-studio/skills/content-studio-workflow/references/planning.md#hdr-preservation) checks camera originals and Kdenlive media alongside supplied edits. Preserve HLG or PQ in previews and masters. The completion and package gates check the actual output colour metadata and precision.
+
 The target for edited video is one versioned timeline containing approved cuts, enhancements, graphics, transitions, and audio, followed by one final render. Source-aware HDR preservation is the default: the [delivery-timeline pilot](content-studio/skills/content-studio-video/timeline/SKILL.md) copies an uncut HDR/Dolby Vision picture for audio-only edits, while the mixed-camera [Long Cut specialist](content-studio/skills/content-studio-video/edit/long-cut/SKILL.md) can render reviewed HLG and SDR footage as 10-bit HLG. Native timeline picture processing remains SDR only; it stops on HDR sources rather than silently converting them. AI upscale, other HDR picture operations, and several specialist effects still use separate paths. Validate method coverage before approval; unsupported operations must stop before export.
 
 ## Repository checks and detailed guides
