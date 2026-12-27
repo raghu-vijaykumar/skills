@@ -41,13 +41,19 @@ function byEngagement(a,b) {
     b.relevance - a.relevance || b.rank - a.rank || Number(b.fresh) - Number(a.fresh);
 }
 
-export function shortlist(items, history, now) {
+// A requested 24-hour leaderboard measures the post itself, never the
+// author's median. Pool all topics before taking ten and keep cold starts out.
+export function shortlist(items, history, now, mode = 'author') {
+  if (!['author','top24'].includes(mode)) throw new Error('Unknown scan mode');
+  const strict = mode === 'top24';
   const seen = new Set(history.map(identity));
   const candidates = [];
   for (const item of items) {
     // Language describes the original post, independent of UI locale or draft.
     if (!/^(english|en(?:-[a-z]{2})?)$/i.test(String(item.language ?? '').trim())) continue;
     const key = identity(item);
+    if (strict && (item.commentId || item.action !== 'comment' || !present(item.author) ||
+        !present(item.topic) || !present(item.draft))) continue;
     // Opt in only for corroborated post links. A parent ID cannot date a reply.
     const id = key.match(/^(\d{19}):$/)?.[1];
     const derived = item.publishedAt == null && item.dateSource === 'activity-id' &&
@@ -55,6 +61,7 @@ export function shortlist(items, history, now) {
     const publishedAt = derived ? new Date(Number(BigInt(id) >> 22n)).toISOString() : item.publishedAt;
     const age = now - Date.parse(publishedAt);
     const active = now - Date.parse(item.lastActivityAt);
+    if (strict && !(age >= 0 && age < day)) continue;
     const fresh = age >= 0 && age <= 2 * day;
     // Any visible comment on a week-old or newer post is itself inside the window.
     const bounded = item.lastActivityAt == null && age <= 7 * day && present(item.commentEvidence);
@@ -64,7 +71,9 @@ export function shortlist(items, history, now) {
     if (!['comment','reply','react','follow','connect','message'].includes(item.action) ||
         ![item.reason, item.context, item.source].every(present)) continue;
     if (!['react','follow'].includes(item.action) && !present(item.draft)) continue;
-    candidates.push({...item, ...engagement(item), publishedAt, fresh, rank: item.relevance + item.value + score(item.discussion)});
+    const counts = engagement(strict ? {...item,authorPosts:[]} : item);
+    if (strict && counts.interactions === null) continue;
+    candidates.push({...item, ...counts, publishedAt, fresh, rank: item.relevance + item.value + score(item.discussion)});
   }
   const selected = [];
   for (const item of candidates.sort((a,b) => Number(b.fresh) - Number(a.fresh) || byEngagement(a,b))) {
@@ -120,10 +129,15 @@ export function record(workspace, kind, run, input, now = Date.now()) {
     const data = read(input);
     if (!Array.isArray(data.items)) throw new Error('Input must have items');
     const previous = records.filter(r => r.kind === kind).flatMap(r => r.items);
-    const items = kind === 'scan' ? shortlist(data.items, previous, now) :
+    const items = kind === 'scan' ? shortlist(data.items, previous, now, data.mode) :
       kind === 'week' ? lineup(data.items, previous, run) :
       kind === 'analytics' ? insights(data.items) : data.items;
     const result = {kind, run, at:new Date(now).toISOString(), summary:data.summary ?? '', items};
+    if (kind === 'scan' && data.mode === 'top24') {
+      result.mode = data.mode;
+      result.topics = [...new Set((data.topics ?? []).filter(present).map(clean))];
+      result.candidates = data.items.length;
+    }
     fs.writeFileSync(tmp, JSON.stringify([...records,result], null, 2) + '\n');
     fs.renameSync(tmp, file);
     return result;

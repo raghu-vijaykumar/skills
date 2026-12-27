@@ -106,3 +106,15 @@ test('English originals only, ranked by author interactions then relevance', () 
   assert.equal(results[1].sampledPosts,3);
   assert.equal(results[2].relevance,5);
 });
+
+test('top24 pools before truncation and excludes old, duplicate and unmeasured posts', () => {
+  const posts = Array.from({length:12},(_,n)=>({...item,topic:'Inference '+n,author:'A',
+    url:'https://www.linkedin.com/posts/post-'+n, comments:n, reactions:1}));
+  const first = posts[0];
+  const bad = {...first,url:'https://www.linkedin.com/posts/high',reactions:900};
+  const result = shortlist([...posts,posts[11],{...bad,publishedAt:'2026-12-19T10:00Z'},
+    {...bad,language:'Dutch'}, {...bad,comments:null}, {...bad,action:'reply'},
+    {...first,authorPosts:[bad]}], [posts[10]], now, 'top24');
+  assert.deepEqual(result.map(i=>i.interactions),[12,10,9,8,7,6,5,4,3,2]);
+  assert.throws(()=>shortlist([],[],now,'typo'),/Unknown/);
+});

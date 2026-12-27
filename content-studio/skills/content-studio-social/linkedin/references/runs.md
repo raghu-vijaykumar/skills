@@ -28,3 +28,9 @@ Record language as English only after reading the original post. English UI, has
 For each eligible post collect visible reactions and comments as separate integer counts with source link and observation time. When possible include up to four other recent original English posts from the same author in authorPosts, newest first, each with url, reactions, comments and observedAt. Use a comparable period and report the sample size. Never infer counts from a snippet or a partial list of comments.
 
 Rank by median reactions plus comments per distinct sampled post, then relevance to the target topics, then contribution and discussion scores. Label a single observation as a one-post estimate. If either count is missing, skip that sample. Rank unknowns last and show unavailable. Follower totals and impression estimates do not count. Keep the existing quality, freshness and duplicate filters before final ranking.
+
+## Highest interactions in 24 hours
+
+Use scan with mode set to top24, topics listing actual searches and items containing the usual scan fields plus topic, author, reactions, comments, observation time and an editable comment. Sample 20-30 distinct queries across secure AI, ML infrastructure and distributed systems. Rotate queries using history. Record coverage and missing counts in summary. Count each original English post once. Check the actual text and age, exclude translated posts, and require both visible numbers. Never treat an absent count as zero.
+
+Pool the full eligible sample across topics, then keep the ten highest reaction plus comment totals. Ignore reposts, followers and author medians. Retain the relevance and value floor, skip prior recommendations and break ties by relevance. Never expand beyond 24 hours. Show both components and link each post. Label the maximum as observed within the sample. Report fewer when evidence is insufficient.

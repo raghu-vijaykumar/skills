@@ -15,6 +15,10 @@ Read `history` and `list` first. Honor saved preferences, previous suggestions, 
 
 Use India time. Scheduled run IDs are scan-YYYY-MM-DD, analytics-YYYY-MM-DD or week-YYYY-MM-DD for the scheduled date. Resume an existing run by ID. Reuse its draft IDs and never overwrite reviewed files. Use a distinct request slug for extra posts and manual scans, preserving it on retry. See [input contract](references/runs.md) for JSON fields and access rules.
 
+## Highest interaction scans
+
+Use [top24](references/runs.md#highest-interactions-in-24-hours) for the daily discovery shortlist and requests for the highest engagement. This overrides the broader window and author ranking below. Keep the broader scan for explicit author research or requests for older discussions. Use supplied material, public search and permitted sources. A user-requested foreground review is session-specific. Never initiate unattended logged-in browsing.
+
 ## Daily at 8 AM and on request
 
 1. Include only original English posts. Verify the author's own text, excluding translations, non-English commentary on English shares and uncertain languages. Search the public web for recent LinkedIn post URLs across the subjects or requested niche. Vary searches by topic, company, author and technical decision. Include supplied links, exports, screenshots and authorized reads of known posts. Never automate logged-in browsing or scrape LinkedIn. Search results are partial. Do not claim access to an entire feed.
