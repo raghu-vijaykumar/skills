@@ -3,6 +3,8 @@ name: content-studio-video-tilt-cuts
 description: Detect sustained camera roll, review removals above a chosen angle, and hand exact picture and audio cuts to the native delivery timeline.
 ---
 
+For HDR or variable frame rates, [screen roll](../../review/quality/SKILL.md) and check the horizon and verticals at 1×.
+
 Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for disposable files, including helper scripts, downloaded candidates, frames, logs and caches. Pass absolute scratch paths to tools. Keep deliverables and required evidence outside it. In `finally`, after all workers finish, remove only this run on success or failure. Preserve and report pending review or resume dependencies. For synchronous commands use [the task runner](../../../content-studio-video/shared/task_temp.py) with `python <runner> <task> -- <command> ...` and `{temp}` in scratch arguments.
 
 # Tilt cuts

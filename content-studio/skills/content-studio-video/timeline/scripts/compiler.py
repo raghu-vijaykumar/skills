@@ -6,6 +6,7 @@ import json
 import math
 import os
 import re
+import runpy
 import subprocess
 import sys
 from pathlib import Path
@@ -764,7 +765,26 @@ def _export(timeline: dict, resolved: dict, output: Path,
             "duration": delivered["duration"], "audio_analysis": analysis}
 
 
+def require_short_review(timeline, output):
+    # Validate the snapshot before starting an encoder. Previews remain available for diagnosis.
+    path = Path(timeline["plan_file"])
+    plan = json.loads(path.read_text(encoding="utf-8-sig"))
+    workflow = Path(__file__).resolve().parents[3] / "content-studio-workflow/scripts/preflight.py"
+    gates = runpy.run_path(str(workflow))
+    if not gates["shorts_plan"](plan):
+        return
+    checklist = json.loads(path.with_name("checklist.json").read_text(encoding="utf-8-sig"))
+    if not checklist.get("before_render_root"):
+        raise ValueError("Verify Shorts before-render and refresh the timeline snapshot")
+    draft = Path(checklist["before_render_root"])
+    checked = gates["verify_shorts"](draft, plan, checklist, "before-render")
+    if checked != checklist.get("before_render") or output.resolve() not in {
+            (draft / name).resolve() for name in checked}:
+        raise ValueError("Shorts review changed or output is outside the reviewed set")
+
+
 def render(timeline: dict, resolved: dict) -> dict:
+    require_short_review(timeline, resolved["output"])
     record = _export(timeline, resolved, resolved["output"])
     record.update({
         "operations": [item["id"] for item in resolved["operations"]],

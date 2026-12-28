@@ -14,6 +14,7 @@ import runpy
 import shutil
 import statistics
 import subprocess
+import sys
 import time
 from datetime import datetime, timezone
 from fractions import Fraction
@@ -491,9 +492,77 @@ def default_steps(kind: str, stage: str | None = None) -> list[dict]:
     ]
 
 
+def shorts_plan(plan):
+    """Recognize Shorts even when the brief omits the explicit format flag."""
+    if plan.get("kind") not in {"edited", "remotion"} or plan.get("stage") == "source-prep":
+        return []
+    episodes = plan.get("shorts", [])
+    if not episodes and (str(plan.get("format", "")).lower() in {"short", "shorts", "youtube shorts"} or
+                         re.search(r"(?i)\b(shorts|reels?|short (video|film)|youtube short)\b", str(plan.get("goal", "")))):
+        raise ValueError("List each Short under shorts with script, master and both ledger paths")
+    if not isinstance(episodes, list) or not all(isinstance(x, dict) for x in episodes):
+        raise ValueError("shorts must be a list")
+    for episode in episodes:
+        if not all(isinstance(episode.get(k), str) and episode[k].strip()
+                   for k in ("script", "script_ledger", "master", "master_ledger")):
+            raise ValueError("Missing Short artifact or ledger path")
+        if not set(episode.get("inputs", [])) <= set(plan["inputs"]):
+            raise ValueError("Each Short must use approved inputs")
+        if episode["master"] not in plan["deliverables"]:
+            raise ValueError("Short master must be an approved deliverable")
+    if episodes and set().union(*(set(x.get("inputs", plan["inputs"])) for x in episodes)) != set(plan["inputs"]):
+        raise ValueError("Shorts must cover the complete input inventory")
+    if len({x["master"] for x in episodes}) != len(episodes):
+        raise ValueError("Duplicate Short master")
+    return episodes
+
+
+def verify_shorts(draft, plan, checklist, phase):
+    # Recompute the gates from evidence. A copied pass flag must never unlock a render.
+    scripts = Path(__file__).resolve().parents[2] / "content-studio-video/review/critique/scripts"
+    sys.path.insert(0, str(scripts))
+    try:
+        import score_artifacts
+        import short_quality
+    finally:
+        sys.path.pop(0)
+    checked = {}
+    for episode in shorts_plan(plan):
+        for stage in (("script", "master") if phase == "complete" else ("script",)):
+            ledger_path = draft / episode[stage + "_ledger"]
+            artifact = draft / episode[stage]
+            ledger = read_json(ledger_path)
+            if ledger.get("stage") != stage or ledger.get("format") != "short":
+                raise ValueError(f"Wrong Shorts ledger for {artifact}")
+            if plan.get("category") == "travel" and ledger.get("genre") != "travel":
+                raise ValueError("Travel Shorts need landmark research")
+            if stage == "master" and (ledger.get("genre"), ledger.get("stops")) != brief:
+                raise ValueError("Master and script must cover the same genre and stops")
+            if stage == "script":
+                brief = ledger.get("genre"), ledger.get("stops")
+                roots = {(ledger_path.parent / folder).resolve() for folder in ledger.get("inputs", [])}
+                approved_roots = {(draft / folder).resolve() for folder in episode.get("inputs", plan["inputs"])}
+                if roots != approved_roots:
+                    raise ValueError("Scan all approved Short input folders")
+            sha = _hash_file(artifact)
+            try:
+                short_quality.evidence(ledger, ledger_path.parent, sha, artifact)
+                result = score_artifacts.summarize(ledger, None, sha)
+            except (KeyError, TypeError, StopIteration) as error:
+                raise ValueError(f"Incomplete Shorts evidence for {artifact}") from error
+            if result["short_gate"] != "pass":
+                raise ValueError(f"Revise {artifact} before proceeding")
+            if stage == "script":
+                checked[episode["master"]] = [sha, _hash_file(ledger_path)]
+    if phase == "complete" and checked != checklist.get("before_render"):
+        raise ValueError("Run verify --phase before-render against the current script and evidence")
+    return checked
+
+
 def validate_plan(plan: dict) -> None:
     if plan.get("schema_version") != 1 or plan.get("kind") not in {"edited", "remotion", "linkedin", "album"}:
         raise ValueError("Plan needs schema_version 1 and kind edited, remotion, linkedin or album")
+    shorts_plan(plan)
     if plan["kind"] == "album":
         # Use the same units and allocation limits before approval and export.
         parser = Path(__file__).resolve().parents[2] / "content-studio-photo-album/scripts/page_size.py"
@@ -518,7 +587,6 @@ def validate_plan(plan: dict) -> None:
                 continue
             voice = Path(value)
             if voice.is_file():
-                import sys
                 scripts = Path(__file__).resolve().parents[2] / "content-studio-video/audio/narration/scripts"
                 sys.path.insert(0, str(scripts))
                 try:
@@ -599,6 +667,7 @@ def main(argv: list[str] | None = None) -> int:
                       help="edited kind: raw-folder handoff (default) or supplied-render continuation")
     init.add_argument("--category", choices=("global", "travel", "cooking", "daily"), default="global")
     init.add_argument("--project", default="")
+    init.add_argument("--shorts", type=Path, help="JSON array of per-Short artifacts and review ledgers")
     init.add_argument("--goal", required=True)
     init.add_argument("--input", action="append", required=True, dest="inputs")
     init.add_argument("--deliverable", action="append", required=True, dest="deliverables")
@@ -612,7 +681,7 @@ def main(argv: list[str] | None = None) -> int:
     update.add_argument("--evidence", action="append", default=[])
     update.add_argument("--reason", default="")
     verify = sub.add_parser("verify")
-    verify.add_argument("--phase", choices=("start", "complete"), default="start")
+    verify.add_argument("--phase", choices=("start", "before-render", "complete"), default="start")
     args = parser.parse_args(argv)
     draft = args.folder.expanduser().resolve()
     if not draft.is_dir():
@@ -643,6 +712,11 @@ def main(argv: list[str] | None = None) -> int:
                 "published_video_insights": published_video_insights(draft),
                 "steps": default_steps(args.kind, args.stage),
                 "notes": "Edit routes, steps, estimates and review criteria before asking for approval."}
+        if args.shorts:
+            if plan["stage"] == "source-prep":
+                raise ValueError("Use --stage edited-render for Shorts production")
+            plan.update(format="short", category=args.category,
+                        shorts=json.loads(args.shorts.read_text(encoding="utf-8-sig")))
         if args.kind == "album":
             plan["page_size"] = args.page_size
         if args.kind in {"edited", "remotion"} and plan["stage"] != "source-prep":
@@ -696,6 +770,14 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{args.id}: {args.status}")
         return 0
     if args.command == "verify":
+        if args.phase == "before-render" and not shorts_plan(plan):
+            raise ValueError("No Shorts declared in the approved plan")
+        if args.phase != "start" and shorts_plan(plan):
+            checked = verify_shorts(draft, plan, checklist, args.phase)
+            if args.phase == "before-render":
+                checklist["before_render_root"] = str(draft.resolve())
+                checklist["before_render"] = checked
+                write_json(checklist_file, checklist)
         if args.phase == "complete":
             incomplete = [item["id"] for step, item in zip(plan["steps"], checklist["items"])
                           if not ((item.get("status") == "done" and item.get("evidence")) or
@@ -711,5 +793,5 @@ def main(argv: list[str] | None = None) -> int:
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
-    except (ValueError, json.JSONDecodeError, subprocess.TimeoutExpired) as error:
+    except (ValueError, OSError, json.JSONDecodeError, subprocess.TimeoutExpired) as error:
         raise SystemExit(f"preflight: {error}") from error

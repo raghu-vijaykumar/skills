@@ -5,6 +5,7 @@ from hashlib import file_digest
 import json
 from pathlib import Path
 
+import short_quality
 from score_objects import PRODUCTION_MINIMUM, has_text
 
 
@@ -21,6 +22,7 @@ SHORT_CHECKS = ("hook_comparison", "information_density", "discovery_gaps",
                 "repetition", "loop", "practical_details", "channel_history")
 
 ARTIFACT_AXES = {
+    "video_quality": tuple(short_quality.WEIGHTS),
     "virality": tuple(VIRALITY_WEIGHTS),
     "script": ("factual_accuracy", "hook", "rehooks", "clarity", "variety", "payoff"),
     # Even a clear, well-paced beat must teach or advance a human story.
@@ -65,7 +67,7 @@ def assess_item(item, short=False):
     if not ratings or set(ratings) | set(excluded) != set(ARTIFACT_AXES[item["kind"]]):
         raise ValueError(f"{item_id}: supply each axis for {item['kind']}")
     # Rate the written narration before recording and the heard take on the master.
-    gated = short and item["kind"] in ("script", "virality", "narration")
+    gated = short and item["kind"] in ("script", "virality", "narration", "video_quality")
     for axis, rating in ratings.items():
         score = rating.get("score")
         valid = (type(score) in (int, float) and 1 <= score <= 5 and score * 2 % 1 == 0
@@ -83,6 +85,9 @@ def assess_item(item, short=False):
                               4 if axis in ("factual_accuracy", "text_accuracy", "added_value") else 3)
     ]
     average = sum(rating["score"] for rating in ratings.values()) / len(ratings)
+    if item["kind"] == "video_quality":
+        average = short_quality.weighted({k: x["score"] for k, x in ratings.items()})
+        item = {**item, "weights_percent": short_quality.WEIGHTS, "weighted_score": average}
     if gated and item["kind"] == "virality":
         # Keep external evidence gaps visible without scoring the same signal twice.
         checks = item.get("checks")
@@ -114,7 +119,7 @@ def assess_item(item, short=False):
         raise ValueError(f"{item_id}: specify a correction and a retest")
     return {**item, "status": status, "below_floor": below,
             # All weighted results are multiples of .025. Preserve the third decimal.
-            "average": average if gated and item["kind"] == "virality" else round(average, 2)}
+            "average": average if gated and item["kind"] in ("virality", "video_quality") else round(average, 2)}
 
 
 def summarize(ledger, previous=None, render_sha256=None):
@@ -122,7 +127,7 @@ def summarize(ledger, previous=None, render_sha256=None):
         raise ValueError("State the audience and selected review scope")
     short = str(ledger.get("format", "")).strip().lower() in ("short", "shorts", "youtube shorts")
     if not short and any(item["kind"] == "virality" for item in ledger["artifacts"]):
-        raise ValueError("Use format short for the paired virality and narration review")
+        raise ValueError("Use format short for the three Shorts scores")
     rows = [assess_item(item, short) for item in ledger["artifacts"]]
     if short:
         stage = ledger.get("stage")
@@ -130,7 +135,7 @@ def summarize(ledger, previous=None, render_sha256=None):
             raise ValueError("Shorts require stage script or master")
         # One ledger per Short prevents a strong episode masking a weak one.
         voice = "script" if stage == "script" or ledger.get("voiceless") is True else "narration"
-        for kind in (voice, "virality"):
+        for kind in (voice, "virality", "video_quality"):
             matches = [row for row in rows if row["kind"] == kind]
             if len(matches) != 1 or matches[0]["state"] != "scored":
                 raise ValueError(f"Supply one scored {kind} per Short")
@@ -221,7 +226,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ledger", required=True, type=Path)
     parser.add_argument("--render", type=Path, help="Verify the exact Short script, proof or master.")
-    parser.add_argument("--short", action="store_true", help="Require both Shorts scores for this exact file.")
+    parser.add_argument("--short", action="store_true", help="Require all three Shorts scores for this exact file.")
     parser.add_argument("--previous", type=Path)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--retests", type=Path, help="Write a Markdown checklist of deficits, pending reviews, and regressions.")
@@ -235,6 +240,12 @@ def main():
         if args.render:
             with args.render.open("rb") as stream:
                 render_sha256 = file_digest(stream, "sha256").hexdigest()
+        if str(ledger.get("format", "")).strip().lower() in ("short", "shorts", "youtube shorts"):
+            if not args.render:
+                raise ValueError("Shorts require --render")
+            if not any(row.get("kind") == "video_quality" for row in ledger["artifacts"]):
+                raise ValueError("Supply one scored video_quality per Short")
+            short_quality.evidence(ledger, args.ledger.parent, render_sha256, args.render)
         report = summarize(ledger, previous, render_sha256)
         if args.retests and (args.retests.exists() or args.retests.resolve() == args.out.resolve()):
             raise ValueError("Use a separate new file for the retest checklist")

@@ -2,6 +2,12 @@
   "schema_version": 1,
   "methods": [
     {
+      "id": "scan-ranges",
+      "script": "scripts/scan_ranges.py",
+      "status": "supported",
+      "review": "Check HDR or SDR ranges in motion. Resolve roll, speed, shake and detail flags before selection."
+    },
+    {
       "id": "measure",
       "script": "scripts/measure.py",
       "status": "supported",

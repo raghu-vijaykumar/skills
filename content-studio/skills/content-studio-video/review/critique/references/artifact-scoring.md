@@ -29,11 +29,13 @@ Run `python scripts/score_artifacts.py --ledger artifact-review.json --out artif
 
 ## Shorts
 
+Use the [picture and research evidence contract](short-quality.md) before recording, before export and on the exact master.
+
 For every Short in every channel run the following command per episode before recording or rendering, then again before accepting the delivered master. Use fresh paths for each run.
 
 `python scripts/score_artifacts.py --short --ledger review.json --render EXACT_FILE --out scores.json --retests retests.md`
 
-Set `format` to `short` and `render_sha256` to the SHA-256 of EXACT_FILE. At `stage` = `script`, use the exact timed script and shot plan with one script rating and one virality rating. At `stage` = `master`, watch and listen to the complete encoded file, then score narration and virality anew against that file. Preserve the script review and the separate performance review. Never infer heard delivery from text. For intentionally voiceless Shorts score the visual narrative using the script axes at both stages, setting `voiceless` to true. Do not invent a vocal performance.
+Set `format` to `short` and `render_sha256` to the SHA-256 of EXACT_FILE. At `stage` = `script`, use the exact timed script and shot plan with script, virality and video_quality ratings. At `stage` = `master`, watch and listen to the complete encoded file, then score narration, virality and video_quality anew against that file. Preserve the script review and the separate performance review. Never infer heard delivery from text. For intentionally voiceless Shorts score the visual narrative using the script axes at both stages, setting `voiceless` to true. Do not invent a vocal performance.
 
 Rate each axis from 1 to 5 in half points with located observations. A 3 is generic, a 4 is clear and specific, and a 5 needs unusually strong evidence. Evaluate these eight axes independently.
 
@@ -62,4 +64,4 @@ On the virality item supply a `checks` object with all seven keys below. Each va
 | practical_details | Check useful prices, timings, routes or distances against evidence. Omit unsupported specifics. Allow not_applicable with a reason outside practical topics. |
 | channel_history | Cite comparable channel Shorts and window. Compare available viewed versus swiped, retention, average percentage viewed, shares and subscribers per view. Use unavailable with a reason when no comparable data exists. Never infer rewatches from a single aggregate. |
 
-Require independent unrounded means of at least 4.5/5 for narration and virality potential, at least 4.5 for the script hook and first three seconds, and at least 4 on every paired axis. Keep stricter existing checks. Never average across episodes. Include a concrete retest for weak items. Require exit 0 and short_gate pass. Exit 1 indicates invalid or incomplete evidence. Exit 2 retains feedback and blocks progression. Revise and rescore with the new hash. Ratings are editorial judgments. Only audience data can establish actual retention or reach.
+Require independent unrounded means of at least 4.5/5 for narration, virality potential and video quality, at least 4.5 for the script hook and first three seconds, and at least 4 on every gated axis. Keep stricter existing checks. Never average across episodes. Include a concrete retest for weak items. Require exit 0 and short_gate pass. Exit 1 indicates invalid or incomplete evidence. Exit 2 retains feedback and blocks progression. Revise and rescore with the new hash. Ratings are editorial judgments. Only audience data can establish actual retention or reach.

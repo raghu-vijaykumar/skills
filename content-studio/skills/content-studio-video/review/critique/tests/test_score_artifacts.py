@@ -147,7 +147,18 @@ class ArtifactScoreTests(unittest.TestCase):
         appeal["checks"] = {key: {"status": "reviewed", "evidence": "00:02 reviewed against plan"}
                             for key in SHORT_CHECKS}
         return {**self.ledger, "format": "Shorts", "stage": stage, "render_sha256": "abc",
-                "artifacts": [item(voice), appeal]}
+                "artifacts": [item(voice), appeal, item("video_quality")]}
+
+    def test_quality_cannot_be_averaged_away(self):
+        ledger = self.short_review()
+        picture = ledger["artifacts"][-1]
+        picture["ratings"]["level"]["score"] = 4
+        report = summarize(ledger, None, "abc")
+        self.assertEqual(report["artifacts"][-1]["average"], 4.425)
+        self.assertEqual(report["short_gate"], "revise")
+        ledger["artifacts"].pop()
+        with self.assertRaisesRegex(ValueError, "video_quality"):
+            summarize(ledger, None, "abc")
 
     def test_weighted_short_examples_and_floor(self):
         self.assertEqual(sum(VIRALITY_WEIGHTS.values()), 100)
@@ -194,7 +205,7 @@ class ArtifactScoreTests(unittest.TestCase):
         ledger = self.short_review()
         with self.assertRaisesRegex(ValueError, "SHA-256"):
             summarize(ledger, None, "changed")
-        ledger["artifacts"].pop()
+        ledger["artifacts"].pop(1)
         with self.assertRaisesRegex(ValueError, "virality"):
             summarize(ledger, None, "abc")
         ledger["artifacts"].append(dict(id="appeal", kind="virality", state="pending", reason="unseen"))
