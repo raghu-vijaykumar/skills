@@ -6,7 +6,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from score_artifacts import ARTIFACT_AXES, retest_checklist, summarize
+from score_artifacts import ARTIFACT_AXES, SHORT_CHECKS, VIRALITY_WEIGHTS, retest_checklist, summarize
 
 
 class ArtifactScoreTests(unittest.TestCase):
@@ -143,8 +143,41 @@ class ArtifactScoreTests(unittest.TestCase):
             return {**self.script, "id": kind, "kind": kind, "ratings": {
                 key: {"score": 4.5, "observation": "00:02, tested opening"}
                 for key in ARTIFACT_AXES[kind]}}
+        appeal = item("virality")
+        appeal["checks"] = {key: {"status": "reviewed", "evidence": "00:02 reviewed against plan"}
+                            for key in SHORT_CHECKS}
         return {**self.ledger, "format": "Shorts", "stage": stage, "render_sha256": "abc",
-                "artifacts": [item(voice), item("virality")]}
+                "artifacts": [item(voice), appeal]}
+
+    def test_weighted_short_examples_and_floor(self):
+        self.assertEqual(sum(VIRALITY_WEIGHTS.values()), 100)
+        ledger = self.short_review()
+        ratings = ledger["artifacts"][1]["ratings"]
+        ratings["share_save"]["score"] = 5
+        ratings["replay"]["score"] = 4
+        report = summarize(ledger, None, "abc")
+        self.assertEqual(report["artifacts"][1]["average"], 4.525)
+        self.assertEqual(report["artifacts"][0]["average"], 4.5)
+        ratings["first_three_seconds"]["score"] = ratings["ending"]["score"] = 5
+        self.assertEqual(summarize(ledger, None, "abc")["artifacts"][1]["weighted_score"], 4.625)
+        ratings["scroll_stop"]["score"] = ratings["retention"]["score"] = 4
+        self.assertEqual(summarize(ledger, None, "abc")["short_gate"], "revise")
+
+    def test_checks_require_evidence_and_flag_revisions(self):
+        ledger = self.short_review("master", "narration")
+        checks = ledger["artifacts"][1]["checks"]
+        checks["channel_history"] = {"status": "unavailable", "evidence": "No comparable uploads"}
+        self.assertEqual(summarize(ledger, None, "abc")["short_gate"], "pass")
+        checks["loop"]["status"] = "revise"
+        report = summarize(ledger, None, "abc")
+        self.assertEqual(report["short_gate"], "revise")
+        self.assertIn("loop", retest_checklist(report))
+        checks["loop"]["evidence"] = ""
+        with self.assertRaisesRegex(ValueError, "loop"):
+            summarize(ledger, None, "abc")
+        del checks["loop"]
+        with self.assertRaisesRegex(ValueError, "Shorts checks"):
+            summarize(ledger, None, "abc")
 
     def test_shorts_independent_means_and_boundary(self):
         for index in (0, 1):

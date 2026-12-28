@@ -3,7 +3,7 @@ name: content-studio-video-critique
 description: Review rendered video, score hero assets and motion, and retest fixes against references with timecoded evidence.
 ---
 
-All Shorts require [paired critique](references/artifact-scoring.md#shorts) before recording or rendering and again on the exact master. Require **4.5/5 each for narration and virality potential**. Add both checks to the plan and checklist. Revise weak beats and rescore before proceeding. Keep existing narration and listening checks.
+All Shorts require [paired critique](references/artifact-scoring.md#shorts) before recording or rendering and again on the exact master. Require **4.5/5 each for narration and weighted virality potential**. Record all seven evidence checks in the virality item at each stage. Keep unavailable benchmarks explicit. Add both checks to the plan and checklist. Revise weak beats and rescore before proceeding. Keep existing narration and listening checks.
 
 Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for disposable files, including helper scripts, downloaded candidates, frames, logs and caches. Pass absolute scratch paths to tools. Keep deliverables and required evidence outside it. In `finally`, after all workers finish, remove only this run on success or failure. Preserve and report pending review or resume dependencies. For synchronous commands use [the task runner](../../../content-studio-video/shared/task_temp.py) with `python <runner> <task> -- <command> ...` and `{temp}` in scratch arguments.
 

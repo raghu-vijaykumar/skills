@@ -37,15 +37,29 @@ Set `format` to `short` and `render_sha256` to the SHA-256 of EXACT_FILE. At `st
 
 Rate each axis from 1 to 5 in half points with located observations. A 3 is generic, a 4 is clear and specific, and a 5 needs unusually strong evidence. Evaluate these eight axes independently.
 
-| Virality axis | Evidence to look for |
+| Virality axis | Weight | Evidence to look for |
+| --- | --- | --- |
+| scroll_stop | 20% | A first frame or line that interrupts scrolling |
+| first_three_seconds | 15% | A clear promise worth staying for by three seconds |
+| retention | 25% | New questions, discoveries or stakes through the middle |
+| share_save | 15% | A concrete reason to send it or keep it |
+| emotion | 5% | A moment of surprise, identification, delight or relief |
+| replay | 10% | A detail, sequence or demonstration worth seeing twice |
+| distinctiveness | 5% | Firsthand evidence or perspective that sets this apart |
+| ending | 5% | A satisfying answer to the opening promise |
+
+Multiply each rating by its percentage and divide the sum by 100. Use the exact weighted result for virality and the arithmetic mean for narration. The report exposes `weights_percent`, `contributions` and `weighted_score`. For example, all 4.5 ratings except share_save at 5 and replay at 4 give 4.525. Keep earlier reports intact. To rescore an older ledger, add the checks to a new copy and verify the same file hash.
+
+On the virality item supply a `checks` object with all seven keys below. Each value needs a status and concrete evidence, for example `"loop": {"status":"reviewed","evidence":"0:56 street fades into 0:00 museum. The restart is clear but offers no seamless loop."}`. Use `reviewed` for assessed evidence. Use `revise` for a blocking defect and supply the item's correction and retest. A missing check or empty reason is invalid. Feed findings into the relevant ratings without adding bonus points.
+
+| Key | Evidence at script and master |
 | --- | --- |
-| scroll_stop | A first frame or line that interrupts scrolling |
-| first_three_seconds | A clear promise worth staying for by three seconds |
-| retention | New questions, discoveries or stakes through the middle |
-| share_save | A concrete reason to send it or keep it |
-| emotion | A moment of surprise, identification, delight or relief |
-| replay | A detail, sequence or demonstration worth seeing twice |
-| distinctiveness | Firsthand evidence or perspective that sets this apart |
-| ending | A satisfying answer to the opening promise |
+| hook_comparison | Compare the first three seconds with a relevant competing Short. Identify source, observed hook and difference. Mark unavailable with a reason for missing footage. Titles alone cannot establish the opening. |
+| information_density | Count distinct useful facts or decisions, list them and divide by runtime in seconds. Identify rushed or empty stretches. |
+| discovery_gaps | Time the visual discoveries from opening to end. Identify the longest gap and whether a longer hold serves the story. |
+| repetition | Locate redundant speech or shots and distinguish purposeful callbacks. |
+| loop | Compare the final and first visual and spoken beats. Note whether the restart rewards replay. |
+| practical_details | Check useful prices, timings, routes or distances against evidence. Omit unsupported specifics. Allow not_applicable with a reason outside practical topics. |
+| channel_history | Cite comparable channel Shorts and window. Compare available viewed versus swiped, retention, average percentage viewed, shares and subscribers per view. Use unavailable with a reason when no comparable data exists. Never infer rewatches from a single aggregate. |
 
 Require independent unrounded means of at least 4.5/5 for narration and virality potential, at least 4.5 for the script hook and first three seconds, and at least 4 on every paired axis. Keep stricter existing checks. Never average across episodes. Include a concrete retest for weak items. Require exit 0 and short_gate pass. Exit 1 indicates invalid or incomplete evidence. Exit 2 retains feedback and blocks progression. Revise and rescore with the new hash. Ratings are editorial judgments. Only audience data can establish actual retention or reach.

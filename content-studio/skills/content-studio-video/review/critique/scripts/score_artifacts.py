@@ -12,9 +12,16 @@ from score_objects import PRODUCTION_MINIMUM, has_text
 SCENE_3D_AXES = json.loads((Path(__file__).resolve().parents[1] /
                           "references" / "3d-scene-axes.json").read_text(encoding="utf-8"))
 
+# Integer percentages keep half-point scores exact until the final division.
+VIRALITY_WEIGHTS = {
+    "scroll_stop": 20, "first_three_seconds": 15, "retention": 25, "share_save": 15,
+    "emotion": 5, "replay": 10, "distinctiveness": 5, "ending": 5,
+}
+SHORT_CHECKS = ("hook_comparison", "information_density", "discovery_gaps",
+                "repetition", "loop", "practical_details", "channel_history")
+
 ARTIFACT_AXES = {
-    "virality": ("scroll_stop", "first_three_seconds", "retention", "share_save",
-                 "emotion", "replay", "distinctiveness", "ending"),
+    "virality": tuple(VIRALITY_WEIGHTS),
     "script": ("factual_accuracy", "hook", "rehooks", "clarity", "variety", "payoff"),
     # Even a clear, well-paced beat must teach or advance a human story.
     "script_beat": ("clarity", "story_progress", "added_value", "cadence"),
@@ -76,6 +83,26 @@ def assess_item(item, short=False):
                               4 if axis in ("factual_accuracy", "text_accuracy", "added_value") else 3)
     ]
     average = sum(rating["score"] for rating in ratings.values()) / len(ratings)
+    if gated and item["kind"] == "virality":
+        # Keep external evidence gaps visible without scoring the same signal twice.
+        checks = item.get("checks")
+        if not isinstance(checks, dict) or set(checks) != set(SHORT_CHECKS):
+            raise ValueError(f"{item_id}: supply all Shorts checks: {', '.join(SHORT_CHECKS)}")
+        for key, check in checks.items():
+            allowed = ("reviewed", "revise")
+            if key in ("hook_comparison", "channel_history"):
+                allowed += ("unavailable",)
+            if key == "practical_details":
+                allowed += ("not_applicable",)
+            if (not isinstance(check, dict) or check.get("status") not in allowed
+                    or not has_text(check.get("evidence"))):
+                raise ValueError(f"{item_id}/{key}: supply status {allowed} and evidence or reason")
+            if check["status"] == "revise":
+                blockers = [*blockers, f"{key}: {check['evidence']}"]
+        points = {k: ratings[k]["score"] * w for k, w in VIRALITY_WEIGHTS.items()}
+        average = sum(points.values()) / 100
+        item = {**item, "weights_percent": VIRALITY_WEIGHTS, "weighted_score": average,
+                "contributions": {k: v / 100 for k, v in points.items()}, "blockers": blockers}
     if gated:
         below = [axis for axis, rating in ratings.items()
                  if rating["score"] < (SHORT_MINIMUM if axis in ("hook", "first_three_seconds") else 4)]
@@ -86,7 +113,8 @@ def assess_item(item, short=False):
     if status == "revise" and not has_text(item.get("retest")):
         raise ValueError(f"{item_id}: specify a correction and a retest")
     return {**item, "status": status, "below_floor": below,
-            "average": round(average, 2)}
+            # All weighted results are multiples of .025. Preserve the third decimal.
+            "average": average if gated and item["kind"] == "virality" else round(average, 2)}
 
 
 def summarize(ledger, previous=None, render_sha256=None):
