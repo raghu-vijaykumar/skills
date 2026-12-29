@@ -1,0 +1,56 @@
+# Content Studio architecture
+
+**Review draft • 044**   [Editable draw.io](content-studio/architecture.drawio) · [Open SVG](content-studio/architecture.svg) · [Character spec](specs/044-character-production/spec.md) · [Decision guide](specs/044-character-production/quickstart.md)
+
+![Current workflow and proposed shared services, character providers and review loop](content-studio/architecture.svg)
+
+Blue shows today's production controls. Green, violet and amber describe the proposed extension. Arrows summarize responsibilities. In practice each stage sends evidence to review before a dependent stage consumes its result. The registry supplies read-only capability information during precheck and verifies the approved selection again before execution.
+
+## Existing system
+
+The [skill map](content-studio/PROPOSED_FOLDER_STRUCTURE.md) defines discovery. The [router](content-studio/skills/content-studio/SKILL.md) selects canonical skills. Method catalogs such as [animation](content-studio/skills/content-studio-video/animation/methods.json) describe scripts, status and review guidance.
+
+[Preflight](content-studio/skills/content-studio-workflow/scripts/preflight.py) owns production plans and checklists. The [workflow runner](content-studio/skills/content-studio-workflow/scripts/workflow.py) handles dependencies, fingerprints, resume, command retries and human decisions. A successful process and present output files do not demonstrate visual quality. [Animation](content-studio/skills/content-studio-video/animation/SKILL.md) already supports Blender and composed video review. The existing native timeline and specialist renderers do not yet form a unified final renderer.
+
+## Proposed extension to the whole studio
+
+| Boundary | Owns | Must preserve |
+|---|---|---|
+| Canonical skill | User intent, domain rules, stage order, required outputs and rubric | Direct calls enter the same workflow gates |
+| Workflow | Precheck, approved graph, capability matching, budgets, execution and evidence | One runner, one approval record per scope, no duplicated scheduler |
+| Provider adapter | Translation between a typed request and one tool in its own environment | No approval, scoring or publication authority |
+| Evaluator | Independent checks on actual outputs, visual comparisons and reasons for uncertainty | Evidence remains reviewable when providers change |
+| Project store | Input hashes, immutable revisions, provenance, decisions, resume pointers | No implicit access across stories or channels |
+
+Add optional provider references to participating method catalogs. Continue routing unmodified entries exactly as today. Do not promote every executable to a skill. A skill is independently useful to a creator. Its provider is replaceable implementation detail. Reuse these contracts for a second consumer such as narration timing before broader migration. Keep non-participating video, image, social and album flows unchanged, including their present approvals.
+
+## Character workflow
+
+The proposed film orchestrator in [043](specs/043-content-studio-film/plan.md) can eventually call **content-studio-video-character** directly. The latter also works independently on a sandbox story. The film orchestrator is not a dependency for this milestone.
+
+1. Read the supplied illustration and rights. Derive visible traits, landmarks, silhouette and confidence. Mark unseen details as proposals.
+2. Probe local providers, fit limits, licenses, memory and disk. Benchmark only bounded previews. Present exact methods, arguments, estimates, outputs, fallbacks, criteria and retry envelopes through the existing plan review.
+3. Bind the human decision to the exact revision. Run an approved template fit and turntable. Feed the same fitted rest mesh to rig, face, garment and hair stages. Rebind attachments against the tested skeleton.
+4. Convert a separate authorized voice take into neutral mouth cues. Apply those cues through the face mapping. Compose speech with body acting and secondary motion. Review the complete performance and isolated parts.
+5. Reopen the editable package in a clean session. Promote a reviewed immutable revision into the story library. Episode drafts pin it explicitly. Verify again in composed playback. Package approval and publication remain distinct.
+
+## What changes when a tool changes?
+
+| Change | Rebuild and review | Preserve |
+|---|---|---|
+| Speech timing provider | Cues, mouth curves, affected playback, package proof | Source take, fitted body, face definitions, wardrobe and hair |
+| Hair material | Hair appearance, affected renders and package | Skeleton, voice timing, garment |
+| Body topology | Binding, face deltas, attachments, motion proof and package | Source, audio, compatible neutral cues |
+| Rubric revision | Re-evaluate existing evidence and regenerate missing trials | Valid source assets and rendered samples where sufficient |
+
+A changed provider outside the approved alternatives creates a new plan revision. Hold the prior playable revision until the replacement passes. A version mismatch fails before execution. Changing tools without changing callers is feasible only when both tools can satisfy the same contract.
+
+## Feedback and ownership
+
+A failed criterion identifies the stage, evidence and smallest allowed repair. Compare baseline and candidate on identical inputs. Invalidate only dependents of changed artifacts. A persistent defect, budget breach or ambiguous judgment stops the affected branch. An evaluator cannot award itself a human decision. See the [rubric](specs/044-character-production/rubric.md) and [provider contract](specs/044-character-production/contracts/provider.md).
+
+The workflow owns run records and evidence in the draft. The story owns approved character revisions. Private assets never enter the skills repository. Use the existing task-scoped Windows temporary runner for disposable files. Reopen promoted packages without scratch dependencies before cleanup.
+
+## Evolution
+
+Introduce opt-in contracts, prove replacement with two tools, pilot the same framework in one existing skill, then consider wider adoption. Disable provider-backed routing to roll back. Retain existing method IDs, project readers and previous revision pins. No runtime changes ship with this design.

@@ -1,0 +1,137 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net">
+  <diagram id="studio" name="Studio and character workflow">
+    <mxGraphModel pageWidth="1150" pageHeight="840" grid="1">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="canvas" value="" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=#F5F8FB;fontColor=#132C49;fontFamily=Helvetica;fontSize=16;fontStyle=0;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="0" y="0" width="1140" height="813" as="geometry" />
+        </mxCell>
+        <mxCell id="title" value="Content Studio    /    From a drawing to an editable character" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=none;fontColor=#132C49;fontFamily=Helvetica;fontSize=27;fontStyle=1;align=left;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="36" y="17" width="1070" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="titlea" value="01    EXISTING     /     Creator and production controls" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=none;fontColor=#132C49;fontFamily=Helvetica;fontSize=15;fontStyle=1;align=left;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="36" y="75" width="1065" height="31" as="geometry" />
+        </mxCell>
+        <mxCell id="a0" value="Creator + studio router&#10;Story scope and source rights" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=#DFEAF8;fontColor=#132C49;fontFamily=Helvetica;fontSize=17;fontStyle=1;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="117" width="320" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="a1" value="Workflow precheck&#10;Capacity, methods and costs" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=#DFEAF8;fontColor=#132C49;fontFamily=Helvetica;fontSize=17;fontStyle=1;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="410" y="117" width="320" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="a0a1" edge="1" parent="1" source="a0" target="a1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#516783;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a2" value="Human plan approval&#10;Revision + checklist" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=#DFEAF8;fontColor=#132C49;fontFamily=Helvetica;fontSize=17;fontStyle=1;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="780" y="117" width="320" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="a1a2" edge="1" parent="1" source="a1" target="a2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#516783;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="titleb" value="02    PROPOSED     /     Shared workflow services for any participating skill" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=none;fontColor=#09574C;fontFamily=Helvetica;fontSize=15;fontStyle=1;align=left;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="36" y="245" width="1065" height="31" as="geometry" />
+        </mxCell>
+        <mxCell id="b0" value="Provider registry&#10;Probe, version and pin tools" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=#CDEFE7;fontColor=#09574C;fontFamily=Helvetica;fontSize=17;fontStyle=1;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="287" width="320" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="b1" value="Workflow runner&#10;Resolve steps and budgets" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=#CDEFE7;fontColor=#09574C;fontFamily=Helvetica;fontSize=17;fontStyle=1;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="410" y="287" width="320" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="b0b1" edge="1" parent="1" source="b0" target="b1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#516783;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="b2" value="Evidence and review&#10;Score, compare and record" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=#CDEFE7;fontColor=#09574C;fontFamily=Helvetica;fontSize=17;fontStyle=1;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="780" y="287" width="320" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="titlec" value="03    PROPOSED     /     Character skill and local tools" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=none;fontColor=#49347B;fontFamily=Helvetica;fontSize=15;fontStyle=1;align=left;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="36" y="420" width="1065" height="31" as="geometry" />
+        </mxCell>
+        <mxCell id="c0" value="Image and template fit&#10;Visible traits + inferred views" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=#EAE3FC;fontColor=#49347B;fontFamily=Helvetica;fontSize=17;fontStyle=1;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="462" width="320" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="c1" value="Body, face and wardrobe&#10;Rig, hair and expressions" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=#EAE3FC;fontColor=#49347B;fontFamily=Helvetica;fontSize=17;fontStyle=1;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="410" y="462" width="320" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="c0c1" edge="1" parent="1" source="c0" target="c1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#516783;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c2" value="Speech and motion proof&#10;Reopen and test playback" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=#EAE3FC;fontColor=#49347B;fontFamily=Helvetica;fontSize=17;fontStyle=1;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="780" y="462" width="320" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="c1c2" edge="1" parent="1" source="c1" target="c2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#516783;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="titled" value="04    Repair or promote" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=none;fontColor=#78400C;fontFamily=Helvetica;fontSize=15;fontStyle=1;align=left;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="36" y="594" width="1065" height="31" as="geometry" />
+        </mxCell>
+        <mxCell id="d0" value="Failed criterion&#10;Bounded repair or stop" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=#FCEAD3;fontColor=#78400C;fontFamily=Helvetica;fontSize=17;fontStyle=1;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="636" width="320" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="d1" value="Accepted character revision&#10;Story library + episode pins" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=#FCEAD3;fontColor=#78400C;fontFamily=Helvetica;fontSize=17;fontStyle=1;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="410" y="636" width="320" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="d2" value="Existing animation handoff&#10;Review the composed result" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=#FCEAD3;fontColor=#78400C;fontFamily=Helvetica;fontSize=17;fontStyle=1;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="780" y="636" width="320" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="d1d2" edge="1" parent="1" source="d1" target="d2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#516783;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c2b2" edge="1" parent="1" source="c2" target="b2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#516783;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="foot" value="Each provider returns evidence. Only reviewed revisions enter the library. A changed plan returns to human approval." style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=none;fontColor=#132C49;fontFamily=Helvetica;fontSize=16;fontStyle=0;align=left;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="36" y="747" width="1070" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="a2b0" edge="1" parent="1" source="a2" target="b0" style="edgeStyle=none;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#516783;exitX=0.5;exitY=1;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="940" y="218" />
+              <mxPoint x="20" y="218" />
+              <mxPoint x="20" y="328" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="b1c0" edge="1" parent="1" source="b1" target="c0" style="edgeStyle=none;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#516783;exitX=0.5;exitY=1;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="570" y="391" />
+              <mxPoint x="20" y="391" />
+              <mxPoint x="20" y="503" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="b2d1" edge="1" parent="1" source="b2" target="d1" style="edgeStyle=none;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#516783;exitX=1;exitY=0.5;entryX=0.5;entryY=0;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1120" y="328" />
+              <mxPoint x="1120" y="569" />
+              <mxPoint x="754" y="569" />
+              <mxPoint x="754" y="630" />
+              <mxPoint x="570" y="630" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="b2d0" edge="1" parent="1" source="b2" target="d0" style="edgeStyle=none;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#516783;exitX=0;exitY=0.5;entryX=0.2;entryY=0;dashed=1;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="751" y="328" />
+              <mxPoint x="751" y="566" />
+              <mxPoint x="20" y="566" />
+              <mxPoint x="20" y="630" />
+              <mxPoint x="105" y="630" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d0c0" edge="1" parent="1" source="d0" target="c0" style="edgeStyle=none;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#516783;dashed=1;exitX=1;exitY=0.5;entryX=1;entryY=0.8;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="380" y="677" />
+              <mxPoint x="380" y="528" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

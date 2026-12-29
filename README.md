@@ -1,6 +1,6 @@
 # Content Studio
 
-Editable source for the Content Studio skill bundle and `@raghu-vijaykumar/videogen` runtime. Nested skills are independently callable; the [structure map](content-studio/PROPOSED_FOLDER_STRUCTURE.md) lists their folders and methods.
+Editable source for the Content Studio skill bundle and `@raghu-vijaykumar/videogen` runtime. Nested skills are independently callable; the [structure map](content-studio/PROPOSED_FOLDER_STRUCTURE.md) lists their folders and methods. The [architecture](architecture.md) separates current behavior from the proposed pluggable workflow.
 
 ## Choose a skill
 
