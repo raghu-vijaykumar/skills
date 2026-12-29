@@ -1,0 +1,246 @@
+{
+  "geometry": {
+    "scope": "part",
+    "mandatory": [
+      "proportions",
+      "silhouette",
+      "completeness",
+      "attachment",
+      "intersection"
+    ],
+    "scene_dependent": [
+      "anatomy",
+      "topology",
+      "surface_detail"
+    ]
+  },
+  "materials": {
+    "scope": "part",
+    "mandatory": [
+      "base_color"
+    ],
+    "scene_dependent": [
+      "texture",
+      "roughness",
+      "metallic",
+      "normals",
+      "displacement",
+      "transparency",
+      "subsurface",
+      "emission"
+    ]
+  },
+  "rigging": {
+    "scope": "part",
+    "mandatory": [],
+    "scene_dependent": [
+      "skeleton",
+      "joints",
+      "skin_weights",
+      "joint_limits",
+      "inverse_kinematics",
+      "facial_rig",
+      "corrective_shapes",
+      "secondary_rigs"
+    ]
+  },
+  "motion": {
+    "scope": "part",
+    "mandatory": [
+      "timing",
+      "spacing",
+      "weight",
+      "arcs"
+    ],
+    "scene_dependent": [
+      "anticipation",
+      "balance",
+      "follow_through",
+      "overlap",
+      "contact",
+      "exaggeration"
+    ]
+  },
+  "acting": {
+    "scope": "part",
+    "mandatory": [],
+    "scene_dependent": [
+      "facial_anatomy",
+      "expression",
+      "microexpression",
+      "gaze",
+      "blink",
+      "brows",
+      "lip_sync",
+      "visemes",
+      "emotional_continuity"
+    ]
+  },
+  "lighting": {
+    "scope": "shot",
+    "mandatory": [
+      "color_temperature"
+    ],
+    "scene_dependent": [
+      "key",
+      "fill",
+      "rim",
+      "cast_shadow",
+      "contact_shadow",
+      "soft_shadow",
+      "occlusion",
+      "indirect_light",
+      "dynamic_light"
+    ]
+  },
+  "environment": {
+    "scope": "scene",
+    "mandatory": [
+      "world_building",
+      "scale",
+      "storytelling"
+    ],
+    "scene_dependent": [
+      "architecture",
+      "terrain",
+      "vegetation",
+      "prop_placement",
+      "background_activity"
+    ]
+  },
+  "physics": {
+    "scope": "part",
+    "mandatory": [],
+    "scene_dependent": [
+      "gravity",
+      "collision",
+      "rigid_body",
+      "soft_body",
+      "cloth",
+      "hair",
+      "fluids",
+      "destruction",
+      "wind",
+      "momentum"
+    ]
+  },
+  "procedural": {
+    "scope": "part",
+    "mandatory": [],
+    "scene_dependent": [
+      "noise",
+      "fractals",
+      "geometry_nodes",
+      "instancing",
+      "particles",
+      "random_variation",
+      "animation",
+      "temporal_coherence"
+    ]
+  },
+  "vfx": {
+    "scope": "shot",
+    "mandatory": [],
+    "scene_dependent": [
+      "fire",
+      "smoke",
+      "ripples",
+      "waves",
+      "reflections",
+      "splashes",
+      "rain",
+      "dust",
+      "sparks",
+      "lightning",
+      "magic",
+      "trails",
+      "impact"
+    ]
+  },
+  "atmosphere": {
+    "scope": "shot",
+    "mandatory": [],
+    "scene_dependent": [
+      "volumetric_lighting",
+      "god_rays",
+      "fog",
+      "aerial_perspective",
+      "scattering",
+      "absorption",
+      "clouds",
+      "underwater"
+    ]
+  },
+  "camera": {
+    "scope": "shot",
+    "mandatory": [
+      "composition",
+      "framing",
+      "angle",
+      "continuity",
+      "motivation"
+    ],
+    "scene_dependent": [
+      "movement",
+      "focal_length",
+      "depth_of_field",
+      "focus_pull",
+      "parallax"
+    ]
+  },
+  "anime": {
+    "scope": "part",
+    "mandatory": [
+      "style_consistency"
+    ],
+    "style_dependent": [
+      "cel_shading",
+      "line_art",
+      "line_weight",
+      "key_poses",
+      "in_betweens",
+      "holds",
+      "smears",
+      "impact_frames",
+      "speed_lines",
+      "perspective",
+      "expression_exaggeration"
+    ]
+  },
+  "render": {
+    "scope": "shot",
+    "mandatory": [
+      "antialiasing",
+      "noise",
+      "exposure",
+      "temporal_stability",
+      "encoding"
+    ],
+    "scene_dependent": [
+      "compositing",
+      "grading",
+      "bloom",
+      "motion_blur",
+      "denoising"
+    ]
+  },
+  "story": {
+    "scope": "film",
+    "mandatory": [
+      "pacing",
+      "narrative_continuity",
+      "emotional_impact"
+    ],
+    "scene_dependent": [
+      "screenplay",
+      "dialogue",
+      "voice_acting",
+      "sfx",
+      "foley",
+      "ambience",
+      "score",
+      "mixing",
+      "synchronization"
+    ]
+  }
+}

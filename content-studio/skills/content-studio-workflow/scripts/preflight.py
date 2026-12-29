@@ -21,6 +21,7 @@ from fractions import Fraction
 from pathlib import Path
 
 PLAN_DIR = Path(".content-studio/preflight")
+AUTHORED = runpy.run_path(str(Path(__file__).with_name("authored_gate.py")))
 # Resolve beside this script even when a caller imports it by absolute file path.
 HDR_POLICY = runpy.run_path(str(Path(__file__).with_name("hdr_policy.py")))
 
@@ -646,6 +647,7 @@ def approved(draft: Path, *, check_media: bool = True) -> tuple[dict, dict, dict
         raise ValueError("Preflight checklist does not match the approved plan")
     if check_media:
         HDR_POLICY["check"](draft, plan)
+    AUTHORED["scope"](draft, plan)
     return plan, approval, checklist
 
 
@@ -675,6 +677,9 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("review")
     approve = sub.add_parser("approve")
     approve.add_argument("--note", required=True, help="record the user's explicit review decision")
+    sub.add_parser("rubric", help="Expand the authored inventory into every required observation")
+    repair = sub.add_parser("repair", help="Execute a bounded, approved animation repair")
+    repair.add_argument("--stage", required=True, choices=("proof", "master"))
     update = sub.add_parser("set")
     update.add_argument("--id", required=True)
     update.add_argument("--status", required=True, choices=("done", "not_applicable"))
@@ -712,6 +717,12 @@ def main(argv: list[str] | None = None) -> int:
                 "published_video_insights": published_video_insights(draft),
                 "steps": default_steps(args.kind, args.stage),
                 "notes": "Edit routes, steps, estimates and review criteria before asking for approval."}
+        if args.kind == "remotion":
+            # Fill these fields during storyboarding, before exact-plan approval.
+            plan["authored_review"] = {
+                "inventory": {},
+                "proof": {"step": "S06", "render": "", "ledger": "proof-ledger.json"},
+                "master": {"step": "S09", "render": "", "ledger": "master-ledger.json"}}
         if args.shorts:
             if plan["stage"] == "source-prep":
                 raise ValueError("Use --stage edited-render for Shorts production")
@@ -734,9 +745,25 @@ def main(argv: list[str] | None = None) -> int:
         write_json(plan_file, plan)
         print("Refreshed HDR sources. Review any revised plan before approval.")
         return 0
+    if args.command == "rubric":
+        plan = read_json(plan_file)
+        config = AUTHORED["scope"](draft, plan)
+        if not config:
+            raise ValueError("No authored inventory")
+        inv = config["inventory"]
+        evaluator = AUTHORED["engine"]()
+        required = {"plan_sha256": plan_hash(plan_file),
+                    "axes": evaluator.checklist(inv),
+                    "structure": evaluator.structure(inv, {}, 0)["missing"],
+                    "inventory": inv}
+        target = plan_file.parent / "required-observations.json"
+        write_json(target, required)
+        print(f"{len(required['axes'])} axes, {len(required['structure'])} structural checks: {target}")
+        return 0
     if args.command == "review":
         plan = read_json(plan_file)
         validate_plan(plan)
+        AUTHORED["scope"](draft, plan)
         print(json.dumps(plan, indent=2, ensure_ascii=False))
         print("Await explicit human review before approve; plan edits invalidate prior approval.")
         return 0
@@ -744,6 +771,7 @@ def main(argv: list[str] | None = None) -> int:
         plan = read_json(plan_file)
         validate_plan(plan)
         HDR_POLICY["check"](draft, plan)
+        AUTHORED["scope"](draft, plan)
         note = args.note.strip()
         if not note:
             raise ValueError("Human review note is required")
@@ -755,6 +783,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Approved {digest}; checklist reset to {len(plan['steps'])} pending steps")
         return 0
     plan, _, checklist = approved(draft, check_media=args.command == "verify" and args.phase == "start")
+    if args.command == "repair":
+        print(AUTHORED["repair"](draft, plan, checklist["plan_sha256"], args.stage, write_json))
+        return 0
     if args.command == "set":
         step = next((step for step in plan["steps"] if step["id"] == args.id), None)
         item = next((item for item in checklist["items"] if item["id"] == args.id), None)
@@ -765,6 +796,10 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError("Done needs at least one evidence path or review note")
         if args.status == "not_applicable" and (step.get("required") or not args.reason.strip()):
             raise ValueError("Only optional steps may be not_applicable, with a reason")
+        # Human notes accompany the rubric. Replay the actual evidence before recording done.
+        stamps = AUTHORED["check"](draft, plan, write_json, args.id, checklist["plan_sha256"])
+        if stamps:
+            item["reviewed"] = stamps
         item.update({"status": args.status, "evidence": evidence, "reason": args.reason.strip(), "updated_at": timestamp()})
         write_json(checklist_file, checklist)
         print(f"{args.id}: {args.status}")
@@ -784,6 +819,7 @@ def main(argv: list[str] | None = None) -> int:
                                   (item.get("status") == "not_applicable" and not step.get("required") and item.get("reason")))]
             if incomplete:
                 raise ValueError("Preflight checklist incomplete: " + ", ".join(incomplete))
+            AUTHORED["verify"](draft, plan, checklist, write_json)
             HDR_POLICY["check"](draft, plan, complete=True)
         print(f"Preflight {args.phase} gate passed: {len(checklist['items'])} approved steps")
         return 0

@@ -6,6 +6,10 @@
 
 Blue shows today's production controls. Green, violet and amber describe the proposed extension. Arrows summarize responsibilities. In practice each stage sends evidence to review before a dependent stage consumes its result. The registry supplies read-only capability information during precheck and verifies the approved selection again before execution.
 
+## Implemented review gates on this branch
+
+The [authored review workflow](content-studio/skills/content-studio-workflow/references/authored-review.md) now expands the approved inventory and replays 15 rubric categories, structure and joint checks, existing critique scorers and temporal scans before completion. It accepts bounded project-specific repair commands and compares candidates without overwriting the baseline. The character-generation providers and general workflow services below remain proposals.
+
 ## Existing system
 
 The [skill map](content-studio/PROPOSED_FOLDER_STRUCTURE.md) defines discovery. The [router](content-studio/skills/content-studio/SKILL.md) selects canonical skills. Method catalogs such as [animation](content-studio/skills/content-studio-video/animation/methods.json) describe scripts, status and review guidance.

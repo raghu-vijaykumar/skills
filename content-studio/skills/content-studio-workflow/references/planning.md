@@ -1,5 +1,7 @@
 # Workflow precheck plan and benchmarks
 
+For every authored animation, including direct calls, use the [mandatory authored review](authored-review.md). Before approval, inventory each assembly, part, joint and movement and generate the rubric with preflight's `rubric` command. At proof and master, submit the raw evidence through the checklist. Every applicable rating must reach 4.5/5 independently. Resolve defects through bounded approved repairs or leave the review open. Never close a step with a summary note.
+
 ## HDR preservation
 
 After adding or replacing footage, run `python scripts/preflight.py --folder <draft> refresh-hdr` from the workflow skill. This resets the colour decision to the source default. Review the revised plan before approval.

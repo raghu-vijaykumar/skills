@@ -54,17 +54,22 @@ def cluster_candidates(rows, fps, max_gap_seconds=0.4):
 
 
 def scan(path, width=320, height=180, tile=20, threshold=5.0):
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     probe = subprocess.check_output([
         "ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
         "stream=r_frame_rate,width,height,nb_frames", "-of", "json", str(path)
-    ])
+    ], creationflags=flags)
     info = json.loads(probe)["streams"][0]
+    audio = subprocess.check_output([
+        "ffprobe", "-v", "error", "-select_streams", "a", "-show_entries",
+        "stream=index", "-of", "csv=p=0", str(path)
+    ], creationflags=flags)
     numerator, denominator = (int(x) for x in info["r_frame_rate"].split("/"))
     fps = numerator / denominator
     command = ["ffmpeg", "-nostdin", "-v", "error", "-i", str(path), "-map", "0:v:0",
                "-vf", f"scale={width}:{height}:flags=area,format=gray", "-f", "rawvideo",
                "-pix_fmt", "gray", "-"]
-    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    process = subprocess.Popen(command, creationflags=flags, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     frame_bytes = width * height
 
     def frame():
@@ -100,7 +105,7 @@ def scan(path, width=320, height=180, tile=20, threshold=5.0):
             process.wait()
     with path.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
-    return {"render_sha256": digest, "frames_decoded": count, "fps": fps,
+    return {"render_sha256": digest, "frames_decoded": count, "fps": fps, "audio_present": bool(audio.strip()),
             "analysis_size": [width, height], "threshold": threshold,
             "candidate_frames": len(candidates), "candidates": cluster_candidates(candidates, fps)}
 

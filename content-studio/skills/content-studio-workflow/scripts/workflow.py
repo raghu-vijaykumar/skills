@@ -2,7 +2,7 @@
 """Minimal durable DAG runner: resume, retries, stale-input invalidation, human gates."""
 import argparse, hashlib, json, os, subprocess, sys, time
 from pathlib import Path
-from preflight import approved
+from preflight import AUTHORED, approved, write_json
 
 def digest(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
@@ -61,6 +61,7 @@ def main():
             if any(d in invalid for d in s.get("depends_on",[])):invalid.add(s["id"])
         for n in invalid:state["steps"].pop(n,None)
         save(state_path,state)
+    config_review = AUTHORED["scope"](root, plan)
     for step in steps:
         name=step["id"];deps=step.get("depends_on",[])
         if step.get("command"):
@@ -69,6 +70,13 @@ def main():
                     prior.get("status") == "not_applicable" and not plan["steps"][index].get("required") and bool(prior.get("reason")))
                 if not valid:
                     raise ValueError(f"Complete approved plan step {prior['id']} before running {name}")
+            # A resumed job must not consume a stale proof before the final gate runs.
+            if config_review:
+                for stage in ("master", "proof"):
+                    review_step = config_review[stage]["step"]
+                    if plan_order[review_step] < plan_order[step["plan_step"]]:
+                        AUTHORED["verify"](root, plan, checklist, write_json, review_step)
+                        break
         if any(d not in names for d in deps):raise ValueError("unknown dependency for "+name)
         if any(state["steps"].get(d,{}).get("status")!="done" for d in deps):
             print("WAIT dependencies:",name);save(state_path,state);return
@@ -109,5 +117,7 @@ def main():
             save(state_path,state);raise SystemExit("FAILED "+name)
         state["steps"][name]={"status":"done","fingerprint":fingerprint}
         save(state_path,state);print("DONE",name)
+    # Recheck even if every DAG node was a cache hit.
+    AUTHORED["verify"](root, plan, checklist, write_json)
     print("Workflow complete; publishing remains a separate human-authorized action.")
 if __name__=="__main__":main()

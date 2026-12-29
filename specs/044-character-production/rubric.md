@@ -1,5 +1,7 @@
 # Evaluation and autonomous repair
 
+See the [runtime review gates](../../content-studio/skills/content-studio-workflow/references/authored-review.md) and [15-category catalogue](../../content-studio/skills/content-studio-video/review/critique/references/authored-axes.json). The pilot metrics below that require rig geometry or labeled input still need their own providers.
+
 These are proposed pilot targets, subject to creator calibration. Each listed check is independent. The stage result is the lowest applicable result. A hard failure cannot be averaged away.
 
 ## Common rules
