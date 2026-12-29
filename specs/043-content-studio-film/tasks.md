@@ -2,6 +2,13 @@
 
 These tasks describe future work. The design grants no production approval.
 
+## Story and episode management
+
+- [ ] Create a story with a versioned style guide and ordered episode drafts. Support a standalone, an open episode count and a concluded series.
+- [ ] Test a five-episode run. Carry a scar from episode three through five, show the pre-injury look in a flashback and restore the scar afterward.
+- [ ] Change an early event and flag only affected later scenes. Verify that pinned masters survive and an intentional style change at episode four leaves episodes one through three intact.
+- [ ] Close that story and open a ten-episode story in the same channel. Verify independent art direction, voices and continuity, including when character names match. Reject missing references instead of borrowing the first story's assets.
+
 ## First milestone, story to shot list
 
 - [ ] Register the canonical film skill and route original fiction from Content Studio. Test discovery in a clean install.

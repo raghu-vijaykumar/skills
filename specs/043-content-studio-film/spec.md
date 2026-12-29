@@ -2,11 +2,22 @@
 
 Design proposal for original, locally produced animated fiction. The creator brings the story. The first creative direction to explore is Indian fantasy with anime-inspired staging and acting. Keep the audience open to adults. Leave the niche, region, language, runtime, release platform and choice of standalone or recurring stories open.
 
+## One visual identity per story
+
+A story can be a single film or a limited series. Five or ten episodes are examples. The ending determines the length, and the episode count can stay open while writing.
+
+- **At the start of a story**, compare treatments using one revealing moment. Save the chosen look in an illustrated style guide with reference frames, character proportions, line weight, palettes, background treatment, lighting, camera movement and animation timing. Keep the same guide available throughout the run.
+- **For each episode**, pick up the last episode's consequences. Track what changed, who knows it and which questions remain open. Give the episode its own dramatic turn. Reuse established designs without asking the creator to choose the look again.
+- **Within an episode**, a dream or flashback can have a different treatment. Record where it starts and ends so the next scene returns to the story's usual look.
+- **At the finale**, preserve the finished story and its references. Start the next story with a fresh creative brief. Reuse a prior design only when the creator selects it.
+
+For example, a five-part coastal mystery might use soft ink outlines, rain-washed colors and long, quiet reaction shots. The next ten-part adventure could use angular silhouettes, flat vermilion skies and rapid cuts. Both use the same production tools. Neither sets a house style.
+
 ## What the creator experiences
 
 1. **Tell the story in your own words.** A fragment, a scene or a finished screenplay works. Keep the original intact. Extract who wants what, what changes, the images or lines to preserve and what is still unknown. Mark invented connective material as a suggestion. If the ending is missing, leave it open unless invited to propose one.
 2. **Choose how it should feel.** Compare two treatments of the same decisive moment. Keep the event, characters and outcome fixed. Describe what viewers see, hear and infer. The creator can choose one, combine them or reject both.
-3. **Hear the film.** After production precheck and approval, listen to the whole performance with distinct voices, breaths, pauses and silence. Make the screenplay available on request. A quiet film can use a timed sound sketch. Never require an explanatory narrator.
+3. **Hear the film.** After production precheck and approval, listen to the whole episode performance with distinct voices, breaths, pauses and silence. Make the screenplay available on request. A quiet film can use a timed sound sketch. Never require an explanatory narrator.
 4. **Watch it cheaply first.** Review the cast and one difficult action in isolation, then watch the full rough film with approved audio. Check emotional clarity before polishing shots. Review a finished passage in context before scaling up.
 5. **Revise by scene.** A direction like "let her almost answer before she hides the ticket" should lead to a focused acting revision and a list of affected cuts. Keep the previous version playable. Watch the exact final film before accepting it.
 
@@ -37,6 +48,7 @@ Start with the quiet version. The interrupted counting and unfinished reply carr
 
 - A fragment without a genre or ending yields a useful treatment and explicit unknowns. No proposed plot change becomes part of the story without the creator's decision.
 - Two unrelated films can use the same production tools without carrying over a face, voice, lore, watermark or channel defaults. A sequel can explicitly import a selected version of a character.
+- Episode five can recall a promise from episode one and show the same character with a scar acquired in episode three. Earlier episodes keep their original appearance. A flashback to the day before the injury uses the earlier design.
 - A changed line invalidates affected performance and timing reviews. A changed costume reaches every shot using that version. A deliberate discontinuity needs a recorded reason.
 - A viewer can follow the key physical action with sound muted. With sound restored, the voice, reaction and payoff occur in the intended order. Technical checks alone cannot pass acting.
 - A machine that cannot render the chosen look returns measured limits and a reviewable alternative. Nothing publishes automatically.
