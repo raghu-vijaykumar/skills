@@ -9,6 +9,8 @@ Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for di
 
 # Content Studio
 
+When the creator invokes **Topic to Film**, read and follow the [saved production prompt](../../prompts/topic-to-film.md) with their idea as the brief. Use the same route for a topic-only request for a complete researched animated film. Resume the matching draft after each review.
+
 On Windows, keep background processing hidden. Apply this to every worker and nested tool launch, including draft-specific scripts, FFmpeg and FFprobe. See [background processes](../content-studio-workflow/SKILL.md#background-processes).
 
 Keep HDR footage in HDR throughout source preparation, editing, effects, previews and delivery. Check camera originals and the editing project even when a supplied export is SDR. Follow the [HDR workflow](../content-studio-workflow/references/planning.md#hdr-preservation) before selecting any video route.

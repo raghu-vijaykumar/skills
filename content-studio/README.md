@@ -1,5 +1,11 @@
 # Content Studio bundle
 
+For a researched animated film, use [Topic to Film](prompts/topic-to-film.md). Send one line and replace only the topic.
+
+> Run Content Studio's Topic to Film for “Vigyan Bhairava Tantra”.
+
+The prompt targets 12–15 minutes with at least 10 minutes of story. It includes research, listening approval, storyboard review, the complete voiced cut and a verified private master.
+
 For a repeatable, end-to-end Revise Labs channel run, use the [autonomous YouTube channel management goal prompt](prompts/revise-labs-autonomous-youtube-channel-management.md). It preserves the separate upload authorization and ties visual actions to narration cues. For a sourced STEM story in one continuous camera world, use the [cinematic documentary route](skills/content-studio-video/animation/cinematic-documentary/SKILL.md).
 
 For a Revise Labs 3D Short, use the [production checklist](prompts/revise-labs-3d-shorts.md) to link the draft plan to the narration, teaching, per-part 3D, and exact-master rubrics. Parallel drafts can share one dated channel analytics snapshot.

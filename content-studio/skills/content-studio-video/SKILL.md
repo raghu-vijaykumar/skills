@@ -11,6 +11,8 @@ Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for di
 Author one complete thought per natural take before assigning visual windows. Keep related sentences together across cuts. Give split cues the same contiguous `paragraph` ID. Start a new ID only for a completed topic. Never space sentences evenly over footage. Listen to the actual joins. Allow up to 0.9 s within a thought and at least 1 s between topics. Move cuts or revise the paragraph if it cannot fit at natural speed.
 # content-studio-video
 
+For **Topic to Film**, follow the [full production prompt](../../prompts/topic-to-film.md) from source research through a verified private animated master. The topic is the only required starting input.
+
 Every video route inherits [HDR preservation](../content-studio-workflow/references/planning.md#hdr-preservation). Recover source framing and timing from an SDR edit while using the original HDR picture. Keep grading, temporary picture assets, review clips and final exports in the original HDR transfer and precision. Stop before an incompatible effect or renderer.
 
 For creator-led vlogs, speak in first person from inside the visit. Use I for personal observations, we for shared experience and direct invitations to the viewer. Use the source conversation as evidence. Say what caught your eye or ask the actual question instead of reporting that you discussed it. Keep other people's opinions, offers and product claims attributed. Never invent a reaction or force a pronoun into every sentence. Review every line, including reused takes, in the original language. Apply a different perspective only on explicit direction.
