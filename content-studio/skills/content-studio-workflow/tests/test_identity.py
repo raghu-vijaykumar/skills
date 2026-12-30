@@ -29,7 +29,8 @@ def fixture(root, species="human"):
     ratings = {axis: dict(score=4.5, location="side panel", observation="reviewed "+axis, defect=False)
                for axis in identity.criteria(char, False)}
     preflight.write_json(root/"approval", dict(actor="human", decision="approved", note="fixture",
-        reviewer="fixture", sheet=identity.sheet(char), ratings=dict(side=ratings)))
+        identity="x", implementation=inc.version(), reviewer="fixture",
+        sheet=identity.sheet(char), ratings=dict(side=ratings)))
     char["approval"] = dict(decision="approved", reviewer="fixture", sheet=identity.sheet(char),
                             record="approval", sha256=inc.fingerprint(root/"approval"))
     rows = [dict(view, id=stage, stage=stage, shot="close", character="x", representation="2d",
@@ -59,6 +60,62 @@ def evidence(root, spec, stage):
 
 
 class IdentityTests(unittest.TestCase):
+    def test_design_drafts_resume_without_approval(self):
+        roster = self.spec["characters"]
+        def queue():
+            return identity.inspection_queue(roster, identity.references(self.spec, self.root))
+        approved = queue()
+        self.assertEqual(identity.resume_inspections(approved, {})["counts"]["approved"], approved["distinct"])
+        original = inc.parse((self.root / "approval").read_bytes())
+        del roster["x"]["approval"]
+        q = queue()
+        rev = q["decisions"]["x"]["revision"]
+        rows = original["ratings"]["side"]
+        draft = {rev: dict(actor="human", reviewer="fixture", revision=rev, ratings={"side": rows})}
+        done = identity.resume_inspections(q, draft)
+        self.assertEqual(done["pending"], {})
+        self.assertEqual(done["decisions_required"], ["x"])
+        self.assertFalse(identity.references(self.spec, self.root)["x"]["approved"])
+        del rows["eyes"]
+        rows["nose"]["score"] = 4.49
+        rows["hair"]["observation"] = rows["brows"]["observation"].upper()
+        rows["style"]["score"] = True
+        progress = identity.resume_inspections(q, draft)
+        self.assertEqual(progress["counts"]["verified"], q["distinct"] - 5)
+        self.assertEqual(progress["pending"][rev]["side"], dict(
+            eyes="open", nose="failed", hair="duplicate", brows="duplicate", style="open"))
+        draft[rev]["actor"] = "machine"
+        self.assertEqual(identity.resume_inspections(q, draft)["counts"]["verified"], 0)
+        draft[rev]["actor"] = "human"
+        roster["x"]["version"] = "changed"
+        stale = identity.resume_inspections(queue(), draft)
+        self.assertEqual(stale["ignored"], [rev])
+        self.assertEqual(stale["counts"]["verified"], 0)
+        rows["extra"] = rows["nose"]
+        self.assertEqual(identity.resume_inspections(q, draft)["ignored"], [rev])
+
+    def test_inline_decision_is_actor_and_version_bound(self):
+        import copy
+        data = self.spec["characters"]["x"]
+        file = self.root / "approval"
+        original = inc.parse(file.read_bytes())
+        identity.validate_receipt(self.root, "x", data)
+        with self.assertRaisesRegex(ValueError, "identity"):
+            identity.validate_receipt(self.root, "other", data)
+        with self.assertRaisesRegex(ValueError, "stale"):
+            identity.validate_receipt(self.root, "x", data, implementation="changed")
+        for key in ("identity", "implementation", "extra"):
+            receipt = copy.deepcopy(original)
+            if key == "extra":
+                receipt["ratings"]["side"]["old-eye"] = dict(score=1)
+            else:
+                del receipt[key]
+            preflight.write_json(file, receipt)
+            data["approval"]["sha256"] = inc.fingerprint(file)
+            state = identity.references(self.spec, self.root)["x"]
+            self.assertTrue(state["design_verified"])
+            self.assertFalse(state["approved"])
+
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -705,7 +762,8 @@ class IdentityTests(unittest.TestCase):
                        for k in identity.criteria(data,False)}
             ratings["eyes"]["score"]=score
             preflight.write_json(root/"approval",dict(actor=actor,decision="approved",note="fixture",
-                sheet=identity.sheet(data),reviewer="fixture",ratings=dict(side=ratings)))
+                identity="x", implementation=inc.version(), sheet=identity.sheet(data),
+                reviewer="fixture",ratings=dict(side=ratings)))
             data["approval"].update(sheet=identity.sheet(data),sha256=inc.fingerprint(root/"approval"))
             preflight.write_json(root/"references.json",dict(x=data))
             finish("I02")

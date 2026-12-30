@@ -500,10 +500,6 @@ def shared_ratings(root, name, char, decision, implementation, cache):
                 or record.get("revision") != revision):
             raise ValueError(f"{name}: wrong reviewer, drawing or evaluation revision")
         ratings = record["ratings"]
-        required = set(design_checks(char))
-        if (not isinstance(ratings, dict) or any(not isinstance(v, dict) or not v for v in ratings.values())
-                or {(panel, axis) for panel in ratings for axis in ratings[panel]} != required):
-            raise ValueError(f"{name}: incomplete or unexpected drawing judgments")
         validate_ratings(name, char, ratings)
         cache[token] = ratings
     return cache[token]
@@ -526,23 +522,79 @@ def validate_receipt(root, name, row, *, implementation=None, inspections=None):
         shared_ratings(root, name, row, decision, implementation or inc.version(),
                        {} if inspections is None else inspections)
         return
+    # The sheet digest survives a verified folder handoff. It does not bind
+    # a roster key or validator build, so pin both in inline decisions too.
+    if decision.get("identity") != name or decision.get("implementation") != (implementation or inc.version()):
+        raise ValueError(f"{name}: unbound identity or stale inspection implementation")
     validate_ratings(name, row, decision.get("ratings", {}))
 
 
+def rating_states(criteria, ratings):
+    """Evaluate each panel independently, including both sides of a copied observation."""
+    notes, states = {}, {}
+    for axis in criteria:
+        row = ratings.get(axis)
+        states[axis] = "open"
+        if not isinstance(row, dict) or not inc.text(row.get("observation")):
+            continue
+        key = " ".join(row["observation"].casefold().split())
+        if key in notes:
+            states[axis] = states[notes[key]] = "duplicate"
+            continue
+        notes[key] = axis
+        score = row.get("score")
+        if (type(score) in (int, float) and 0 <= score <= 5 and inc.text(row.get("location"))
+                and type(row.get("defect")) is bool):
+            states[axis] = "verified" if score >= 4.5 and not row["defect"] else "failed"
+    return states
+
+
+def resume_inspections(queue, drafts):
+    """Drafts reduce human rework only. They never authorize a production transition."""
+    if not isinstance(drafts, dict):
+        raise ValueError("Expected a map of drawing revisions to review drafts")
+    pending, invalid = {}, sorted(set(drafts) - set(queue["drawings"]))
+    counts = dict(verified=0, failed=0, open=0, duplicate=0, approved=0)
+    for revision, drawing in queue["drawings"].items():
+        panels = drawing["panels"]
+        if all(queue["decisions"][name]["approved"] for name in drawing["identities"]):
+            counts["approved"] += sum(len(panel["criteria"]) for panel in panels.values())
+            continue
+        ratings = {}
+        if revision in drafts:
+            record = drafts[revision]
+            if (isinstance(record, dict) and record.get("actor") == "human"
+                    and inc.text(record.get("reviewer")) and record.get("revision") == revision
+                    and isinstance(record.get("ratings"), dict)):
+                ratings = record["ratings"]
+                if any(panel not in panels or not isinstance(rows, dict)
+                       or set(rows) - panels[panel]["criteria"].keys() for panel, rows in ratings.items()):
+                    invalid.append(revision)
+                    ratings = {}
+            else:
+                invalid.append(revision)
+        for panel, spec in panels.items():
+            states = rating_states(spec["criteria"], ratings.get(panel, {}))
+            for axis, status in states.items():
+                counts[status] += 1
+                if status != "verified":
+                    pending.setdefault(revision, {}).setdefault(panel, {})[axis] = status
+    return dict(counts=counts, pending=pending, ignored=invalid, draft_digest=inc.digest(drafts),
+                decisions_required=[name for name, decision in queue["decisions"].items()
+                                    if not decision["approved"]])
+
+
 def validate_ratings(name, row, ratings):
-    seen = set()
-    for view, axis in design_checks(row):
-        rating = ratings.get(view, {}).get(axis, {})
-        score = rating.get("score")
-        if (type(score) not in (int, float) or not 4.5 <= score <= 5
-                or rating.get("defect") is not False or not inc.text(rating.get("location"))
-                or not inc.text(rating.get("observation"))):
-            raise ValueError(f"{name}/{view}/{axis}: incomplete or below 4.5")
-        # A panel can serve several questions. One copied opinion cannot.
-        note = (view, " ".join(rating["observation"].casefold().split()))
-        if note in seen:
-            raise ValueError(f"{name}/{view}/{axis}: blanket judgment")
-        seen.add(note)
+    # Reject contradictory extras in either kind of receipt.
+    if (not isinstance(ratings, dict) or any(not isinstance(v, dict) or not v for v in ratings.values())
+            or {(panel, axis) for panel in ratings for axis in ratings[panel]} != set(design_checks(row))):
+        raise ValueError(f"{name}: incomplete or unexpected drawing judgments")
+    for view, panel in ratings.items():
+        for axis, state in rating_states(panel, panel).items():
+            if state == "duplicate":
+                raise ValueError(f"{name}/{view}/{axis}: blanket judgment")
+            if state != "verified":
+                raise ValueError(f"{name}/{view}/{axis}: incomplete or below 4.5")
 
 
 def references(spec, root):
@@ -930,7 +982,9 @@ def main():
         if not roster:
             cli.error("Provide the design roster")
         identities = references(dict(characters=roster), args.root)
-        report = dict(stage="design", identities=identities, inspection=inspection_queue(roster, identities),
+        queue = inspection_queue(roster, identities)
+        report = dict(stage="design", identities=identities, inspection=queue,
+                      resume=resume_inspections(queue, load(args.evidence)),
                       ready=all(result["approved"] for result in identities.values()))
     else:
         report = check(args.root, load(args.spec), load(args.evidence), args.stage,
