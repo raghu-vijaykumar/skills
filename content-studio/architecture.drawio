@@ -47,7 +47,7 @@
         <mxCell id="titlec" value="03    MOTION     /     Inspect only affected views, contacts and ranges" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=none;fontColor=#49347B;fontFamily=Helvetica;fontSize=15;fontStyle=1;align=left;spacingLeft=4;" vertex="1" parent="1">
           <mxGeometry x="36" y="420" width="1065" height="31" as="geometry" />
         </mxCell>
-        <mxCell id="c0" value="S02R   Rig tests&#10;Deformation and joints" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=#EAE3FC;fontColor=#49347B;fontFamily=Helvetica;fontSize=17;fontStyle=1;align=center;spacingLeft=4;" vertex="1" parent="1">
+        <mxCell id="c0" value="S02R   Gated rig tests&#10;Bind · deform · verify" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=#EAE3FC;fontColor=#49347B;fontFamily=Helvetica;fontSize=17;fontStyle=1;align=center;spacingLeft=4;" vertex="1" parent="1">
           <mxGeometry x="40" y="462" width="320" height="82" as="geometry" />
         </mxCell>
         <mxCell id="c1" value="S02B   Blocking&#10;Acting, support and staging" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=#EAE3FC;fontColor=#49347B;fontFamily=Helvetica;fontSize=17;fontStyle=1;align=center;spacingLeft=4;" vertex="1" parent="1">

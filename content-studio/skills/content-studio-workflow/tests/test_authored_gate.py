@@ -182,6 +182,83 @@ class Authored(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Duplicate"):
             run()
 
+    def test_fk_candidate_replays_model_before_and_after_build(self):
+        import os
+        import subprocess
+        from test_identity import fixture
+        scripts = Path(__file__).resolve().parents[2]/"content-studio-video/animation/blender/scripts"
+        sys.path.insert(0, str(scripts))
+        self.addCleanup(sys.path.remove, str(scripts))
+        import bind_humanoid as fk
+        blender = os.environ.get("BLENDER_EXE")
+        model = self.root/"actor.blend"
+        if blender:
+            # Exercise the installed builder on neutral geometry. All review
+            # records below are test fixtures, never real cast approvals.
+            code = f"""import bpy,json,sys
+sys.path.insert(0,{str(scripts)!r})
+from humanoid import Humanoid
+bpy.ops.wm.read_factory_settings(use_empty=True)
+body=Humanoid(bpy.data.materials.new('fixture')).build()
+bpy.context.scene['anchor_map']=json.dumps(body.anchors)
+bpy.ops.wm.save_as_mainfile(filepath={str(model)!r})"""
+            p = subprocess.run([blender, "-b", "--factory-startup", "--disable-autoexec",
+                                "--python-exit-code", "1", "--python-expr", code],
+                               capture_output=True, cwd=self.root, timeout=90,
+                               env=dict(os.environ, BLENDER_USER_RESOURCES=str(self.root)),
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            self.assertEqual(p.returncode, 0, (p.stdout+p.stderr)[-500:])
+        else:
+            model.write_bytes(b"stand-in for host gate checks")
+        cast = self.inv["cast"] = fixture(self.root)
+        for row in cast["instances"]:
+            row["representation"] = "3d"
+            if row["stage"] == "asset":
+                row["model_sources"] = {model.name: fk.digest(model)}
+        self.plan_gates(cast)
+        rig = next(s for s in self.plan["steps"] if s["id"]=="S02R")
+        output = self.root/"rig.blend"
+        rig["fk_candidates"] = dict(x=dict(source=model.name, output=output.name))
+        preflight.write_json(self.plan_file, self.plan)
+        with patch.dict(preflight.HDR_POLICY, {"check": lambda *a, **kw: None}):
+            self.call("approve", "--note", "fixture")
+            self.review_board()
+            self.finish_through("S02A")
+            with patch.object(fk, "_build") as worker:
+                with self.assertRaises(ValueError):
+                    fk.build(self.root, "x", blender)
+                worker.assert_not_called()
+            self.call("set", "--id", "S02A", "--status", "done", "--evidence", "checked")
+            self.assertTrue(fk.build(self.root,"x",blender,True)["eligible"])
+            answer = self.root/"S02A-character.json"
+            valid = answer.read_bytes()
+            wrong = preflight.read_json(answer)
+            wrong["instances"]["asset"]["ratings"]["accessories"]["score"] = 4.49
+            preflight.write_json(answer, wrong)
+            with patch.object(fk, "_build") as worker:
+                with self.assertRaisesRegex(ValueError,"Identity evidence"):
+                    fk.build(self.root,"x",blender)
+                worker.assert_not_called()
+            answer.write_bytes(valid)
+            original = model.read_bytes()
+            def change_source(exe, source, target, pin):
+                target.write_bytes(b"stale")
+                source.write_bytes(b"changed")
+            with patch.object(fk, "_build", side_effect=change_source) as worker:
+                with self.assertRaises(ValueError):
+                    fk.build(self.root,"x",blender)
+                with self.assertRaises(ValueError):
+                    fk.build(self.root,"x",blender)
+                self.assertEqual(worker.call_count,1)
+                self.assertFalse(output.exists())
+            model.write_bytes(original)
+            if blender:
+                report = fk.build(self.root,"x",blender)
+                self.assertEqual(report["model"], fk.digest(output))
+                self.assertEqual(model.read_bytes(), original)
+                with self.assertRaisesRegex(ValueError,"previous revision"):
+                    fk.build(self.root,"x",blender)
+
     def test_early_identity_and_render_dispatch(self):
         from render_guard import dispatch, windows
         from test_identity import fixture

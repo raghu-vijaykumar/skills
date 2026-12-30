@@ -384,4 +384,17 @@ blender -b --factory-startup --disable-autoexec --python-exit-code 1 --python "$
 
 The probe builds a neutral test body in memory. Its 57 forward kinematics controls cover spine, neck, limbs, individual fingers and toes. The armature modifier uses dual quaternion deformation and smooth weight transitions. Each control bends independently by 0.23 radians. The report records peak mesh travel, signed displacement near the distal endpoint, weight normalization error and return-to-rest error. For each part with a parent socket, check surface overlap at its root bend. For each digit control, inspect a neighboring finger for accidental deformation.
 
-Peak and signed displacement must exceed 0.001 template units. Rest and sampled neighbor errors must stay below 0.00001 units and weight error below 0.000001. These fixture tolerances detect disconnected or reversed controls. They have no mapping to a production score. No character files are loaded or saved. Production still requires live model clearance, an integrated binding adapter, limits, IK, expressions, secondary rigs, corrective shapes and independent visual checks across action ranges.
+Peak and signed displacement must exceed 0.001 template units. Rest and sampled neighbor errors must stay below 0.00001 units and weight error below 0.000001. These fixture tolerances detect disconnected or reversed controls. They have no mapping to a production score. No character files are loaded or saved. Production still requires live model clearance, complete character binding, limits, IK, expressions, secondary rigs, corrective shapes and independent visual checks across action ranges.
+
+### Reviewed FK candidate
+
+Use `blender-fk-candidate` for one standalone Humanoid body at a time. Before plan approval, declare `"fk_candidates":{"actor":{"source":"models/body.blend","output":"models/body-fk-v1.blend"}}` on the S02R step. Use the real cast ID in place of `actor`. Include the same source path and SHA-256 in every corresponding asset instance's `model_sources`. Use representation `3d`. Keep the S02A view evidence separate from the editable file. Specify the exact command in the plan.
+
+```powershell
+python -B "$scripts/bind_humanoid.py" --folder "$draft" --character actor --blender "$blender" --inspect-only
+python -B "$scripts/bind_humanoid.py" --folder "$draft" --character actor --blender "$blender"
+```
+
+The host replays approval, storyboard and required predecessor checks, including individual identity scores and geometry. Inspection stops before launching Blender. A build binds a frozen copy in scoped temporary storage. The worker tests the controls, saves the source hash and individual measurements on `Controls.FK`, then reopens and probes the saved result. The host repeats clearance before publishing a fresh local candidate on the same volume. Stale, failed or interrupted builds cannot replace a prior revision. Use a new reviewed output path for the next candidate.
+
+Use local packed assets and the unchanged template part names, coordinates and anchor map. Existing armatures, actions, linked libraries, external image files, bound groups and modified body surfaces are unsupported. This method binds the 27 body parts only. Head, hair, fabric, secondary controls, facial performance, IK, joint limits, weight quality and corrective shapes still need separate work and S02R review. No action or render is authorized by the output.
