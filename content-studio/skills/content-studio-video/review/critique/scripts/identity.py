@@ -799,6 +799,48 @@ def compare_faces(roster, instances, candidates, local, issue):
     return dict(checked=checked, missing=missing, collisions=collisions)
 
 
+# The first comparison decides whether this design is worth refining. Keep
+# separate scores even when the evidence fits in one inspection packet.
+FOUNDATION = frozenset(("whole_likeness", "silhouette", "face_proportions",
+                        "body_proportions", "style", "head_contour", "head_connection"))
+
+
+def refinement_order(instances, graph, results, faces):
+    """Gate asset details across sibling views, localize later checks to one state."""
+    def scope(ident):
+        row = instances[ident]
+        return ("asset", row["character"]) if row["stage"] == "asset" else ("state", ident)
+
+    blockers = {}
+    for ident in faces["missing"]:
+        blockers.setdefault(scope(ident), []).append(ident + "/face_trace")
+    for cluster in faces["collisions"]:
+        for ident, decision in cluster["reviews"].items():
+            if decision["status"] != "reviewed":
+                blockers.setdefault(scope(ident), []).append(ident + "/shared_face")
+
+    foundation, details = [], []
+    for key, row in graph["requirements"].items():
+        ident, axis = key.split("/", 1)
+        if axis in FOUNDATION:
+            foundation.append(key)
+            if results[key]["status"] not in ("verified", "reused"):
+                blockers.setdefault(scope(ident), []).append(key)
+        else:
+            details.append(key)
+
+    # Keep evidence already recorded, including defects. Suppress scheduling
+    # and repair, never convert an unresolved detail into an exclusion.
+    held = {}
+    for key in details:
+        ident = key.split("/", 1)[0]
+        group = scope(ident)
+        if group in blockers:
+            held[key] = "/".join(group)
+    return dict(foundation=foundation, held=held,
+                blockers={"/".join(group): keys for group, keys in blockers.items()})
+
+
 def check(root, spec, evidence, stage, output=None, previous=None):
     inventory(spec)
     root = Path(root).resolve()
@@ -1056,7 +1098,9 @@ def check(root, spec, evidence, stage, output=None, previous=None):
             reusable.pop(key)
     report = inc.evaluate(root, graph, observations, dict(results=reusable))
     raw = {k: v for k, v in raw.items() if k in observations or report["results"][k]["status"] == "reused"}
-    packets, routes = grouped.schedule(graph, report)
+    order = refinement_order(by_id, graph, report["results"], faces)
+    report["refinement"] = order
+    packets, routes = grouped.schedule(graph, report, held=order["held"])
     deferred = {row["id"]: row["defer"] for row in spec["instances"] if stage == "asset" and row.get("defer")}
     # A reviewed intentional match cannot raise the weakest score.
     for cluster in faces["collisions"]:

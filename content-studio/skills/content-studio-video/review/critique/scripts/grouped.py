@@ -19,7 +19,7 @@ Judge each criterion separately. Do not average, fill gaps from other ratings,
 copy a blanket observation, infer motion from a still or give an overall grade."""
 
 
-def schedule(spec, report, limit=8):
+def schedule(spec, report, limit=8, *, held=()):
     """Group only after resolving scope, exclusions and valid evidence."""
     if type(limit) is not int or not 1 <= limit <= 16:
         raise ValueError("Use groups of 1 to 16")
@@ -29,6 +29,9 @@ def schedule(spec, report, limit=8):
     seen = set()
     for key, result in report["results"].items():
         if result["status"] != "open":
+            continue
+        if key in held:
+            routes["waiting_for_likeness"].append(key)
             continue
         token = result.get("token")
         if not token:

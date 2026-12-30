@@ -158,6 +158,7 @@ def collect_ratings(root, settings, packets, path, supplied, write, *, cast=Fals
             for index in range(0, len(remaining), width):
                 checks = remaining[index:index+width]
                 queue.append(dict(packet, attempt=attempt, checks=checks, request=inc.digest([attempt, checks])))
+    return len(history) - before
 
 
 def validate_adapter(settings):
@@ -349,6 +350,15 @@ def attempt_step(root, config, name, baseline, write, plan_hash):
         if baseline["results"].get(target, {}).get("status") != "failing":
             continue
         route = "identity" if "cast" in config else "evaluation"
+        # Never claim, spend a retry on or resume detail work on a rejected design.
+        if route == "identity":
+            if (root / ".content-studio/preflight/render-hold.json").exists():
+                raise ValueError("Render blocked: active hold forbids new repair jobs")
+            order = baseline.get("refinement")
+            if not isinstance(order, dict) or not isinstance(order.get("held"), dict):
+                raise ValueError("Recheck identity before scheduling a repair")
+            if target in order["held"]:
+                continue
         authorize_repair(root, plan_hash, name, index, item, route)
         journal = local(directory, f"{name}-evidence-{index}.json")
         if journal.exists():
@@ -397,8 +407,18 @@ def character_step(root, step, write, prior=None, plan_hash=None):
     previous = module.inc.parse(local(root, settings["previous"]).read_bytes()) if settings.get("previous") else {}
     result = module.check(root, settings["cast"], observations, stage, output, previous)
     if plan_hash and settings.get("adapter") and result["packets"]:
-        collect_ratings(root, settings, result["packets"], file, observations, write, cast=True)
-        result = module.check(root, settings["cast"], observations, stage, output, previous)
+        # A successful foundation pass can unlock a second packet wave. Both
+        # waves and any smaller retries share the original per-run call cap.
+        remaining = settings["adapter"]["max_calls"]
+        for _ in range(2):
+            if not remaining or not result["packets"]:
+                break
+            before = result["refinement"]["held"]
+            bounded = dict(settings, adapter=dict(settings["adapter"], max_calls=remaining))
+            remaining -= collect_ratings(root, bounded, result["packets"], file, observations, write, cast=True)
+            result = module.check(root, settings["cast"], observations, stage, output, previous)
+            if not before.keys() - result["refinement"]["held"].keys():
+                break
     out = local(root, ".content-studio/preflight/reviews") / (step["id"] + "-identity.json")
     write(local(root, str(out.relative_to(root))), result)
     if not result["ready"]:

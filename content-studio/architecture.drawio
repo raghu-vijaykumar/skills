@@ -35,7 +35,7 @@
         <mxCell id="b0" value="S02V   Performance&#10;Listen and lock timing" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=#CDEFE7;fontColor=#09574C;fontFamily=Helvetica;fontSize=17;fontStyle=1;align=center;spacingLeft=4;" vertex="1" parent="1">
           <mxGeometry x="40" y="287" width="320" height="82" as="geometry" />
         </mxCell>
-        <mxCell id="b1" value="S02A   First likeness test&#10;Compare faces across cast" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=#CDEFE7;fontColor=#09574C;fontFamily=Helvetica;fontSize=17;fontStyle=1;align=center;spacingLeft=4;" vertex="1" parent="1">
+        <mxCell id="b1" value="S02A   First likeness test&#10;Whole likeness before detail" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=#CDEFE7;fontColor=#09574C;fontFamily=Helvetica;fontSize=17;fontStyle=1;align=center;spacingLeft=4;" vertex="1" parent="1">
           <mxGeometry x="410" y="287" width="320" height="82" as="geometry" />
         </mxCell>
         <mxCell id="b0b1" edge="1" parent="1" source="b0" target="b1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#516783;">

@@ -60,6 +60,77 @@ def evidence(root, spec, stage):
 
 
 class IdentityTests(unittest.TestCase):
+    def test_design_failure_holds_sibling_views_only(self):
+        instances = {key: dict(stage=stage, character=actor) for key, stage, actor in (
+            ("front","asset","a"), ("side","asset","a"), ("neighbor","asset","b"),
+            ("walk","shot","a"), ("run","shot","a"))}
+        graph = dict(requirements={ident+"/"+axis: {} for ident in instances
+                                   for axis in ("whole_likeness", "silhouette", "brows")})
+        results = {key: dict(status="reused") for key in graph["requirements"]}
+        results["front/silhouette"]["status"] = "open"
+        results["walk/whole_likeness"]["status"] = "failing"
+        order = identity.refinement_order(instances, graph, results, dict(missing=[], collisions=[]))
+        self.assertEqual(set(order["held"]), {"front/brows", "side/brows", "walk/brows"})
+        self.assertEqual(order["blockers"]["asset/a"], ["front/silhouette"])
+
+    def test_wrong_design_holds_detail_work_and_does_not_spend_repair(self):
+        from unittest.mock import patch
+        ratings = self.data["instances"]["asset"]["ratings"]
+        ratings["brows"].update(score=3, defect=True, correction="raise brow")
+        for change in (dict(score=4.49), dict(defect=True), dict(token="stale")):
+            with patch.dict(ratings["whole_likeness"], change):
+                report = self.check()
+                group = report["refinement"]["held"]["asset/brows"]
+                self.assertIn("asset/whole_likeness", report["refinement"]["blockers"][group])
+                self.assertNotIn("asset/whole_likeness", report["refinement"]["held"])
+                self.assertEqual(report["results"]["asset/brows"]["status"], "failing")
+                gate = preflight.AUTHORED["attempt_step"]
+                with patch.dict(gate.__globals__, authorize_repair=lambda *_: self.fail("dispatched")):
+                    with self.assertRaisesRegex(ValueError, "Baseline retained"):
+                        gate(self.root, dict(cast=self.spec, repairs=[dict(target="asset/brows")]),
+                             "S02A-identity", report, preflight.write_json, "fixture")
+                self.assertFalse(list(self.root.rglob("*-evidence-*.json")))
+        report.pop("refinement")
+        with self.assertRaisesRegex(ValueError, "Recheck identity"):
+            gate(self.root, dict(cast=self.spec, repairs=[dict(target="asset/brows")]),
+                 "S02A-identity", report, preflight.write_json, "fixture")
+        ratings["whole_likeness"]["score"] = 4.5
+        self.assertNotIn("asset/brows", self.check()["refinement"]["held"])
+        del ratings["silhouette"]
+        self.assertIn("asset/brows", self.check()["refinement"]["held"])
+
+    def test_foundation_then_details_share_adapter_budget_and_resume(self):
+        actor = self.spec["characters"]["x"]
+        for axis in ("whole_likeness", "eyes", "brows"):
+            actor["calibration"][axis].pop("route")
+        record = inc.parse((self.root/"approval").read_bytes())
+        record["sheet"] = identity.sheet(actor)
+        preflight.write_json(self.root/"approval", record)
+        actor["approval"].update(sheet=record["sheet"], sha256=inc.fingerprint(self.root/"approval"))
+        data = evidence(self.root, self.spec, "asset")
+        for axis in ("whole_likeness", "eyes", "brows"):
+            del data["instances"]["asset"]["ratings"][axis]
+        command = [sys.executable, "-c", """import json,sys
+p=json.load(sys.stdin)
+print(json.dumps([dict(key=c['key'],token=c['token'],location=p['context']['location'],
+ observation='Fixture compares the '+c['criterion'],score=4.5,defect=False,status='rated')
+ for c in p['checks']]))"""]
+        for limit in (1, 2):
+            path = self.root/f"ratings{limit}.json"
+            preflight.write_json(path, data)
+            step = dict(id="S02A", identity=dict(evidence=path.name, output="asset", stage="asset",
+                cast=self.spec, adapter=dict(command=command, timeout=10, retries=0, max_calls=limit)))
+            def run():
+                return preflight.AUTHORED["character_step"](self.root, step, preflight.write_json, plan_hash="fixture")
+            if limit == 1:
+                with self.assertRaisesRegex(ValueError, "Identity evidence incomplete"):
+                    run()
+            self.assertTrue(run())
+            log = inc.parse(path.with_name(path.name+".calls.json").read_bytes())
+            self.assertEqual(len(log), 2)
+            self.assertEqual(log[0]["keys"], ["asset/whole_likeness"])
+            self.assertEqual(set(log[1]["keys"]), {"asset/eyes", "asset/brows"})
+
     def test_shared_geometry_needs_independent_current_reviews(self):
         import copy
         import math
@@ -97,6 +168,7 @@ class IdentityTests(unittest.TestCase):
         failed = run()
         self.assertFalse(failed["ready"])
         self.assertEqual(len(failed["face_comparison"]["collisions"]), 1)
+        self.assertIn("asset/shared_face", failed["refinement"]["blockers"]["asset/x"])
         token = failed["face_comparison"]["collisions"][0]["token"]
         for ident, row in data["instances"].items():
             row["shared_face_review"] = dict(instance=ident, actor="human", reviewer="fixture",
@@ -264,8 +336,22 @@ class IdentityTests(unittest.TestCase):
         char["approval"].update(sheet=receipt["sheet"], sha256=inc.fingerprint(file))
         self.data = evidence(self.root, self.spec, "proof")
         previous = self.check()
+        ratings = self.data["instances"]["asset"]["ratings"]
         self.data["instances"]["asset"]["ratings"] = {}
-        packets = self.check()["packets"]
+        initial = self.check()
+        self.assertIn("asset/eyes", initial["routes"]["waiting_for_likeness"])
+        self.assertIn("asset/clothing", initial["routes"]["waiting_for_likeness"])
+        self.data["instances"]["asset"]["ratings"] = {
+            axis: rating for axis, rating in ratings.items() if axis in identity.FOUNDATION}
+        for packet in initial["packets"]:
+            if not packet["checks"][0]["key"].startswith("asset/"):
+                continue
+            answers, errors = ar.grouped.validate(packet, [
+                dict(ratings[row["criterion"]], status="rated", key=row["key"]) for row in packet["checks"]])
+            self.assertFalse(errors)
+            for key, rating in answers.items():
+                self.data["instances"]["asset"]["ratings"][key.split("/")[1]] = rating
+        packets = initial["packets"] + self.check()["packets"]
         paths = {check["key"]: {e["path"] for e in packet["evidence"]}
                  for packet in packets for check in packet["checks"]}
         self.assertEqual(paths["asset/eyes"], {"sheet", "asset"})
