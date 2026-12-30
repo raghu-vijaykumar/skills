@@ -899,8 +899,8 @@ def main(argv: list[str] | None = None) -> int:
         AUTHORED["scope"](draft, plan)
         # Reject ambiguous crops on new plans without rewriting earlier receipts.
         if plan.get("kind") == "design" and any(
-                d.get("framing") not in ("portrait", "full-body") for d in plan["designs"].values()):
-            raise ValueError("Declare portrait or full-body framing for each design")
+                d.get("framing") not in ("portrait", "full-body", "standalone-face") for d in plan["designs"].values()):
+            raise ValueError("Declare portrait, full-body or standalone-face framing for each design")
         note = args.note.strip()
         if not note:
             raise ValueError("Human review note is required")

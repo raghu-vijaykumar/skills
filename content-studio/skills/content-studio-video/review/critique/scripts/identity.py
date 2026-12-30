@@ -35,6 +35,14 @@ def criteria(character, moving):
     # A deliberately simplified flight silhouette still needs independent
     # wing, outline and motion checks. Poor visibility alone is not an exclusion.
     allowed = OPTIONAL.intersection(names)
+    # A standalone face motif has no torso by design. A cropped photograph
+    # or a partially occluded actor can never claim this exemption.
+    if character.get("framing") == "standalone-face":
+        if (kind != "humanoid" or character.get("role") != "abstract"
+                or not inc.text(character.get("design_basis")) or not character.get("design_sources")
+                or not {"body_proportions", "clothing"} <= set(omissions)):
+            raise ValueError("Require a source-bound abstract face design and explicit body omissions")
+        allowed.add("body_proportions")
     if kind == "bird":
         # Validate motion-only reasons without adding motion to a still.
         allowed.update({"plumage", "gait", "flight"})
@@ -170,8 +178,8 @@ ASSEMBLED = {"whole_likeness", "style", "accessories", "markings", "color"}
 
 def body_gaps(char):
     framing = char.get("framing")
-    if framing not in ("portrait", "full-body"):
-        raise ValueError("Declare sheet framing as portrait or full-body")
+    if framing not in ("portrait", "full-body", "standalone-face"):
+        raise ValueError("Declare sheet framing as portrait, full-body or standalone-face")
     bodies = char.get("body_references", {})
     if framing != "portrait":
         if bodies or any("body_reference" in r for r in char["references"].values()):

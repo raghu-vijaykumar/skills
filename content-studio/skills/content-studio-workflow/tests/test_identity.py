@@ -228,6 +228,31 @@ class IdentityTests(unittest.TestCase):
         self.assertEqual(result["results"]["shot/accessories"]["status"], "verified")
         self.assertEqual(result["measurements"]["shot/face_proportions"]["tolerance"], .05)
 
+    def test_standalone_face_needs_explicit_source_and_retains_features(self):
+        char = self.spec["characters"]["x"]
+        char.update(kind="humanoid", framing="standalone-face", design_basis="Golden line motif",
+                    omissions=dict(clothing="No costume in design", body_proportions="Face is entire subject"))
+        with self.assertRaises(ValueError):
+            identity.criteria(char, False)
+        char["role"] = "abstract"
+        with self.assertRaises(ValueError):
+            identity.criteria(char, False)
+        char["design_sources"] = dict(asset=inc.fingerprint(self.root/"asset"))
+        axes = identity.criteria(char, True)
+        for axis in ("silhouette", "eyes", "brows", "nose", "jaw_chin", "temporal_identity"):
+            self.assertIn(axis, axes)
+        self.assertNotIn("body_proportions", axes)
+        identity.validate_design(self.root, "x", char)
+        (self.root/"asset").write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "stale design source"):
+            identity.validate_design(self.root, "x", char)
+        char["omissions"]["eyes"] = "closed"
+        with self.assertRaises(ValueError):
+            identity.criteria(char, True)
+        char["framing"] = "portrait"
+        with self.assertRaises(ValueError):
+            identity.criteria(char, False)
+
     def test_cattle_and_temporal_checks(self):
         self.spec = fixture(self.root, "cattle")
         self.data = evidence(self.root, self.spec, "proof")
