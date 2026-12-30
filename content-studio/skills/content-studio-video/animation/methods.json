@@ -1,6 +1,7 @@
 {
   "schema_version": 1,
   "methods": [
+    {"id": "blender-fk-fixture", "script": "blender/scripts/humanoid_fk.py", "status": "supported", "review": "Engineering probe on an empty-scene synthetic body only. No character inputs or rig approval."},
     {"id": "blender-humanoid-audit", "script": "blender/scripts/audit_humanoid.py", "status": "supported", "review": "Neutral Humanoid base meshes and joint landmarks only. No rig or likeness decision."},
     {"id": "blender-portrait-audit", "script": "blender/scripts/audit_portrait.py", "status": "supported", "review": "Inspect isolated mesh connectivity and named features separately from likeness and rigging"},
     {"id": "blender-catalog", "script": "blender/scripts/catalog.py", "status": "supported", "review": "Check all 94 source IDs and truthful statuses"},

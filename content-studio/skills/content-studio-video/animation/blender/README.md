@@ -373,3 +373,15 @@ blender -b --factory-startup --disable-autoexec study.blend --python-exit-code 1
 The report checks the template's 27 body meshes for topology, 82 landmarks for bounding-box placement and segment collapse, and 26 sockets for surface intersections. The thumb uses CMC, MCP and IP landmarks. Missing pieces, unexpected names in reserved namespaces, modifiers and shape keys block this base-only diagnostic. Use a fresh output path. Check both the process status and report against the current model and evaluator hashes.
 
 Overlap is intentional for this separate-piece study. It cannot prove continuous skin, plausible anatomy, correct proportions, garment clearance or likeness. Inspect the assembly and each hand. Retain the approved design gate, then test deformation, weighting, contact and performance independently in the rig and action stages.
+
+### FK engineering probe
+
+Use `blender-fk-fixture` in a scoped temporary directory with absolute paths and no input scene.
+
+```powershell
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 --python "$scripts/humanoid_fk.py" -- "$run/fk.json"
+```
+
+The probe builds a neutral test body in memory. Its 57 forward kinematics controls cover spine, neck, limbs, individual fingers and toes. The armature modifier uses dual quaternion deformation and smooth weight transitions. Each control bends independently by 0.23 radians. The report records peak mesh travel, signed displacement near the distal endpoint, weight normalization error and return-to-rest error. For each part with a parent socket, check surface overlap at its root bend. For each digit control, inspect a neighboring finger for accidental deformation.
+
+Peak and signed displacement must exceed 0.001 template units. Rest and sampled neighbor errors must stay below 0.00001 units and weight error below 0.000001. These fixture tolerances detect disconnected or reversed controls. They have no mapping to a production score. No character files are loaded or saved. Production still requires live model clearance, an integrated binding adapter, limits, IK, expressions, secondary rigs, corrective shapes and independent visual checks across action ranges.
