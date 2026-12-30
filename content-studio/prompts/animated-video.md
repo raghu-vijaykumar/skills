@@ -15,7 +15,7 @@ Fill the brackets and change **No** to **Yes** for the options you want.
 ## Workflow in order
 
 1. **Precheck and research** — For analysis-only scope, deliver the requested script analysis and stop. For production, verify claims and outline the hook, teaching beats, and payoff. Show a plan with the compatible preset and renderer, inputs, exact commands, outputs, estimates, fallback, and acceptance criteria. **Human review · Plan** — Approve the plan before production.
-2. **Narration first** — Draft and fact-check narration internally, then record or generate the complete audio before animation. Score its hook, clarity, pacing, rehooks, and payoff; correct weak passages and listen through the full track at normal speed. **Human review · Narration audio** — Give me the full audio to listen to and use timecoded feedback for changes. I do not need to read a script. Lock the approved take and cue clock before visual authoring; any later voice change needs renewed listening review and visual retiming.
+2. **Illustrated story review** — Pair every spoken line with its scene’s draft image in [one storyboard PDF](../skills/content-studio-video/planning/styles/SKILL.md#illustrated-storyboard). Score the hook, plain language, examples, re-hooks and payoff. Review the PDF with me before recording. Rebuild it at the same path after each revision. **Human review · Narration audio** — Listen to the whole track at normal speed and give me the audio for listening approval. Lock the approved take and update the PDF with measured timings. Repeat listening review and retime visuals after any voice change.
 
    - **Narration** — Yes. [Recorded file | generated voice | consented clone], [language, tone, pronunciation]
    - **Music** — No. [Cleared track or mood]

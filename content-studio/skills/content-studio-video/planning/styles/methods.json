@@ -16,6 +16,8 @@
     {
       "id": "storyboard",
       "script": "scripts/storyboard.py",
+      "output": "storyboard.pdf",
+      "dependencies": ["Pillow", "PyMuPDF>=1.24"],
       "status": "supported",
       "review": "Inspect the exact output and compare it with the approved plan"
     }

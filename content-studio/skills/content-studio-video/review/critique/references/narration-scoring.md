@@ -32,6 +32,17 @@ Repeat after rewrites. A phrase match or a high chapter average cannot establish
 
 Apply this to **every narration draft and revision** before recording or synthesis and again on the exact master. The story form changes with the format: a vlog follows a real visit and the creator's experience; an explainer follows a question, evidence and answer. In both, each chapter must give the viewer a reason to continue and a payoff. The latest creator correction wins over older notes. Match each claim to the reviewed picture, creator context or a reliable cited source; a true venue fact must not be phrased as something the creator personally did. Preserve complete source actions that the narration promises to discuss.
 
+### First-time understanding in an illustrated storyboard
+
+Read each page once in sequence. Record the page, exact line, evidence, score and fix for each applicable check. Flag missing evidence as open. Use the stricter project threshold when specified. For authored animation require **4.5/5 for every applicable item**. Never let an average hide a weak beat.
+
+- **Clarity and language** — Can a newcomer restate the point in one sentence without a glossary? Explain a new term through a familiar action before relying on it. Ask a fresh listener to retell the idea before claiming listener comprehension.
+- **Example and scene fit** — Identify the picture detail that helps explain the idea and where the analogy stops. Distinguish a planned illustration from evidence of actual sync.
+- **Re-hook and progress** — At each turn, quote the next question or consequence. Identify the prior answer that earns it. Drop repeated questions that add nothing.
+- **Payoff** — Read the opening beside the last answer. Resolve the central promise before leaving a deeper question open. Mark interpretation and invention separately from a source claim.
+
+Keep the seven core axes below. After a change, rescore affected lines, linked scenes and the opening/ending pair. Update the same illustrated PDF. Performance and picture sync stay pending until heard and seen.
+
 ### One goal from hook to ending
 
 State the narration's goal in one sentence before writing. The hook establishes the actual subject and the question the story will answer. If the hook implies a question, write it out in the internal review. Give every beat a specific job in answering it. A beat can establish useful context, show progress, add evidence, or explain a consequence. The ending answers the same question and makes the promised takeaway clear.

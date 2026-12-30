@@ -177,6 +177,10 @@ def plan(data, selected="auto"):
               scene.get("blender_world") or scene.get("blender_genre") or
               scene.get("blender_era") or scene.get("blender_capability")):
             raise ValueError(f"Blender overrides require a cinematic-3d scene: {scene['id']}")
+        # Keep the exact paired review material through style selection.
+        for field in ("image", "title", "source", "narration", "silent_reason"):
+            if field in scene:
+                planned[field] = scene[field]
         output["scenes"].append(planned)
         if not available:
             warning = f"{renderer} executable not detected; scene {scene['id']} cannot be rendered by this planner"

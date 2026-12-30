@@ -469,7 +469,7 @@ def default_steps(kind: str, stage: str | None = None) -> list[dict]:
     # Keep this in new authored plans only. Approved checklists and manual edits keep their own order.
     return [
         {"id": "S01", "title": "Review sources and rights", "route": "Inspect source, channel rules, existing work and approvals", "estimated_time": "Estimate after intake", "output": "source and rights notes", "acceptance": "Source and usage constraints recorded", "required": True},
-        {"id": "S02", "title": "Approve story and visual treatment", "route": "Set teaching beats, framing, style, deliverables and human review points", "estimated_time": "Estimate after outline", "output": "approved brief or outline", "acceptance": "Creative direction agreed", "required": True},
+        {"id": "S02", "title": "Approve illustrated storyboard", "route": "Review exact narration with draft images and timing, rebuild the same PDF after any revision", "estimated_time": "Estimate after outline", "output": "storyboard.pdf", "acceptance": "Creator reviewed the current paired PDF and narration findings", "required": True},
         {"id": "S03", "title": "Build the complete first cut",
          "route": "Author all scenes on the approved audio clock. Check representative heroes and technical blockers. Log polish for later.",
          "estimated_time": "Estimate from scene and cue counts", "output": "editable full timeline and object inventory",
@@ -560,6 +560,54 @@ def verify_shorts(draft, plan, checklist, phase):
     return checked
 
 
+def storyboard_engine():
+    script = Path(__file__).resolve().parents[2] / "content-studio-video/planning/styles/scripts/storyboard_pdf.py"
+    return runpy.run_path(str(script))
+
+
+def storyboard_paths(draft, cfg):
+    paths = []
+    for key, extension in (("input", ".json"), ("pdf", ".pdf")):
+        value = Path(cfg[key])
+        path = (draft / value).resolve()
+        if value.is_absolute() or not path.is_relative_to(draft.resolve()) or path.suffix.lower() != extension:
+            raise ValueError(f"Invalid storyboard {key} path")
+        paths.append(path)
+    return paths
+
+
+def check_storyboard(draft, plan, checklist, step=None, evidence=(), reason=""):
+    # Preserve previously approved plans. New authored projects bind review to
+    # the script, linked images and the exact copy the creator read.
+    cfg = plan.get("storyboard_review")
+    if not cfg:
+        return
+    items = checklist["items"]
+    ids = [i["id"] for i in items]
+    index = ids.index(cfg["step"])
+    if step and ids.index(step) < index:
+        return
+    item = items[index]
+    source, pdf = storyboard_paths(draft, cfg)
+    if step == cfg["step"]:
+        if cfg["pdf"] not in evidence or not reason.strip():
+            raise ValueError("Supply the storyboard PDF path as evidence and the creator decision as --reason")
+    elif item["status"] != "done":
+        raise ValueError("Review the illustrated storyboard before continuing")
+    stamp = storyboard_engine()["stamp"](source, pdf)
+    if item.get("storyboard") != stamp:
+        if step != cfg["step"]:
+            raise ValueError("The storyboard changed. Review the current PDF again.")
+        # A replacement cannot inherit completion of downstream creative work.
+        for later in items[index + 1:]:
+            key = later["id"]
+            later.clear()
+            later.update(id=key, status="pending", evidence=[], reason="")
+        for key in ("before_render", "before_render_root"):
+            checklist.pop(key, None)
+        item["storyboard"] = stamp
+
+
 def validate_plan(plan: dict) -> None:
     if plan.get("schema_version") != 1 or plan.get("kind") not in {"edited", "remotion", "linkedin", "album"}:
         raise ValueError("Plan needs schema_version 1 and kind edited, remotion, linkedin or album")
@@ -624,6 +672,13 @@ def validate_plan(plan: dict) -> None:
                 raise ValueError(f"Step {step['id']} method {step['method_id']} capability is {state}; "
                                  "profile it or choose a supported fallback before plan approval")
         ids.add(step["id"])
+    if "storyboard_review" in plan:
+        cfg = plan["storyboard_review"]
+        if not isinstance(cfg, dict) or not all(isinstance(cfg.get(k), str) and cfg[k].strip()
+                                               for k in ("input", "pdf", "step")):
+            raise ValueError("Storyboard review needs input, pdf and step")
+        if not any(s["id"] == cfg["step"] and s.get("required") for s in plan["steps"]):
+            raise ValueError("Storyboard review needs a required step")
     required_review = ("Review exact album" if plan["kind"] == "album" else
                        "Review exact LinkedIn package" if plan.get("kind") == "linkedin" else
                        "Review source handoff" if plan.get("stage") == "source-prep" else "Review exact final render")
@@ -678,6 +733,7 @@ def main(argv: list[str] | None = None) -> int:
     approve = sub.add_parser("approve")
     approve.add_argument("--note", required=True, help="record the user's explicit review decision")
     sub.add_parser("rubric", help="Expand the authored inventory into every required observation")
+    sub.add_parser("storyboard", help="Refresh the draft's paired review PDF in place")
     repair = sub.add_parser("repair", help="Execute a bounded, approved animation repair")
     repair.add_argument("--stage", required=True, choices=("proof", "master"))
     update = sub.add_parser("set")
@@ -718,6 +774,7 @@ def main(argv: list[str] | None = None) -> int:
                 "steps": default_steps(args.kind, args.stage),
                 "notes": "Edit routes, steps, estimates and review criteria before asking for approval."}
         if args.kind == "remotion":
+            plan["storyboard_review"] = {"step": "S02", "input": "storyboard.json", "pdf": "storyboard.pdf"}
             # Fill these fields during storyboarding, before exact-plan approval.
             plan["authored_review"] = {
                 "inventory": {},
@@ -744,6 +801,14 @@ def main(argv: list[str] | None = None) -> int:
         validate_plan(plan)
         write_json(plan_file, plan)
         print("Refreshed HDR sources. Review any revised plan before approval.")
+        return 0
+    if args.command == "storyboard":
+        cfg = read_json(plan_file).get("storyboard_review")
+        if not cfg:
+            raise ValueError("Configure storyboard_review in the plan first")
+        source, pdf = storyboard_paths(draft, cfg)
+        storyboard_engine()["render"](source, pdf)
+        print(f"Review the current illustrated storyboard: {pdf}")
         return 0
     if args.command == "rubric":
         plan = read_json(plan_file)
@@ -784,6 +849,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     plan, _, checklist = approved(draft, check_media=args.command == "verify" and args.phase == "start")
     if args.command == "repair":
+        check_storyboard(draft, plan, checklist)
         print(AUTHORED["repair"](draft, plan, checklist["plan_sha256"], args.stage, write_json))
         return 0
     if args.command == "set":
@@ -797,6 +863,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.status == "not_applicable" and (step.get("required") or not args.reason.strip()):
             raise ValueError("Only optional steps may be not_applicable, with a reason")
         # Human notes accompany the rubric. Replay the actual evidence before recording done.
+        check_storyboard(draft, plan, checklist, args.id, evidence, args.reason)
         stamps = AUTHORED["check"](draft, plan, write_json, args.id, checklist["plan_sha256"])
         if stamps:
             item["reviewed"] = stamps
@@ -805,6 +872,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{args.id}: {args.status}")
         return 0
     if args.command == "verify":
+        if args.phase != "start":
+            check_storyboard(draft, plan, checklist)
         if args.phase == "before-render" and not shorts_plan(plan):
             raise ValueError("No Shorts declared in the approved plan")
         if args.phase != "start" and shorts_plan(plan):

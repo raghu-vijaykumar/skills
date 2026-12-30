@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Create self-contained HTML storyboard for human review; no animation claims."""
+"""Build the illustrated review PDF or an explicit diagnostic HTML layout."""
 import argparse
 import html
 import json
+import runpy
 from pathlib import Path
 
 def build(plan):
@@ -26,12 +27,18 @@ article{background:#182234;border:1px solid #344158;border-radius:16px;padding:1
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("plan")
-    p.add_argument("--output", required=True)
+    p.add_argument("--output", type=Path)
     args = p.parse_args()
-    plan = json.loads(Path(args.plan).read_text(encoding="utf-8"))
-    dest = Path(args.output)
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(build(plan), encoding="utf-8")
+    source = Path(args.plan)
+    dest = args.output or source.with_name("storyboard.pdf")
+    if dest.suffix.lower() == ".pdf":
+        runpy.run_path(str(Path(__file__).with_name("storyboard_pdf.py")))["render"](source, dest)
+    elif dest.suffix.lower() == ".html":
+        plan = json.loads(source.read_text(encoding="utf-8"))
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(build(plan), encoding="utf-8")
+    else:
+        p.error("Choose .pdf for review or .html for diagnostics")
     print(f"Wrote storyboard: {dest}")
 
 if __name__ == "__main__":

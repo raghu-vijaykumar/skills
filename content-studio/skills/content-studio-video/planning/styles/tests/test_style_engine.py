@@ -11,6 +11,13 @@ engine = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(engine)
 
 class StyleEngineTests(unittest.TestCase):
+    def test_preserves_storyboard_pairs(self):
+        # Rendering decisions must not discard who says a line or its picture.
+        scene = dict(id="a", duration_seconds=3, title="A drop", image="drop.png",
+                     narration=[dict(speaker="One", text="Cold?")])
+        result = engine.plan({"scenes": [scene]})["scenes"][0]
+        self.assertEqual(scene, {key: result[key] for key in scene})
+
     def test_alias(self):
         self.assertEqual(engine.resolve("3blue1brown"), "math-visual")
 
