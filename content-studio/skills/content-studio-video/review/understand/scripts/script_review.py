@@ -235,7 +235,7 @@ def audit(script: dict, scene: dict, screen: dict, review: dict, *,
             errors.append(f"{axis}: score must be 1–5")
             continue
         scores[axis] = float(score)
-        floor = 4.5 if axis == "opening_hook" else 4.0
+        floor = 4.5  # Each chapter criterion must clear the floor independently.
         if score < floor:
             errors.append(f"{axis}: score below the {floor} axis floor")
         if not str(item.get("evidence") or "").strip():

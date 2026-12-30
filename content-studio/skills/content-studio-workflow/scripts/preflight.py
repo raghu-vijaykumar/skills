@@ -851,9 +851,12 @@ def main(argv: list[str] | None = None) -> int:
         inv = config["inventory"]
         evaluator = AUTHORED["engine"]()
         required = {"plan_sha256": plan_hash(plan_file),
-                    "axes": evaluator.checklist(inv),
+                    **evaluator.coverage(inv),
                     "structure": evaluator.structure(inv, {}, 0)["missing"],
                     "inventory": inv}
+        if required["properties"]["requirements"]:
+            required["source_review"] = evaluator.incremental.evaluate(
+                draft, required["properties"], {})
         target = plan_file.parent / "required-observations.json"
         write_json(target, required)
         print(f"{len(required['axes'])} axes, {len(required['structure'])} structural checks: {target}")
@@ -861,6 +864,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "review":
         plan = read_json(plan_file)
         validate_plan(plan)
+        AUTHORED["validate_steps"](draft, plan)
         AUTHORED["scope"](draft, plan)
         print(json.dumps(plan, indent=2, ensure_ascii=False))
         print("Await explicit human review before approve; plan edits invalidate prior approval.")
@@ -868,6 +872,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "approve":
         plan = read_json(plan_file)
         validate_plan(plan)
+        AUTHORED["validate_steps"](draft, plan)
         HDR_POLICY["check"](draft, plan)
         AUTHORED["scope"](draft, plan)
         note = args.note.strip()
@@ -876,7 +881,7 @@ def main(argv: list[str] | None = None) -> int:
         digest = plan_hash(plan_file)
         write_json(approval_file, {"approved_at": timestamp(), "review_note": note, "plan_sha256": digest})
         # A changed plan starts a fresh checklist so old completion evidence cannot carry across revisions.
-        write_json(checklist_file, {"plan_sha256": digest, "items": [
+        write_json(checklist_file, {"plan_sha256": digest, "evaluation_version": 2, "items": [
             {"id": step["id"], "status": "pending", "evidence": [], "reason": ""} for step in plan["steps"]]})
         print(f"Approved {digest}; checklist reset to {len(plan['steps'])} pending steps")
         return 0
@@ -897,7 +902,13 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError("Only optional steps may be not_applicable, with a reason")
         # Human notes accompany the rubric. Replay the actual evidence before recording done.
         check_storyboard(draft, plan, checklist, args.id, evidence, args.reason)
-        stamps = AUTHORED["check"](draft, plan, write_json, args.id, checklist["plan_sha256"])
+        if args.status == "done" and "evaluation" in step:
+            item["evaluation"] = AUTHORED["step_review"](
+                draft, step, write_json, submission=True, plan_hash=checklist["plan_sha256"])
+        scans = {}
+        stamps = AUTHORED["check"](draft, plan, write_json, args.id, checklist["plan_sha256"], scans)
+        if scans:
+            item["scans"] = scans
         if stamps:
             item["reviewed"] = stamps
         item.update({"status": args.status, "evidence": evidence, "reason": args.reason.strip(), "updated_at": timestamp()})
@@ -905,6 +916,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{args.id}: {args.status}")
         return 0
     if args.command == "verify":
+        for step, item in zip(plan["steps"], checklist["items"]):
+            if item["status"] == "done" and "evaluation" in step:
+                AUTHORED["step_review"](draft, step, write_json, item)
         board_step = plan.get("storyboard_review", {}).get("step")
         if args.phase != "start" or any(i["id"] == board_step and i["status"] == "done"
                                         for i in checklist["items"]):

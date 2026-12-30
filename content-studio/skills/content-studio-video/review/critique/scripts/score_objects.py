@@ -116,6 +116,8 @@ def assess(entry, minimum_axis_score=None):
         change.update({axis: candidate.get(axis, 0) - reference[axis] for axis in axes})
     deficits = sorted((axis for axis, delta in change.items() if delta < 0), key=change.get)
     # Reference-relative improvement and the absolute production bar are separate checks.
+    # Every direct scored candidate uses the same production floor.
+    minimum_axis_score = max(PRODUCTION_MINIMUM, minimum_axis_score or 0)
     quality_gaps = {}
     if b is not None and minimum_axis_score is not None:
         quality_gaps = {axis: score for category in ("appearance", "motion")
@@ -435,6 +437,9 @@ def main():
         cli.exit(2, f"{args.checkpoint} review open for: {', '.join(report['checkpoint']['open_ids'])}"
                  f"; detailed: {list(report['checkpoint']['open_detailed'])}"
                  f"; temporal frames: {report['checkpoint']['open_temporal_frames']}\n")
+    if not args.checkpoint and any(row["status"] in ("review", "missing", "improve")
+                                   for row in report["objects"]):
+        cli.exit(2, "Object review requires a correction or missing evidence.\n")
 
 
 if __name__ == "__main__":

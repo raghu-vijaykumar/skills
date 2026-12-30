@@ -1,5 +1,7 @@
 # Required animation reviews
 
+Apply [incremental review](incremental-review.md) to every rubric, including direct calls. Bind each check to its inputs and dependencies before approval. Reuse only verified observations at the same scope and revision. Keep each applicable score at least 4.5/5. Escalate unresolved checks.
+
 For authored videos, run the [mandatory scene review](scene-review.md) before recording or production. Use separate writing and image passes. Run `storyboard-review --prepare`, fill in evidence and run `storyboard-review`. Require 4.5/5 per applicable rating on the current illustrated PDF, then obtain the creator decision. Repeat after changes. Playback and first-viewer evidence are separate proof and master requirements.
 
 Preflight owns this gate. Use the same entry for a direct animation skill, a film and a project-authored Blender shot. It applies to remotion plans, blender-shot and blender-handoff steps and plans with authored_review. Existing approved plans lacking the inventory need revision and human approval. Do not patch their previous approvals or try to replace a missing review with a note. Unrelated edited footage and social, album and source preparation flows keep their existing gates.

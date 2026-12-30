@@ -16,8 +16,8 @@ from score_objects import DETAIL_AXES, QUALITY_PROFILES, assess, retest_checklis
 class ObjectScoreTests(unittest.TestCase):
     def row(self):
         grade = {"evidence": "paired/coin.jpg#09.2s", "observation": "Readable rim and support",
-                 "appearance": {"form": 4, "material": 4, "staging": 4},
-                 "motion": {"mechanics": 4, "timing": 4, "continuity": 4}}
+                 "appearance": {"form": 4.5, "material": 4.5, "staging": 4.5},
+                 "motion": {"mechanics": 4.5, "timing": 4.5, "continuity": 4.5}}
         return {"id": "coin", "reference": grade, "candidate": copy.deepcopy(grade),
                 "revision": "Render a textured raised rim and inspect the turn."}
 
@@ -28,14 +28,14 @@ class ObjectScoreTests(unittest.TestCase):
         verdict = assess(row)
         self.assertEqual(verdict["status"], "improve")
         self.assertEqual(verdict["deficits"], ["material"])
-        self.assertEqual(verdict["category_scores"]["motion"]["candidate"], 4.33)
+        self.assertEqual(verdict["category_scores"]["motion"]["candidate"], 4.67)
 
     def test_retest_reports_improvement_against_fixed_reference(self):
         row = self.row()
         row["candidate"]["appearance"]["material"] = 3
         prior = summarize({"objects": [row]})
         result = summarize({"objects": [self.row()]}, prior)
-        self.assertEqual(result["objects"][0]["change_since_review"]["material"], 1)
+        self.assertEqual(result["objects"][0]["change_since_review"]["material"], 1.5)
         self.assertEqual(result["counts"]["matched"], 1)
 
     def test_missing_object_needs_revision(self):
@@ -70,8 +70,8 @@ class ObjectScoreTests(unittest.TestCase):
                                 motion=None, motion_basis={"kind": "unverified"})
         report = summarize({"objects": [row]})
         rated = report["objects"][0]
-        self.assertEqual(rated["category_scores"]["appearance"], {"reference": 4.0, "candidate": 4.0})
-        self.assertEqual(rated["category_scores"]["motion"], {"reference": None, "candidate": 4.0})
+        self.assertEqual(rated["category_scores"]["appearance"], {"reference": 4.5, "candidate": 4.5})
+        self.assertEqual(rated["category_scores"]["motion"], {"reference": None, "candidate": 4.5})
         self.assertNotIn("mechanics", rated["axis_deltas"])
         self.assertEqual(report["counts"]["review"], 1)
         self.assertIn("motion evidence pending", retest_checklist(report))
@@ -272,6 +272,7 @@ class ObjectScoreTests(unittest.TestCase):
 
     def test_checkpoint_carries_regression_target_through_failed_retries(self):
         row = self.row()
+        row["reference"]["motion"]["timing"] = 4  # Better than reference can still regress.
         row["candidate"]["appearance"] = {"form": 4.5, "material": 4.5, "staging": 4.5}
         row["candidate"]["motion"] = {"mechanics": 4.5, "timing": 5, "continuity": 4.5}
         proof = score_checkpoint({"objects": [row], "render_sha256": "proof-hash"},

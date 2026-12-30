@@ -13,7 +13,7 @@ class ArtifactScoreTests(unittest.TestCase):
     def setUp(self):
         self.script = {
             "id": "script", "kind": "script", "state": "scored", "evidence": "script v1, beats 1–20",
-            "ratings": {axis: {"score": 4, "observation": "00:04, reviewed"} for axis in ARTIFACT_AXES["script"]},
+            "ratings": {axis: {"score": 4.5, "observation": "00:04, reviewed"} for axis in ARTIFACT_AXES["script"]},
             "retest": "Read the revised opening and check that beat 20 delivers the promise.",
         }
         self.audio = {"id": "mix", "kind": "audio", "state": "not_generated", "reason": "Silent proof"}
@@ -43,7 +43,7 @@ class ArtifactScoreTests(unittest.TestCase):
     def test_compare_same_scope_and_kind(self):
         before = summarize(copy.deepcopy(self.ledger))
         self.script["ratings"]["payoff"]["score"] = 5
-        self.assertEqual(summarize(self.ledger, before)["artifacts"][0]["axis_change"]["payoff"], 1)
+        self.assertEqual(summarize(self.ledger, before)["artifacts"][0]["axis_change"]["payoff"], 0.5)
         self.ledger["scope"] = "Final master"
         with self.assertRaisesRegex(ValueError, "scope stable"):
             summarize(self.ledger, before)
@@ -85,11 +85,11 @@ class ArtifactScoreTests(unittest.TestCase):
         self.ledger["artifacts"].extend([beat, voice])
         before = summarize(copy.deepcopy(self.ledger))
         beat["ratings"]["story_progress"].update(score=2, observation="Line 35 repeats the setup.")
-        voice["ratings"]["variety"].update(score=4, observation="02:20 and 02:24 have the same stress.")
+        voice["ratings"]["variety"].update(score=4.5, observation="02:20 and 02:24 have the same stress.")
         retests = retest_checklist(summarize(self.ledger, before))
         self.assertIn("story_progress (2/5)", retests)
         self.assertIn("Lead with the unanswered heat question.", retests)
-        self.assertIn("chapter-2.voice — variety (4/5)", retests)
+        self.assertIn("chapter-2.voice — variety (4.5/5)", retests)
         self.assertIn("02:20 and 02:24", retests)
 
     def add_scene_review(self):
@@ -168,6 +168,7 @@ class ArtifactScoreTests(unittest.TestCase):
         ratings["replay"]["score"] = 4
         report = summarize(ledger, None, "abc")
         self.assertEqual(report["artifacts"][1]["average"], 4.525)
+        self.assertEqual(report["short_gate"], "revise")
         self.assertEqual(report["artifacts"][0]["average"], 4.5)
         ratings["first_three_seconds"]["score"] = ratings["ending"]["score"] = 5
         self.assertEqual(summarize(ledger, None, "abc")["artifacts"][1]["weighted_score"], 4.625)

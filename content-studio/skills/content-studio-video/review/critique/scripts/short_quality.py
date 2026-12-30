@@ -98,7 +98,7 @@ def evidence(ledger, root, target, artifact=None):
                     blocks.append(f"{source.name} frame {span['start']}: {span['flags']}")
             featured = row["decision"] in ("opening", "hero", "ending") or (
                 master and (span["start"] == 0 or cursor == scan["frames"]))
-            if (row["decision"] == "reject" or row["defects"] or min(row["scores"].values()) < 4
+            if (row["decision"] == "reject" or row["defects"] or min(row["scores"].values()) < 4.5
                     or value < (4.8 if featured else 4.5)):
                 ranked[-1]["tier"] = "excluded"
                 blocks.append(f"{source.name} frame {span['start']}: {value:g}, {row['defects']}")

@@ -1,5 +1,7 @@
 # Score the video package
 
+Require at least 4.5/5 on each applicable axis for every artifact. Weighted scores describe performance. The weakest rating governs readiness.
+
 Inventory the selected deliverables before review. Score each generated item against its own evidence and delivery conditions. A review can cover a draft or a proof if it names that scope. Recheck the actual audiovisual result in the full cut.
 
 | Artifact | Review |
@@ -64,4 +66,4 @@ On the virality item supply a `checks` object with all seven keys below. Each va
 | practical_details | Check useful prices, timings, routes or distances against evidence. Omit unsupported specifics. Allow not_applicable with a reason outside practical topics. |
 | channel_history | Cite comparable channel Shorts and window. Compare available viewed versus swiped, retention, average percentage viewed, shares and subscribers per view. Use unavailable with a reason when no comparable data exists. Never infer rewatches from a single aggregate. |
 
-Require independent unrounded means of at least 4.5/5 for narration, virality potential and video quality, at least 4.5 for the script hook and first three seconds, and at least 4 on every gated axis. Keep stricter existing checks. Never average across episodes. Include a concrete retest for weak items. Require exit 0 and short_gate pass. Exit 1 indicates invalid or incomplete evidence. Exit 2 retains feedback and blocks progression. Revise and rescore with the new hash. Ratings are editorial judgments. Only audience data can establish actual retention or reach.
+Require independent unrounded means of at least 4.5/5 for narration, virality potential and video quality, at least 4.5 for the script hook and first three seconds, and at least 4.5 on every gated axis. Keep stricter existing checks. Never average across episodes. Include a concrete retest for weak items. Require exit 0 and short_gate pass. Exit 1 indicates invalid or incomplete evidence. Exit 2 retains feedback and blocks progression. Revise and rescore with the new hash. Ratings are editorial judgments. Only audience data can establish actual retention or reach.

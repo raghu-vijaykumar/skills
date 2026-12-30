@@ -3,6 +3,7 @@ from pathlib import Path
 import hashlib
 import json
 
+import incremental
 import scan_temporal
 import score_artifacts
 import score_objects
@@ -27,6 +28,8 @@ TEXT = score_objects.has_text
 
 def validate_inventory(inventory):
     """Freeze scope before seeing results. No silent fallback to a parent score."""
+    if inventory.get("evaluation_version", 1) not in (1, 2):
+        raise ValueError("Unsupported evaluation version")
     ids = inventory["ids"]
     specs = inventory["detailed_reviews"]
     if (not ids or len(set(ids)) != len(ids) or not all(map(TEXT, ids))
@@ -121,14 +124,14 @@ def structure(inventory, records, frames):
             "ready": not missing and not failed}
 
 
-def evaluate(render, inventory, ledger, stage):
+def evaluate(render, inventory, ledger, stage, *, temporal=None):
     """A summary JSON, a reviewer note or an old passing scan is never an input verdict."""
     validate_inventory(inventory)
     with Path(render).open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     if ledger.get("render_sha256") != digest or ledger.get("stage") != stage:
         raise ValueError("Missing or stale review for this render and stage")
-    scan = scan_temporal.scan(Path(render))
+    scan = scan_temporal.scan(Path(render)) if temporal is None else temporal
     if scan["render_sha256"] != digest or scan["frames_decoded"] < 1:
         raise ValueError("Render changed or decoded no frames")
     report = {"stage": stage, "render_sha256": digest, "temporal": scan, "open": []}
@@ -140,7 +143,8 @@ def evaluate(render, inventory, ledger, stage):
     try:
         if not ledger.get("objects"):
             raise ValueError("missing detailed part, assembly and motion ledger")
-        objects = score_objects.score_checkpoint(ledger, inventory, stage, digest, temporal_audit=scan)
+        targets = physical(inventory)
+        objects = score_objects.score_checkpoint(ledger, targets, stage, digest, temporal_audit=scan)
         report["objects"] = objects["checkpoint"]
         if not report["objects"]["ready"]:
             gaps.append("object scores or temporal review open")
@@ -203,14 +207,41 @@ def evaluate(render, inventory, ledger, stage):
     for row in ledger.get("objects", []):
         collect(row.get("candidate"), "object/" + row["id"])
     for group, field in (("artifacts", "ratings"), ("beats", "axes")):
+        ids = [row["id"] for row in ledger.get(group, [])]
+        if len(set(ids)) != len(ids):
+            raise ValueError("Duplicate rubric item")
         for row in ledger.get(group, []):
             collect(row.get(field), group + "/" + row["id"])
     report["other_scores"] = other
     evaluate_axes(report, inventory, ledger)
+    props = report["coverage"].pop("properties")
+    if props["requirements"]:
+        previous = {}
+        if stage == "master" and inventory.get("property_proof"):
+            folder = Path(render).resolve().parent
+            prior = (folder / inventory["property_proof"]).resolve()
+            if not prior.is_relative_to(folder):
+                raise ValueError("Proof must be local")
+            previous = json.loads(prior.read_text("utf8")).get("properties", {})
+        report["properties"] = incremental.evaluate(Path(render).resolve().parent, props,
+                                                      ledger.get("properties", {}), previous)
+        if not report["properties"]["ready"]:
+            gaps.append("source properties open")
+        for key, result in report["properties"]["results"].items():
+            if "observation" in result:
+                other[key] = result["observation"]["score"]
+    elif ledger.get("properties"):
+        raise ValueError("Unexpected property observations")
     ratings = [*other.values(), *report["rubric"]["scores"].values(), *report["structure"]["scores"].values()]
     report["weakest_observed"] = min(ratings, default=None)
     if ratings and report["weakest_observed"] < MINIMUM:
         gaps.append("lowest individual score below 4.5")
+    report["failed_keys"] = (list(report["rubric"]["failed"]) +
+                             [r["key"] for r in report["structure"]["failed"]] +
+                             [k for k, score in other.items() if score < MINIMUM])
+    for key, row in report.get("properties", {}).get("results", {}).items():
+        if row["status"] == "failing" and key not in report["failed_keys"]:
+            report["failed_keys"].append(key)
     report["ready"] = not gaps
     return report
 
@@ -218,7 +249,59 @@ def evaluate(render, inventory, ledger, stage):
 AXES = json.loads((Path(__file__).resolve().parents[1] / "references/authored-axes.json").read_text())
 
 
-def checklist(inventory):
+def property_graph(inventory):
+    """Bind only inspectable source properties to immutable input revisions."""
+    graph = dict(inputs=inventory.get("property_inputs", {}), requirements={},
+                 rubric="authored-source-2", evaluator=inventory.get("property_evaluator"))
+    if inventory.get("evaluation_version") != 2:
+        return graph
+    for part in inventory["detailed_reviews"]:
+        for criterion, deps in part.get("invariants", {}).items():
+            if (criterion not in incremental.INVARIANT or not isinstance(deps, list) or not deps
+                    or not set(deps).issubset(graph["inputs"]) or part["structure"] == "speech"
+                    or not TEXT(graph["evaluator"])):
+                raise ValueError("Declare the evaluator and inputs of a source-only property")
+            prefix = f"part/{part['id']}/{criterion}"
+            if prefix in inventory["omissions"]:
+                raise ValueError(f"{prefix}: an invariant may not be omitted")
+            for state in part["states"]:
+                graph["requirements"][prefix + "/" + state] = dict(
+                    scope="rig" if criterion.startswith("rigging.") else "asset",
+                    subject=part["id"], role=part["structure"], representation=part["representation"],
+                    style=inventory["style"], state=state, criterion=criterion, inputs=deps, applicable=True)
+    return graph
+
+
+def coverage(inventory):
+    """Map every legacy state to a current requirement or an explicit reason."""
+    exclusions = {}
+    legacy = checklist(inventory, exclusions)
+    props = property_graph(inventory)
+    sources = props["requirements"]
+    if not set(sources).issubset(legacy):
+        raise ValueError("Only applicable source properties may be grouped")
+    axes = [k for k in legacy if k not in sources]
+    unique = len(axes) + len({k.rsplit("/", 1)[0] for k in sources})
+    return {"axes": axes, "properties": props, "excluded": exclusions, "unique_required": unique,
+            "policy": inventory.get("evaluation_version", 1)}
+
+
+def physical(inventory):
+    # A speech row is already evaluated as jaw/closure/viseme/sync/expression
+    # for every camera and state. Retain assembly link checks in structure().
+    if inventory.get("evaluation_version", 1) == 1:
+        return inventory
+    parts = [p for p in inventory["detailed_reviews"] if p["structure"] != "speech"]
+    ids = {p["id"] for p in parts}
+    assemblies = []
+    for a in inventory.get("assemblies", []):
+        children = [name for name in a["parts"] if name in ids]
+        if a["id"] in ids and len(children) > 1:
+            assemblies.append(dict(a, parts=children))
+    return dict(inventory, ids=[p["id"] for p in parts], detailed_reviews=parts, assemblies=assemblies)
+
+
+def checklist(inventory, excluded=None):
     """Expand all applicable axes before scoring, with exclusions fixed at plan approval."""
     validate_inventory(inventory)
     parts = {row["id"]: row for row in inventory["detailed_reviews"]}
@@ -243,6 +326,9 @@ def checklist(inventory):
         if not isinstance(names, list) or not names or len(set(names)) != len(names) or not all(map(TEXT, names)):
             raise ValueError("Supply unique scene, shot and part IDs")
     exclusions = inventory["omissions"]
+    if inventory.get("evaluation_version") == 2 and "speech" in {r["structure"] for r in parts.values()}:
+        if not any(r["structure"] == "face" for r in parts.values()):
+            raise ValueError("Speech needs an independently inventoried face")
     eligible, required = set(), []
     for category, rules in AXES.items():
         for name in scope[rules["scope"]]:
@@ -266,9 +352,19 @@ def checklist(inventory):
                     mandatory |= axis in ("voice_acting", "synchronization", "mixing")
                 if not mandatory:
                     eligible.add(key)
+                reason = incremental.classify(spec, category, axis) if inventory.get("evaluation_version") == 2 else None
+                if inventory.get("evaluation_version") == 2 and inventory["audio"] == "silent" and (
+                        category == "story" and axis in ("voice_acting", "foley", "ambience", "sfx", "score", "mixing", "synchronization")):
+                    reason = "Planned silence. Stream presence is independently verified on the render."
+                if reason and key not in exclusions:
+                    if excluded is not None:
+                        excluded[key] = {"states": states, "reason": reason, "source": "role"}
+                    continue
                 if key in exclusions:
                     if mandatory or not TEXT(exclusions[key]):
                         raise ValueError(f"{key}: required or missing omission reason")
+                    if excluded is not None:
+                        excluded[key] = {"states": states, "reason": exclusions[key], "source": "plan"}
                     continue
                 required.extend(f"{key}/{state}" for state in states)
     # A page can suggest delivery but cannot prove what a newcomer heard.
@@ -290,7 +386,9 @@ def checklist(inventory):
 
 
 def evaluate_axes(report, inventory, ledger):
-    keys = checklist(inventory)
+    matrix = coverage(inventory)
+    keys = matrix.pop("axes")
+    report["coverage"] = matrix
     rows = ledger.get("axes", {})
     if set(rows) - set(keys):
         raise ValueError("Unexpected or excluded rubric rating")
@@ -313,6 +411,8 @@ def evaluate_axes(report, inventory, ledger):
         if score < MINIMUM or row.get("defect") is not False:
             failed[key] = {"frame": frame, "observation": row["observation"],
                            "correction": row.get("correction") or "Request a specific repair before retry"}
+    matrix.update(open=len(missing), failing=len(failed), evaluated=len(scores),
+                  excluded_states=sum(len(row["states"]) for row in matrix["excluded"].values()))
     if failed or missing:
         report["open"].append(f"rubric axes: {len(failed)} failed, {len(missing)} missing")
     report["rubric"] = {"scores": scores, "minimum": min(scores.values(), default=None),

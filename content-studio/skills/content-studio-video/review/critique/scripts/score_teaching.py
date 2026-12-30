@@ -4,10 +4,10 @@ import argparse
 import json
 from pathlib import Path
 
-from score_objects import has_text
+from score_objects import has_text, PRODUCTION_MINIMUM
 
 
-FLOORS = {"accuracy": 4, "causality": 3, "motion_readability": 3, "language": 3}
+FLOORS = dict.fromkeys(("accuracy", "causality", "motion_readability", "language"), PRODUCTION_MINIMUM)
 CHECKS = ("identify", "predict", "explain")
 
 
@@ -20,7 +20,7 @@ def assess_beat(beat):
         raise ValueError(f"{beat_id}: supply all teaching axes")
     for axis, rating in axes.items():
         score = rating.get("score")
-        if type(score) is not int or not 1 <= score <= 5 or not has_text(rating.get("observation")):
+        if type(score) not in (float, int) or not 1 <= score <= 5 or score * 2 % 1 or not has_text(rating.get("observation")):
             raise ValueError(f"{beat_id}/{axis}: supply a score from 1 to 5 and an observation")
     blockers = beat["blockers"]
     if not isinstance(blockers, list) or not all(map(has_text, blockers)):
@@ -47,7 +47,7 @@ def assess_beat(beat):
     if needs_revision and not has_text(beat.get("retest")):
         raise ValueError(f"{beat_id}: name a concrete revision and visible retest")
     # Keep an expert's editorial judgment separate from observed learner results.
-    return {**beat, "average": round(sum(scores.values()) / len(scores), 2),
+    return {**beat, "weakest": min(scores.values()), "average": round(sum(scores.values()) / len(scores), 2),
             "below_floor": below, "editorial": "revise" if needs_revision else "ready_for_review",
             "comprehension": "needs_revision" if missed else "demonstrated" if answered == len(CHECKS)
             else "not_tested" if answered == 0 else "partial",
@@ -94,6 +94,8 @@ def main():
         parser.exit(1, f"Teaching review failed: {error}\n")
     for row in report["beats"]:
         print(f"{row['id']}: {row['average']}/5, {row['editorial']}, learner checks {row['comprehension']}")
+    if any(row["editorial"] != "ready_for_review" for row in report["beats"]):
+        parser.exit(2, "Teaching review requires revision.\n")
 
 
 if __name__ == "__main__":

@@ -15,7 +15,7 @@ review = gate["engine"]()
 
 
 def inventory(kind="face"):
-    return dict(ids=["hero"], scenes=["room"], shots=["close"], inventory_complete=True,
+    return dict(evaluation_version=2, ids=["hero"], scenes=["room"], shots=["close"], inventory_complete=True,
                 teaching=False, audio="silent", style="anime", omissions={},
                 temporal_review_required=True, require_detailed_reviews=True,
                 detailed_reviews=[dict(id="hero", structure=kind, representation="2.5d",
@@ -185,6 +185,10 @@ class Authored(unittest.TestCase):
     def test_speech_and_wrong_frame(self):
         inv = inventory("speech")
         inv["audio"] = "dialogue"
+        with self.assertRaisesRegex(ValueError, "inventoried face"):
+            review.checklist(inv)
+        # Historical speech-only inventories must still detect wrong frames.
+        inv["evaluation_version"] = 1
         raw = ledger(inv, self.digest("proof"), "proof")
         rows = raw["structure"]
         rows["hero/reach/detail/sync"]["offset_frames"] = 3

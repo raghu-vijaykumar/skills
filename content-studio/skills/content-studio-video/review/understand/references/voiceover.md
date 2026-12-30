@@ -101,7 +101,7 @@ guessing in narration.
 - Before a full voice batch, complete the internal `script_review.py` scorecard
   tied to the exact script, cue-scene review and narrative screen. Cover every
   cue in a chapter, cite representative cue evidence on each axis, resolve all
-  findings, and reach at least 4.5/5 overall with each axis at least 4/5.
+  findings, and reach at least 4.5/5 overall with each axis at least 4.5/5.
   The editor hears the polished audio; do not make them discover preventable
   story or timing problems in a series of pilot reviews.
 - Compare the revised chapter with the strongest chapter in the same video.

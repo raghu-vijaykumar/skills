@@ -18,7 +18,7 @@ class TeachingScoreTests(unittest.TestCase):
                 "id": "vertex",
                 "objective": "Translate one point into world space",
                 "evidence": "00:02–00:05, fixed-camera sequence",
-                "axes": {axis: {"score": 4, "observation": "Matched to visible action"} for axis in FLOORS},
+                "axes": {axis: {"score": 4.5, "observation": "Matched to visible action"} for axis in FLOORS},
                 "blockers": [],
                 "checks": {check: {"question": check, "expected": "Describe the visible change"} for check in CHECKS},
                 "retest": "Hold the world-space coordinates for two seconds.",
@@ -56,7 +56,7 @@ class TeachingScoreTests(unittest.TestCase):
     def test_retest_preserves_questions_and_reports_per_axis_change(self):
         before = summarize(copy.deepcopy(self.ledger))
         self.row["axes"]["motion_readability"]["score"] = 5
-        self.assertEqual(summarize(self.ledger, before)["beats"][0]["axis_change"]["motion_readability"], 1)
+        self.assertEqual(summarize(self.ledger, before)["beats"][0]["axis_change"]["motion_readability"], 0.5)
         self.row["checks"]["explain"]["question"] = "A different question"
         with self.assertRaisesRegex(ValueError, "changed teaching objective"):
             summarize(self.ledger, before)

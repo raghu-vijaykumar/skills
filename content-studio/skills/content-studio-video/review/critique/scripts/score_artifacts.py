@@ -70,10 +70,9 @@ def assess_item(item, short=False):
     gated = short and item["kind"] in ("script", "virality", "narration", "video_quality")
     for axis, rating in ratings.items():
         score = rating.get("score")
-        valid = (type(score) in (int, float) and 1 <= score <= 5 and score * 2 % 1 == 0
-                 if scene_review or gated else type(score) is int and 1 <= score <= 5)
+        valid = type(score) in (int, float) and 1 <= score <= 5 and score * 2 % 1 == 0
         if not valid or not has_text(rating.get("observation")):
-            scale = "in half-point increments" if scene_review or gated else "as a whole number"
+            scale = "in half-point increments"
             raise ValueError(f"{item_id}/{axis}: supply a score from 1 to 5 {scale} and a located observation")
     blockers = item.get("blockers", [])
     if not isinstance(blockers, list) or not all(map(has_text, blockers)):
@@ -81,8 +80,7 @@ def assess_item(item, short=False):
     # A strong hook or attractive shot cannot compensate for wrong facts or captions.
     below = [
         axis for axis, rating in ratings.items()
-        if rating["score"] < (PRODUCTION_MINIMUM if scene_review else
-                              4 if axis in ("factual_accuracy", "text_accuracy", "added_value") else 3)
+        if rating["score"] < PRODUCTION_MINIMUM
     ]
     average = sum(rating["score"] for rating in ratings.values()) / len(ratings)
     if item["kind"] == "video_quality":
@@ -109,8 +107,6 @@ def assess_item(item, short=False):
         item = {**item, "weights_percent": VIRALITY_WEIGHTS, "weighted_score": average,
                 "contributions": {k: v / 100 for k, v in points.items()}, "blockers": blockers}
     if gated:
-        below = [axis for axis, rating in ratings.items()
-                 if rating["score"] < (SHORT_MINIMUM if axis in ("hook", "first_three_seconds") else 4)]
         if average < SHORT_MINIMUM:
             blockers = [*blockers, f"{item['kind']} average {average:g} below {SHORT_MINIMUM}"]
             item = {**item, "blockers": blockers}
@@ -118,6 +114,7 @@ def assess_item(item, short=False):
     if status == "revise" and not has_text(item.get("retest")):
         raise ValueError(f"{item_id}: specify a correction and a retest")
     return {**item, "status": status, "below_floor": below,
+            "weakest": min(r["score"] for r in ratings.values()),
             # All weighted results are multiples of .025. Preserve the third decimal.
             "average": average if gated and item["kind"] in ("virality", "video_quality") else round(average, 2)}
 
@@ -260,6 +257,8 @@ def main():
     print(", ".join(f"{count} {state}" for state, count in report["counts"].items()))
     if report.get("short_gate") == "revise":
         parser.exit(2, "Short requires revision and rescoring before proceeding.\n")
+    if any(row["status"] not in ("ready_for_review", "not_applicable") for row in report["artifacts"]):
+        parser.exit(2, "Artifact review requires revision or missing evidence.\n")
 
 
 if __name__ == "__main__":
