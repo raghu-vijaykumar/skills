@@ -193,6 +193,80 @@ def references(spec, root):
     return identities
 
 
+def visibility(root, spec, stages):
+    """Verify a source-pinned scan before relying on any omitted motion interval."""
+    scope = spec.get("visibility")
+    moving = set(stages).intersection({"blocking", "shot", "delivery"})
+    if not moving:
+        return {}
+    rows = [row for row in spec["instances"] if row["stage"] in moving]
+    if scope is None:
+        if any("visibility_id" in row or "frame_range" in row for row in rows):
+            raise ValueError("Missing visibility scan")
+        return {}
+    root = Path(root).resolve()
+
+    def pinned(file, sha):
+        path = (root / file).resolve()
+        if (Path(file).is_absolute() or not path.is_relative_to(root)
+                or not path.is_file() or inc.fingerprint(path) != sha):
+            raise ValueError(f"Missing or stale visibility evidence: {file}")
+        return path
+
+    def interval(pair):
+        if (not isinstance(pair, list) or len(pair) != 2 or any(type(n) is not int for n in pair)
+                or not 0 <= pair[0] < pair[1] <= frames):
+            raise ValueError("Invalid visibility frame interval")
+        return tuple(pair)
+
+    # The frozen inventory must be independent of what a scanner found.
+    frames = scope["frames"]
+    expected = scope["occurrences"]
+    if type(frames) is not int or frames <= 0 or not expected:
+        raise ValueError("Require original occurrences and frame count")
+    scan = inc.parse(pinned(scope["path"], scope["sha256"]).read_bytes())
+    if (not scan["sources"] or set(scan["ranges"]) != set(expected)
+            or not inc.text(scan.get("method"))):
+        raise ValueError("Visibility scan must cover the original inventory and identify its method")
+    for file, sha in scan["sources"].items():
+        pinned(file, sha)
+    required, excluded = set(), {}
+    for key, occurrence in expected.items():
+        start, stop = interval(occurrence["interval"])
+        if occurrence["character"] not in spec["characters"] or not inc.text(occurrence.get("shot")):
+            raise ValueError("Unknown visibility subject or shot")
+        portions = scan["ranges"][key]
+        if set(portions) != {"possible", "outside", "not_drawn"}:
+            raise ValueError("Unknown visibility must remain possible")
+        # Half-open intervals must tile the source occurrence exactly once.
+        cursor = start
+        for (a, b), status in sorted((interval(pair), status)
+                                    for status, pairs in portions.items() for pair in pairs):
+            if a != cursor or b > stop:
+                raise ValueError(f"{key}: gap or overlap in visibility evidence")
+            cursor = b
+            if status == "possible":
+                required.update((stage, key, a, b) for stage in moving)
+            else:
+                if not inc.text(scan.get("reasons", {}).get(status)):
+                    raise ValueError(f"{key}: missing visibility exclusion reason")
+                excluded.setdefault(key, []).append(dict(interval=[a, b], reason=scan["reasons"][status]))
+        if cursor != stop:
+            raise ValueError(f"{key}: incomplete visibility coverage")
+    for row in rows:
+        key = row.get("visibility_id")
+        a, b = interval(row.get("frame_range"))
+        link = (row["stage"], key, a, b)
+        if (link not in required or row["window"] != f"frames [{a},{b})"
+                or any(row[field] != expected[key][field] for field in ("shot", "character"))):
+            raise ValueError(f"{row['id']}: mismatched or duplicate visibility interval")
+        required.remove(link)
+    if required:
+        raise ValueError(f"Missing visible identity intervals: {sorted(required)[:3]}")
+    return dict(scan=scope["sha256"], method=scan["method"], exclusions=excluded,
+                occurrences=len(expected), review_windows=len(rows))
+
+
 def check(root, spec, evidence, stage, output=None, previous=None):
     inventory(spec)
     root = Path(root).resolve()
@@ -202,6 +276,7 @@ def check(root, spec, evidence, stage, output=None, previous=None):
               "master": ["asset", "shot", "delivery"], "image": ["asset", "image"]}
     levels.update(rig=["rig"], blocking=["blocking"], shot=["shot"])
     stages = levels[stage]
+    coverage = visibility(root, spec, stages)
     cache = {}
 
     def local(path):
@@ -345,7 +420,7 @@ def check(root, spec, evidence, stage, output=None, previous=None):
     raw = {k: v for k, v in raw.items() if k in observations or report["results"][k]["status"] == "reused"}
     packets, routes = grouped.schedule(graph, report)
     deferred = {row["id"]: row["defer"] for row in spec["instances"] if stage == "asset" and row.get("defer")}
-    report.update(issues=issues, identities=identities, measurements=raw, routes=routes, deferred=deferred,
+    report.update(visibility=coverage, issues=issues, identities=identities, measurements=raw, routes=routes, deferred=deferred,
                   packets=[grouped.packet(graph, report, keys, 0) for keys in packets],
                   ready=bool(report["ready"] and not issues), stage=stage)
     return report

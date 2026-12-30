@@ -50,7 +50,7 @@
         <mxCell id="c0" value="S02R   Rig tests&#10;Joints and expressions" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=#EAE3FC;fontColor=#49347B;fontFamily=Helvetica;fontSize=17;fontStyle=1;align=center;spacingLeft=4;" vertex="1" parent="1">
           <mxGeometry x="40" y="462" width="320" height="82" as="geometry" />
         </mxCell>
-        <mxCell id="c1" value="S02B   Blocking&#10;Motion, gaze and contacts" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=#EAE3FC;fontColor=#49347B;fontFamily=Helvetica;fontSize=17;fontStyle=1;align=center;spacingLeft=4;" vertex="1" parent="1">
+        <mxCell id="c1" value="S02B   Blocking&#10;Visibility, motion, contacts" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=#EAE3FC;fontColor=#49347B;fontFamily=Helvetica;fontSize=17;fontStyle=1;align=center;spacingLeft=4;" vertex="1" parent="1">
           <mxGeometry x="410" y="462" width="320" height="82" as="geometry" />
         </mxCell>
         <mxCell id="c0c1" edge="1" parent="1" source="c0" target="c1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#516783;">

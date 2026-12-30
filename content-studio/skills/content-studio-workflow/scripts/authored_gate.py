@@ -459,6 +459,8 @@ def phase_plan(plan):
     runpy.run_path(str(Path(__file__).with_name("render_guard.py")))["windows"](plan["render_policy"])
     cast = inv.get("cast")
     if cast:
+        if ("visibility" in cast and cast["visibility"]["frames"] != plan["render_policy"]["frames"]):
+            raise ValueError("Visibility scan must match the render frame count")
         engine().identity.inventory(cast, [p["id"] for p in inv["detailed_reviews"] if
                                     p["structure"] in ("face", "body") or p.get("character")])
     elif not engine().TEXT(inv.get("no_characters_reason")) or any(

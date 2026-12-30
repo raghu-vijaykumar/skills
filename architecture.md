@@ -8,6 +8,8 @@ The diagram follows the [executable stage order](content-studio/skills/content-s
 
 [Render dispatch](content-studio/skills/content-studio-workflow/scripts/render_guard.py) replays prerequisite evidence before a proof, master or resumed worker starts. Every applicable score must reach 4.5/5. Limit diagnosis to the approved affected frames. Reuse unaffected inputs and split uncertain grouped judgments. Keep the baseline when a bounded repair regresses. Exact playback and encoding checks follow the corresponding render.
 
+At blocking, a camera scan can exclude fully offscreen or undrawn ranges. The [identity evaluator](content-studio/skills/content-studio-video/review/critique/scripts/identity.py) checks source fingerprints and accounts for every frame of each declared occurrence. Every possible re-entry requires its own blocking, shot and delivery evidence. Render dispatch replays the scan prerequisites, including on worker resume.
+
 ## Implemented review gates
 
 When reference sheets are missing, the [design intake](content-studio/skills/content-studio-workflow/references/identity-review.md#first-reference-study) verifies source guides at I01 and separately scores each view and expression at I02. The approved sheet feeds S01I. Intake alone grants no rendering permission.

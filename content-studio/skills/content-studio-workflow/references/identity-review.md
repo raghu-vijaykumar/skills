@@ -13,6 +13,12 @@ Direct identity checks replay the same per-panel decision and verify each sheet 
 
 For unchanged deterministic checks, carry forward the measured anchors and recompute the score against the current reference and tolerance. A replacement observation invalidates the cached judgment even when the replacement is empty. Delivery always requires fresh observations on the exact output.
 
+## Camera exclusions
+
+For a pruned cast, attach `cast.visibility` before blocking. Pin the draft-local scan with `path`, `sha256`, the film frame count in `frames` and a map of original `occurrences`. Each occurrence records its character, shot and half-open source interval. Plan each independently of the scan. The scan must declare its method, nonempty source path to SHA-256 map, reasons for exclusions and a ranges map covering exactly those occurrence IDs. Each entry partitions its interval into lists named `possible`, `outside` and `not_drawn`. Verify the camera model and pin camera, animation, scanner and timeline inputs. The runtime validates the recorded evidence and coverage. It cannot establish the correctness of arbitrary projection methods or discover unlisted characters.
+
+Give every possible range one instance per applicable motion stage with `visibility_id`, `frame_range` and a matching window such as `frames [32,45)`. Treat occlusion and uncertainty as possible. Replay source hashes at blocking, shot, proof and delivery. If a source changes, rescan before claiming exclusions again. Keep original reference and rig review independent of future camera data.
+
 ## Execution order
 
 Each row requires all earlier applicable rows. A missing, changed, unreviewed or unresolved result blocks the next row. **Every applicable criterion must independently reach 4.5/5** with located evidence, no defect and any required human decision. The minimum governs. A scan verifies only what it measures.

@@ -107,6 +107,49 @@ class IdentityTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 identity.criteria(dict(char, omissions=dict(char["omissions"], **{key: "missing"})), True)
 
+    def test_visibility_is_bound_to_sources_and_complete_motion_windows(self):
+        camera = self.root / "camera"
+        camera.write_text("camera A")
+        scan = dict(sources={"camera": inc.fingerprint(camera)}, method="project bounds v1",
+                    reasons={"outside": "Bounding box clears the left edge"},
+                    ranges={"hero": dict(possible=[[1, 4]], outside=[[0, 1]], not_drawn=[])})
+        scope = self.spec["visibility"] = dict(frames=4, path="scan", occurrences={
+            "hero": dict(interval=[0, 4], character="x", shot="close")})
+        def pin():
+            preflight.write_json(self.root / "scan", scan)
+            scope["sha256"] = inc.fingerprint(self.root / "scan")
+        pin()
+        for row in self.spec["instances"]:
+            if row["stage"] in ("shot", "blocking", "delivery"):
+                row.update(visibility_id="hero", frame_range=[1, 4], window="frames [1,4)")
+        self.data = evidence(self.root, self.spec, "proof")
+        self.assertTrue(self.check()["ready"])
+        self.assertEqual(self.check()["visibility"]["exclusions"]["hero"][0]["interval"], [0, 1])
+        camera.write_text("camera B")
+        with self.assertRaisesRegex(ValueError, "stale visibility"):
+            self.check()
+        # Future camera work is not required to evaluate an isolated asset.
+        self.assertFalse(identity.visibility(self.root, self.spec, ["asset"]))
+        camera.write_text("camera A")
+        (self.root / "scan").write_text("tampered")
+        with self.assertRaisesRegex(ValueError, "stale visibility"):
+            self.check()
+        for bad in ([], [[0, 2]], [[0, 1], [0, 1]], [[0, True]]):
+            scan["ranges"]["hero"]["outside"] = bad
+            pin()
+            with self.assertRaises(ValueError):
+                self.check()
+        scan["ranges"]["hero"]["outside"] = [[0, 1]]
+        scan["reasons"].clear()
+        pin()
+        with self.assertRaisesRegex(ValueError, "exclusion reason"):
+            self.check()
+        scan["reasons"]["outside"] = "Left of frame"
+        pin()
+        self.spec["instances"] = [r for r in self.spec["instances"] if r["stage"] != "shot"]
+        with self.assertRaisesRegex(ValueError, "Missing visible"):
+            self.check()
+
     def test_swap_and_missing_sheet(self):
         self.data["instances"]["shot"]["character"] = "other"
         self.assertFalse(self.check()["ready"])

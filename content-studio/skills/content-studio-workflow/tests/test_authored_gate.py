@@ -144,6 +144,20 @@ class Authored(unittest.TestCase):
         from test_identity import fixture
         import copy
         self.inv["cast"] = fixture(self.root)
+        # Part of this exposure is offscreen. A changed projection must
+        # invalidate the exclusion even after every checklist step passed.
+        camera = self.root / "camera"
+        camera.write_text("original")
+        inc = gate["engine"]().incremental
+        scan = self.root / "visibility.json"
+        preflight.write_json(scan, dict(sources={"camera": inc.fingerprint(camera)},
+            method="camera bounds v1", reasons=dict(outside="Entirely outside frame"),
+            ranges=dict(close=dict(possible=[[1, 3]], outside=[[0, 1]], not_drawn=[]))))
+        self.inv["cast"]["visibility"] = dict(frames=3, path=scan.name, sha256=inc.fingerprint(scan),
+            occurrences=dict(close=dict(shot="close", character="x", interval=[0, 3])))
+        for row in self.inv["cast"]["instances"]:
+            if row["stage"] in ("blocking", "shot", "delivery"):
+                row.update(visibility_id="close", frame_range=[1, 3], window="frames [1,3)")
         self.plan_gates(self.inv["cast"])
         self.plan["render_policy"]["previews"] = [
             dict(start=1, stop=2, target="eye", reason="blink")]
@@ -194,6 +208,12 @@ class Authored(unittest.TestCase):
             self.finish_through("S04")
             self.assertEqual(dispatch(self.root, "proof"), "proof")
             self.assertEqual(self.call("verify", "--phase", "before-render"), 0)
+            camera.write_text("new framing")
+            for job in ("proof", "worker"):
+                with self.assertRaisesRegex(ValueError, "stale visibility"):
+                    dispatch(self.root, job)
+            camera.write_text("original")
+            self.assertEqual(dispatch(self.root, "proof"), "proof")
             data["temporal"]["score"] = 4.49
             preflight.write_json(scores, data)
             with self.assertRaisesRegex(ValueError, "failing"):
