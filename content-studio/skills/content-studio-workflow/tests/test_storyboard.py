@@ -89,3 +89,38 @@ class Storyboard(unittest.TestCase):
         self.pdf.write_bytes(old)
         with self.assertRaisesRegex(ValueError, "Stale"):
             preflight.check_storyboard(self.root, self.plan, self.checklist)
+
+    def test_timed_shots_and_sound(self):
+        import pymupdf
+        from PIL import Image
+        # Two different halves of the same sheet must produce distinct frames.
+        sheet = Image.new("RGB", (640, 180), "red")
+        sheet.paste("blue", (320, 0, 640, 180))
+        sheet.save(self.root / "lake.png")
+        self.scene.update(transition="Match the ripple to the sun.", shots=[
+            dict(at=0, line=1, cell=[2, 1, 1], action="Hold the water.",
+                 sound=[dict(at=1.5, end=6, detail="A bell rings across the cut.")]),
+            dict(at=4, line=3, cell=[2, 1, 2], action="Follow the leaf.",
+                 sound=[dict(at=6, end=8, detail="Leave room for quiet.")])])
+        self.refresh()
+        self.review()
+        with pymupdf.open(self.pdf) as doc:
+            page = doc[0]
+            self.assertEqual(len(page.get_image_info()), 2)
+            for value in ("00:01.5", "A bell rings", "Follow the leaf.", "Match the ripple"):
+                self.assertIn(value, page.get_text())
+            pixels = page.get_pixmap()
+            self.assertGreater(pixels.pixel(150, 270)[0], 200)
+            self.assertGreater(pixels.pixel(150, 580)[2], 200)
+        self.scene["shots"][1]["sound"][0]["detail"] = "Leaves rustle."
+        preflight.write_json(self.source, {"scenes": [self.scene]})
+        with self.assertRaisesRegex(ValueError, "Stale"):
+            preflight.check_storyboard(self.root, self.plan, self.checklist)
+        for field, bad in (("line", 5), ("cell", [2, 1, 3]), ("at", 0), ("sound", []),
+                           ("sound", [dict(at=7, end=9, detail="Overruns")])):
+            with self.subTest(field=field, bad=bad):
+                row = self.scene["shots"][1]
+                previous, row[field] = row[field], bad
+                with self.assertRaises(ValueError):
+                    self.refresh()
+                row[field] = previous

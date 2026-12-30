@@ -18,7 +18,7 @@
 
 ## 2. Write, voice and animate
 
-- Write an original screenplay. Fact-check it and apply the [narration rubric](../skills/content-studio-video/review/critique/references/narration-scoring.md). Show me the exact dialogue and unspoken directions beside low-resolution scene images in [one storyboard PDF](../skills/content-studio-video/planning/styles/SKILL.md#illustrated-storyboard). Review it with me before recording.
+- Write an original screenplay. Fact-check it and apply the [narration rubric](../skills/content-studio-video/review/critique/references/narration-scoring.md). Show me the exact dialogue and unspoken directions beside low-resolution scene images in [one storyboard PDF](../skills/content-studio-video/planning/styles/SKILL.md#illustrated-storyboard). Show the changes within each scene using [timed frames](../skills/content-studio-video/planning/styles/SKILL.md#show-the-change-between-frames), camera direction, the transition to the next scene, and proposed sound effects with start and end times beside the dialogue. Review it with me before recording.
 - **Get listening approval** for the complete playable voice track. Check performance, pronunciation and pacing. Lock the approved audio and measure speech cues.
 - **Update the same PDF** on every revision, including measured voice timing. Review the changed PDF with me before animation. Show hero references, shot timing and the updated inventory.
 - Preview heroes alone, then in motion. Check faces, hands, joints, hair, clothing and contacts. Sync lips, actions and cuts to speech. Mix dialogue, ambience, effects and approved music.

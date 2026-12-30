@@ -36,6 +36,29 @@ For every authored film or Short, show one stable PDF before recording. Pair a r
 4. Run the [narration review](../../review/critique/references/narration-scoring.md), inspect every rendered PDF page, and share the same PDF link. After **every** story, visual, timing or narration edit, update the JSON and affected references, rerun the command, inspect and resubmit the same PDF. Replace estimated timings with measured voice cues after listening approval. Preserve prior review evidence privately.
 5. Record the creator’s explicit decision only after review. For a new authored plan use `preflight.py --folder <draft> set --id S02 --status done --evidence storyboard.pdf --reason "<creator decision>"` with the configured relative path. The adjacent `.review.json` binds the PDF to the JSON and image bytes. Changed inputs block later checklist completion until renewed review. The command does not judge artistic quality or grant approval.
 
+### Show the change between frames
+
+For narrated animation and other moving explanations, use the same PDF with a sequence of low-resolution frames. Show the cause, movement and result of each change. Start a new page when four frames cannot explain it. Use a single reference page only for a static study. Mark rough studies, timing estimates, sound proposals and any intentional quiet. Tie the camera direction and sound to the dialogue in the same row. Check the incoming and outgoing cuts together.
+
+In each scene, add a `transition` describing the handoff and one to four `shots`. Use seconds relative to the scene for both shot and sound timing. The PDF displays absolute film times. Each shot has an `at` offset, a one-based starting narration `line` (including directions), an `action` and an ordered `sound` list. Start at zero and line 1. Repeat a line number to hold without dialogue before that line, or use the line count plus one for a final silent hold. Sound tails may cross a shot cut within the scene. Split cues at page boundaries. The image defaults to the scene image. Reference another file for a new angle or select a row-major tile using `cell` as [columns, rows, one-based index].
+
+```json
+{
+  "id": "lake", "title": "The last sound", "duration_seconds": 9,
+  "image": "images/listening.jpg",
+  "narration": [{"speaker":"Guide","text":"Listen."}],
+  "shots": [
+    {"at":0,"line":1,"action":"She turns toward the lake.",
+     "sound":[{"at":1.5,"end":7,"detail":"A distant bell rings before the cut."}]},
+    {"at":4,"line":2,"image":"images/shrine.jpg","action":"Reveal the bell across the water.",
+     "sound":[{"at":7,"end":9,"detail":"Hold in quiet."}]}
+  ],
+  "transition":"Follow the bell's reflection into the next scene."
+}
+```
+
+Inspect the picture, staging, sound onset and tail at each transition. Replace estimates after voice approval. A cue in the PDF records intent only. Source, audition and verify actual audio separately.
+
 ## Engineering cutaway preset
 
 Use `branch-education` or `engineering-cutaway` for component-level 3D technical explanations. Plan Blender scenes with exploded assemblies, selective transparency, isolated components, cross sections, and camera dollies. Require a physically meaningful component hierarchy and approved source references or modeled assets. Preserve spatial relationships and scale; never imply that a generic box or invented interior is a faithful engineering model. The optional Blender 4 renderer can now animate explicitly authored cuboid assemblies (exploded or assembled), transparency, highlights, and a dolly camera. It does not automatically infer accurate hardware geometry or implement arbitrary mesh cross-sections. Example:

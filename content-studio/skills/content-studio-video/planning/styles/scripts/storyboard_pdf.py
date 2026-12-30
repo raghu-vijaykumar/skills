@@ -1,5 +1,6 @@
 """Build and verify the single, illustrated review copy of an authored story."""
 import hashlib
+from functools import lru_cache
 from html import escape
 import io
 import json
@@ -9,6 +10,7 @@ import runpy
 import unicodedata
 
 TEMP = runpy.run_path(str(Path(__file__).resolve().parents[3] / "shared/task_temp.py"))
+SEQUENCE = runpy.run_path(str(Path(__file__).with_name("storyboard_sequence.py")))
 
 
 def digest(data):
@@ -49,18 +51,26 @@ def inputs(source):
     scenes = plan.get("scenes")
     if not isinstance(scenes, list) or not scenes:
         raise ValueError("Storyboard needs scenes")
-    images = {}
+    images, hashes = {}, {}
+    # A single storyboard sheet can supply several different camera angles.
+    read = lru_cache(maxsize=None)(Path.read_bytes)
     for scene in scenes:
         key = required(scene.get("id"), "scene id")
         duration = scene.get("duration_seconds")
-        if key in images or type(duration) not in (float, int) or not math.isfinite(duration) or duration <= 0:
+        if key in hashes or type(duration) not in (float, int) or not math.isfinite(duration) or duration <= 0:
             raise ValueError(f"Duplicate id or invalid duration for {key}")
-        list(lines(scene))
-        image = (source.parent / required(scene.get("image"), f"image for {key}")).resolve()
-        if not image.is_relative_to(source.parent.resolve()):
-            raise ValueError("Keep storyboard references inside the draft")
-        images[key] = image.read_bytes()
-    return plan, images, {"input": digest(raw), "images": {k: digest(v) for k, v in images.items()}}
+        SEQUENCE["sequence"](scene, len(list(lines(scene))))
+        refs = []
+        for i, shot in enumerate(scene.get("shots", [{}])):
+            ref = shot.get("image", scene.get("image"))
+            image = (source.parent / required(ref, f"image for {key}")).resolve()
+            if not image.is_relative_to(source.parent.resolve()):
+                raise ValueError("Keep storyboard references inside the draft")
+            data = read(image)
+            images[key, i] = data
+            refs.append(digest(data))
+        hashes[key] = refs if "shots" in scene else refs[0]
+    return plan, images, {"input": digest(raw), "images": hashes}
 
 
 def stamp(source, pdf):
@@ -72,12 +82,12 @@ def stamp(source, pdf):
     return hashes
 
 
-def proxy(data):
+def proxy(data, bound=768):
     from PIL import Image, ImageOps
     # Encode only a draft-size copy. Do not change source pixels on disk.
     with Image.open(io.BytesIO(data)) as original:
         image = ImageOps.exif_transpose(original)
-        image.thumbnail((768, 768))
+        image.thumbnail((bound, bound))
         canvas = Image.new("RGB", image.size, "#fffaf1")
         rgba = image.convert("RGBA")
         canvas.paste(rgba, mask=rgba.getchannel("A"))
@@ -96,12 +106,17 @@ def compose(doc, plan, images):
     start = 0
     names = {}
     toc = []
+    preview = lru_cache(maxsize=16)(proxy)
     for i, scene in enumerate(plan["scenes"], 1):
         title = scene.get("title") or scene.get("label") or scene["id"]
         end = start + scene["duration_seconds"]
+        toc.append([1, title, i])
+        if "shots" in scene:
+            SEQUENCE["draw"](doc, plan, scene, title, start, i, list(lines(scene)), names, images, preview)
+            start = end
+            continue
         page = doc.new_page(width=630, height=900)
         page.draw_rect(page.rect, fill=(1, .985, .953), color=None)
-        toc.append([1, title, i])
 
         def box(rect, html, minimum=.8):
             left, _ = page.insert_htmlbox(fitz.Rect(*rect), html, scale_low=minimum,
@@ -114,10 +129,10 @@ def compose(doc, plan, images):
                       f'{escape(text)}</div>')
 
         label((34, 24, 470, 45), plan.get("topic") or "Story review")
-        label((470, 24, 596, 45), f"SCENE   {i:02}   /   {len(images):02}", "right")
+        label((470, 24, 596, 45), f"SCENE   {i:02}   /   {len(plan['scenes']):02}", "right")
         box((34, 48, 450, 85), f'<div style="font-size:24pt">{escape(title)}</div>')
         label((457, 59, 596, 84), f"{clock(start)} – {clock(end)}", "right")
-        page.insert_image((34, 95, 596, 412), stream=proxy(images[scene["id"].strip()]))
+        page.insert_image((34, 95, 596, 412), stream=preview(images[scene["id"].strip(), 0]))
         rows = []
         for speaker, text in lines(scene):
             color = "#984123" if not speaker or names.setdefault(speaker, len(names)) % 2 == 0 else "#215470"
@@ -161,8 +176,15 @@ def render(source, pdf):
         with fitz.open(temp) as doc:
             for scene, page in zip(plan["scenes"], doc, strict=True):
                 actual = normalized(page.get_text())
-                if not page.get_image_info():
+                if len(page.get_image_info()) < len(scene.get("shots", [None])):
                     raise ValueError(f"Missing illustration for {scene['id']}")
+                if "shots" in scene:
+                    expected = [scene["transition"]]
+                    for shot in scene["shots"]:
+                        expected.append(shot["action"])
+                        expected.extend(cue["detail"] for cue in shot["sound"])
+                    if not all(normalized(value) in actual for value in expected):
+                        raise ValueError(f"Missing storyboard direction or sound in {scene['id']}")
                 for speaker, text in lines(scene):
                     for field in (speaker, text):
                         if field:

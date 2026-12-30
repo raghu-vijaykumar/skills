@@ -97,6 +97,8 @@ def plan(data, selected="auto"):
     if not isinstance(data.get("scenes"), list) or not data["scenes"]:
         raise ValueError("scenes must be a nonempty array")
     output = {"schema_version": 1, "topic": data.get("topic", ""), "format": data.get("format", "video"), "scenes": [], "warnings": []}
+    if "timing_note" in data:
+        output["timing_note"] = data["timing_note"]
     seen = set()
     for scene in data["scenes"]:
         if not isinstance(scene, dict) or not scene.get("id") or scene["id"] in seen:
@@ -178,7 +180,7 @@ def plan(data, selected="auto"):
               scene.get("blender_era") or scene.get("blender_capability")):
             raise ValueError(f"Blender overrides require a cinematic-3d scene: {scene['id']}")
         # Keep the exact paired review material through style selection.
-        for field in ("image", "title", "source", "narration", "silent_reason"):
+        for field in ("image", "title", "source", "narration", "silent_reason", "shots", "transition"):
             if field in scene:
                 planned[field] = scene[field]
         output["scenes"].append(planned)
