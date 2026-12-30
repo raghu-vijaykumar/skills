@@ -45,7 +45,7 @@ At S02A and rig review use `shot: isolated` with the same framing and matched vi
 
 ### Portrait and body pairing
 
-For a portrait, map each `references[panel].body_reference` to an entry in `body_references`. Give it a unique ID, `framing: full-body`, path, SHA-256, panel locator, pose, view and lighting. Match view and lighting exactly. A whole file cannot also be a distinct panel of itself. Use a separate pose-specific body ID on an instance when the pose changes. A missing or mismatched pose leaves its body and assembled judgments open.
+For a portrait, map each `references[panel].body_reference` to an entry in `body_references`. Give it a unique ID, `framing: full-body`, path, SHA-256, panel locator, pose, view and lighting. Match view and lighting exactly. A whole file cannot also be a distinct panel of itself. A new pose requires no new body panel. Compare only intrinsic build and garment construction using normalized evidence. Ignore the seated outline, wrist height, knee span, arm gaps, folds and expression as identity targets.
 
 At I02 score silhouette, body proportions and applicable clothing once per distinct body panel under its own ID. Score the face independently per expression. For whole likeness, style, color, markings and accessories inspect both sources per expression. A shared static panel may serve multiple expressions in the same angle. At asset, rig, blocking, shot and delivery stages compare every actual state independently. A body-only revision still requires renewed sheet acceptance. Eligible unchanged facial measurements can then be reused if their evidence tokens still match. Partial reports list `body_gaps`. Never use an unapproved candidate as its own guide.
 
@@ -59,7 +59,15 @@ At I02 and S01I require an isolated transparent RGBA PNG and `attachment` on eac
 
 For a sheet with multiple subjects or poses give each reference a named `panel` and native-pixel `panel_box` with left, top, exclusive right and exclusive bottom. Bounds must lie inside the pinned image. Repeating a box under another label in one design is invalid. Review the subject at that location. The software cannot infer which person the panel depicts.
 
-A blocking, shot or delivery instance may list two to eight distinct reference IDs in `motion_panels` in movement order. Include the primary matched pose. All panels must have registered bounds on the same sheet, at the same angle and lighting. Split at direction changes and inspect each distinct movement window. Each packet carries the relevant panel locators, pose, expression, light and time window. Changing the order invalidates that movement. These panels do not establish the quality of a moving image or supply a score.
+## Model identity and action review
+
+At design intake and S02A establish stable traits. Judge a character through expressions without requiring an actor to copy the expression in a guide. A sheet pose labels a study. It is never a required performance. Use calibrated anatomical lengths in a common local coordinate system, never screen distances that change with an action. Keep unobservable traits open.
+
+Pin editable files in each isolated asset instance’s `model_sources` map of local paths to SHA-256. Version the model separately from animation clips. The authored workflow replays the S02A isolated ledger at S02R, S02B and S03P. Standalone stages can set `identity.model_evidence` to that ledger. Otherwise include the isolated instances with the action evidence, including proof and master. The validator checks the model observations and current files again without generating a new model decision. When several model views match, name the isolated instance in `model`. A new view needs a matched comparison or normalized evidence.
+
+For every rig test and action declare the distinct `window`, `pose`, `expression`, `view`, `lighting`, `beat` and applicable `joints`, `parts` and `contacts` lists. Supply `staging` only for a story requirement. Review anatomy, deformation and joint integrity on the current candidate. Review acting, physics, support, named interactions and staging independently during action. Compare drift to the verified model using stable features and measured model anchors. The action packet contains only the current performance. Legacy motion panel lists remain optional provenance and cannot dictate acting. Each applicable check requires 4.5 or higher.
+
+List affected design axes in `identity_changes` or set `redraw: true` for a full redrawing. The new checks supplement individual drift and temporal checks. Use `layers` and `model_bindings` in the report to trace these decisions. Recheck affected movement, adjacent cuts and contact after a repair. A worn costume, pose change or changed expression alone does not revoke approval. Any stale model, unresolved check or failed action blocks advancement. The system depends on the authored inventory for action boundaries, contacts and edit declarations.
 
 ## Separate comparison files
 

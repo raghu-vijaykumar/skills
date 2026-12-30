@@ -6,6 +6,7 @@ import math
 from pathlib import Path
 
 import grouped
+import character_action as action
 import incremental as inc
 
 BASE = "whole_likeness face_proportions eyes brows nose jaw_chin hair silhouette body_proportions color markings clothing accessories style expression".split()
@@ -256,6 +257,9 @@ def inventory(spec, required_parts=()):
                          {"color", "clothing", "accessories", "markings", "coat_pattern"}
                          or not all(map(inc.text, deferred.values()))):
             raise ValueError("Only reasoned blockout detail deferrals are permitted")
+        if row["stage"] != "asset":
+            action.checks(row, cast[row["character"]], criteria(cast[row["character"]],
+                          row["stage"] in ("blocking", "shot", "delivery")))
         if row["stage"] not in ("asset", "rig", "blocking", "shot", "image", "delivery"):
             raise ValueError("Unknown identity stage")
     for name, char in cast.items():
@@ -471,7 +475,7 @@ def inspection_queue(roster, identities):
                 ref = char["references"].get(key) or char["body_references"][key]
                 if key not in panels:
                     panels[key] = dict(reference=ref, criteria={})
-                panels[key]["criteria"][axis] = char["calibration"][axis]["basis"]
+                panels[key]["criteria"][axis] = action.basis(axis, char["calibration"][axis]["basis"])
             drawings[revision] = dict(design=char["design"], identities=[], panels=panels,
                                       reference_root=char.get("reference_root", "."),
                                       guide=char.get("guide"), guide_sha256=char.get("guide_sha256"),
@@ -969,7 +973,9 @@ def check(root, spec, evidence, stage, output=None, previous=None):
     connection_cache = {}
     levels = {"asset": ["asset"], "proof": ["asset", "shot"],
               "master": ["asset", "shot", "delivery"], "image": ["asset", "image"]}
-    levels.update(rig=["rig"], blocking=["blocking"], shot=["shot"])
+    # Revalidate the bound asset observations. A new performance does
+    # not change their tokens or require a new drawing or model decision.
+    levels.update({k: ["asset", k] for k in ("rig", "blocking", "shot")})
     stages = levels[stage]
     if isinstance(output, dict):
         required = {r["id"] for r in spec["instances"] if r["stage"] == stage}
@@ -1002,6 +1008,8 @@ def check(root, spec, evidence, stage, output=None, previous=None):
     expected = set(by_id)
     if set(candidates)-expected:
         raise ValueError("Unexpected identity evidence")
+    assets = {k: r for k, r in by_id.items() if r["stage"] == "asset"}
+    layers, bindings = {}, {}
     faces = compare_faces(spec["characters"], by_id, candidates, local, issue)
     for row in spec["instances"]:
         if row["stage"] not in stages:
@@ -1011,7 +1019,26 @@ def check(root, spec, evidence, stage, output=None, previous=None):
         covered.add((name, row["stage"]))
         cand = candidates.get(ident, {})
         ref = char["references"].get(row.get("reference"))
-        match = ref and all(ref.get(k) == row[k] for k in ("view", "expression", "lighting"))
+        initial = row["stage"] == "asset"
+        model = None
+        if not initial:
+            # Select the approved comparison view, independent of the current
+            # body pose and acting beat. Ambiguity requires an explicit model ID.
+            choices = [key for key, source in assets.items() if source["character"] == name
+                       and source["view"] == row["view"] and source["representation"] == row["representation"]]
+            model = row.get("model")
+            if model is None:
+                exact = [key for key in choices if assets[key].get("reference") == row.get("reference")]
+                if len(exact or choices) == 1:
+                    model = (exact or choices)[0]
+            if model not in choices:
+                model = None
+                issue(ident, "Missing or ambiguous verified model view")
+            else:
+                ref = char["references"].get(assets[model].get("reference"))
+                bindings[ident] = model
+        match = ref and (all(ref.get(k) == row[k] for k in ("view", "lighting")) if initial
+                         else model and candidates.get(model, {}).get("path"))
         # Keep the actual evidence locator in the packet, not just its digest.
         # A motion guide supplements the matched state on the same sheet.
         panels = row.get("motion_panels", [])
@@ -1031,6 +1058,13 @@ def check(root, spec, evidence, stage, output=None, previous=None):
         actual = local(path) if path else None
         valid = (identities[name]["approved"] and match and actual and actual == cand.get("sha256")
                  and cand.get("character") == name and cand.get("sheet") == sheet(char))
+        # A versioned editable source must still match its isolated inspection.
+        if initial and "model_sources" in row:
+            sources = row["model_sources"]
+            if (not isinstance(sources, dict) or not sources
+                    or not all(inc.text(pin) and local(file) == pin for file, pin in sources.items())):
+                valid = False
+                issue(ident, "Changed editable model. Recheck affected design evidence.")
         if row["stage"] == stages[-1]:
             if isinstance(output, dict):
                 valid = valid and output[ident] == dict(
@@ -1041,12 +1075,16 @@ def check(root, spec, evidence, stage, output=None, previous=None):
             issue(ident, "Unapproved sheet, missing evidence, mismatched view, light, identity or exact output")
         deps = []
         if path and ref and identities[name]["design_verified"]:
-            reference = reference_file(root, char, ref["path"]).relative_to(root).as_posix()
+            reference = (reference_file(root, char, ref["path"]).relative_to(root).as_posix()
+                         if initial else candidates.get(model, {}).get("path", ""))
+            if not reference:
+                issue(ident, "Supply the isolated model and its evidence")
+                reference = path
             for label, file in (("ref", reference), ("candidate", path)):
                 key = ident + "/" + label
                 deps.append(key)
                 graph["inputs"][key] = dict(path=file)
-        split = char.get("framing") == "portrait"
+        split = initial and char.get("framing") == "portrait"
         body = anchor_for(char, ref or {}, "silhouette", row) if split else None
         body_deps = []
         if body and deps:
@@ -1079,10 +1117,39 @@ def check(root, spec, evidence, stage, output=None, previous=None):
                 issue(joint, str(error))
                 connections[joint] = dict(score=None, observation=str(error))
         moving = row["stage"] in ("blocking", "shot", "delivery")
-        for axis in criteria(char, moving):
-            if stage == "asset" and axis in row.get("defer", {}):
+        axes = criteria(char, moving)
+        if not initial:
+            axes, independent = action.checks(row, char, axes)
+            for axis, question in independent.items():
+                key = ident + "/" + axis
+                layers[key] = ("structure" if axis in ("anatomy","deformation","joint_integrity")
+                               or axis.startswith(("joint.", "part.")) else
+                               "staging" if axis == "staging" else "performance")
+                # Do not send any guide or model pixels to action reviewers.
+                # Only declared story constraints can constrain a performance.
+                temporal = moving or row["stage"] == "rig"
+                required = valid and (not temporal or inc.text(row.get("window")))
+                target = {k:row.get(k) for k in ("id","shot","pose","view","location","lighting",
+                                                  "expression","window","frame_range","stage","beat")}
+                if axis == "staging":
+                    target["staging"] = row["staging"]
+                graph["requirements"][key] = dict(
+                    applicable=True if required else None, subject=name, criterion=axis, scope="pose",
+                    family=layers[key], method="human" if char["calibration"]["whole_likeness"].get("route") == "human" else "ai",
+                    role=char["role"], style=char["design"], representation=row["representation"],
+                    context=inc.digest(target), location=row["location"], view=row["view"],
+                    inputs=[ident+"/candidate"] if deps else [], action=target,
+                    modality="video" if temporal else "image", question=question)
+                if row["stage"] == "delivery" or axis in cand.get("ratings", {}):
+                    reusable.pop(key, None)
+                observation = cand.get("ratings", {}).get(axis, {})
+                if observation.get("location") == row["location"]:
+                    observations[key] = observation
+        for axis in axes:
+            if initial and axis in row.get("defer", {}):
                 continue
             key = ident + "/" + axis
+            layers[key] = "model" if initial else "drift"
             calibration = char.get("calibration", {}).get(axis, {})
             method = calibration.get("method")
             if method == "rgb" and axis != "color":
@@ -1099,7 +1166,25 @@ def check(root, spec, evidence, stage, output=None, previous=None):
                 style=char["design"], representation=row["representation"], context=inc.digest(row),
                 view=row["view"], location=row["location"], inputs=deps, reference_revision=sheet(char),
                 modality="video" if moving else "image", question=calibration.get("basis"))
-            if ref:
+            data["question"] = action.POLICY+" "+action.basis(axis, (calibration.get("basis") or "") if initial else
+                "Inspect "+axis+" for drift relative to the verified model.")
+            if not initial:
+                data.update(model=model, window=row.get("window"), frame_range=row.get("frame_range"),
+                            context=inc.digest({k:v for k,v in row.items() if k not in
+                                ("joints","parts","contacts","staging","beat","identity_changes")}))
+            if not initial and method not in ("visual", None):
+                # The normalized model landmarks, not an illustrated pose,
+                # define drift. Reuse requires the exact same approved anchors.
+                ratings = candidates.get(model, {}).get("ratings", {})
+                mark = ratings.get(axis, {}).get("sample")
+                if axis not in ratings:
+                    mark = (previous or {}).get("measurements", {}).get(str(model)+"/"+axis, {}).get("sample")
+                data["model_anchor"] = mark
+                if mark is None:
+                    data["applicable"] = None
+                    issue(key, "Missing normalized model anchors")
+                    continue
+            if ref and initial:
                 data.update(pose=row["pose"], expression=row["expression"], lighting=row["lighting"])
                 if moving:
                     data.update(window=row.get("window"), frame_range=row.get("frame_range"))
@@ -1123,9 +1208,9 @@ def check(root, spec, evidence, stage, output=None, previous=None):
                 if axis in BODY or axis in ASSEMBLED or moving and axis == "temporal_identity":
                     data["inputs"] = body_deps + (deps[1:] if axis in BODY else deps)
                     data.update(body_panel=body["panel"], reference_pose=body["pose"])
-                    if any(body[k] != row[k] for k in ("pose", "lighting", "view")):
+                    if any(body[k] != row[k] for k in ("lighting", "view")):
                         data["applicable"] = None
-                        issue(key, "Missing full-body reference for this pose")
+                        issue(key, "Missing matched view or lighting")
                         continue
                 else:
                     # Sheet approval remains global. A newly approved body-only
@@ -1148,7 +1233,7 @@ def check(root, spec, evidence, stage, output=None, previous=None):
                     observations[key] = observed
             elif observed:
                 try:
-                    anchor = anchor_for(char, ref, axis, row)["landmarks"][axis]
+                    anchor = (anchor_for(char, ref, axis, row)["landmarks"][axis] if initial else data["model_anchor"])
                     metrics = calibrated_measure(calibration, anchor, observed["sample"])
                     score = grade(metrics[2], calibration["tolerance"])
                     raw[key] = dict(method=method, metrics=metrics, tolerance=calibration["tolerance"],
@@ -1205,7 +1290,8 @@ def check(root, spec, evidence, stage, output=None, previous=None):
             reusable.pop(key)
             continue
         try:
-            ref = anchor_for(char, char["references"][by_id[ident]["reference"]], axis, by_id[ident])["landmarks"][axis]
+            ref = (data["model_anchor"] if ident in bindings else
+                   anchor_for(char, char["references"][by_id[ident]["reference"]], axis, by_id[ident])["landmarks"][axis])
             method = calibration["method"]
             metrics = calibrated_measure(calibration, ref, observed["sample"])
             if (measurement.get("sample") != observed["sample"]
@@ -1219,6 +1305,13 @@ def check(root, spec, evidence, stage, output=None, previous=None):
     raw = {k: v for k, v in raw.items() if k in observations or report["results"][k]["status"] == "reused"}
     order = refinement_order(by_id, graph, report["results"], faces)
     report["refinement"] = order
+    # A failed model blocks its dependent actions but not another actor.
+    unfinished = {key.split("/", 1)[0] for key, r in report["results"].items()
+                  if r["status"] not in ("verified", "reused")}
+    for key in report["results"]:
+        model = bindings.get(key.split("/", 1)[0])
+        if model in unfinished:
+            order["held"][key] = "model/"+model
     packets, routes = grouped.schedule(graph, report, held=order["held"])
     deferred = {row["id"]: row["defer"] for row in spec["instances"] if stage == "asset" and row.get("defer")}
     # A reviewed intentional match cannot raise the weakest score.
@@ -1226,7 +1319,7 @@ def check(root, spec, evidence, stage, output=None, previous=None):
         for row in cluster["reviews"].values():
             if row["score"] is not None:
                 report["weakest"] = min(report["weakest"] or 5, row["score"])
-    report.update(face_comparison=faces, visibility=coverage, attachments=connections, issues=issues, identities=identities, measurements=raw, routes=routes, deferred=deferred,
+    report.update(layers=layers, model_bindings=bindings, face_comparison=faces, visibility=coverage, attachments=connections, issues=issues, identities=identities, measurements=raw, routes=routes, deferred=deferred,
                   packets=[grouped.packet(graph, report, keys, 0) for keys in packets],
                   ready=bool(report["ready"] and not issues), stage=stage)
     return report

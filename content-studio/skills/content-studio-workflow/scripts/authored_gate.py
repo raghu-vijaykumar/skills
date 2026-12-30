@@ -256,6 +256,7 @@ def evaluate_repair(root, config, item, baseline, module):
     """Replay evidence without executing the repair or trusting the journal verdict."""
     evidence = module.parse(local(root, item["observations"]).read_text("utf-8-sig"))
     if "cast" in config:
+        evidence = bind_models(root, config, evidence, module)
         revised = module.fingerprint(local(root, item["paths"]["output"]))
         original = identity_outputs(root, config)
         if isinstance(original, dict):
@@ -396,6 +397,19 @@ def attempt_step(root, config, name, baseline, write, plan_hash):
     raise ValueError("REVIEW: no further approved repairs. Baseline retained.")
 
 
+def bind_models(root, settings, evidence, module):
+    """Replay isolated evidence. Pose ledgers cannot silently replace the model."""
+    if "model_evidence" not in settings:
+        return evidence
+    payload = module.parse(local(root, settings["model_evidence"]).read_bytes())["instances"]
+    expected = {r["id"] for r in settings["cast"]["instances"] if r["stage"] == "asset"}
+    supplied = evidence.setdefault("instances", {})
+    if not expected or set(payload) != expected or any(
+            key in supplied and supplied[key] != row for key, row in payload.items()):
+        raise ValueError("Missing or substituted approved model evidence")
+    return dict(evidence, instances={**payload, **supplied})
+
+
 def character_step(root, step, write, prior=None, plan_hash=None):
     """Direct still-image jobs and isolated asset approvals use the same gate."""
     settings = step["identity"]
@@ -403,6 +417,7 @@ def character_step(root, step, write, prior=None, plan_hash=None):
     module = engine().identity
     file = local(root, settings["evidence"])
     observations = module.inc.parse(file.read_bytes()) if file.is_file() else {}
+    observations = bind_models(root, settings, observations, module.inc)
     output = identity_outputs(root, settings)
     previous = module.inc.parse(local(root, settings["previous"]).read_bytes()) if settings.get("previous") else {}
     result = module.check(root, settings["cast"], observations, stage, output, previous)
@@ -675,6 +690,10 @@ def stage_identity(root, plan, step, item, write, submit=False, plan_hash=None):
             raise ValueError("Approve the named identity sheets before building assets")
     else:
         config = dict(step.get("identity", {}), stage=phase, cast=spec)
+        if phase in ("rig", "blocking", "shot"):
+            asset_id = plan.get("phase_steps", {}).get("S02A", "S02A")
+            asset = next(row for row in plan["steps"] if row["id"] == asset_id)
+            config["model_evidence"] = asset["identity"]["evidence"]
         stamp = character_step(root, dict(step, identity=config), write, plan_hash=plan_hash)
     if submit:
         item["identity"] = stamp

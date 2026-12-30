@@ -44,18 +44,24 @@ def evidence(root, spec, stage):
     if stage == "proof":
         del paths["delivery"]
     if stage in ("asset", "rig", "blocking", "shot"):
-        paths = {stage: "asset"}
+        paths = {"asset": "asset", stage: "asset"}
     result = dict(instances={})
     for k, path in paths.items():
         result["instances"][k] = dict(character="x", sheet=identity.sheet(spec["characters"]["x"]),
             path=path, sha256=inc.fingerprint(root/path), ratings={})
     out = inc.fingerprint(root / (stage+".mp4" if stage in ("proof", "master") else "asset"))
-    pending = identity.check(root, spec, result, stage, out)
-    for key, rec in pending["results"].items():
-        k, axis = key.split("/")
-        result["instances"][k]["ratings"][axis] = dict(
-            sample=[[0,0],[5,0],[0,0],[0,10]], score=5, observation=f"{axis} fixture check",
-            defect=False, location="frame 1", reviewer="test", token=rec["token"])
+    for phase in (["asset"] if stage=="asset" else ["asset", stage]):
+        inputs = dict(instances={"asset": result["instances"]["asset"]}) if phase=="asset" else result
+        pending = identity.check(root, spec, inputs, phase, inc.fingerprint(root/"asset") if phase=="asset" else out)
+        for key, rec in pending["results"].items():
+            k, axis = key.split("/")
+            if k=="asset" and phase!="asset":
+                continue
+            anchor = spec["characters"]["x"]["references"]["side"].get("landmarks", {}).get(axis)
+            result["instances"][k]["ratings"][axis] = dict(
+                sample=anchor if anchor and axis=="stud_side" else [[0,0],[5,0],[0,0],[0,10]],
+                score=5, observation=f"{axis} fixture check",
+                defect=False, location="frame 1", reviewer="test", token=rec.get("token"))
     return result
 
 
@@ -612,12 +618,15 @@ print(json.dumps([dict(key=c['key'],token=c['token'],location=p['context']['loca
         row = next(r for r in self.spec["instances"] if r["stage"] == "shot")
         row["motion_panels"] = ["side","next"]
         self.data = evidence(self.root, self.spec, "proof")
+        self.data["instances"]["asset"]["ratings"]["eyes"].update(
+            key="asset/eyes", status="rated", request="verified model eyes")
         del self.data["instances"]["shot"]["ratings"]["eyes"]
         result = self.check()
         packet = next(p for p in result["packets"] if p["checks"][0]["key"] == "shot/eyes")
-        self.assertEqual(packet["context"]["reference_box"], [0,0,32,64])
-        self.assertEqual(packet["context"]["reference_panel"], "first")
-        self.assertEqual(packet["context"]["motion_panels"][1]["box"], [32,0,64,64])
+        self.assertEqual(packet["context"]["model"], "asset")
+        self.assertNotIn("reference_box", packet["context"])
+        self.assertNotIn("motion_panels", packet["context"])
+        self.assertEqual({p["path"] for p in packet["evidence"]}, {"asset", "proof.mp4"})
         self.assertEqual(packet["context"]["window"], row["window"])
         self.assertEqual(len(packet["evidence"]), 2)
         row["motion_panels"].reverse()
@@ -635,6 +644,71 @@ print(json.dumps([dict(key=c['key'],token=c['token'],location=p['context']['loca
             with self.assertRaisesRegex(ValueError,"panel bounds"):
                 identity.validate_design(self.root, "x", char)
 
+    def test_pose_reuses_model_and_separates_staging_structure_and_drift(self):
+        for rep in ("2d", "2.5d", "3d"):
+            spec = fixture(self.root)
+            for item in spec["instances"]:
+                item["representation"] = rep
+            shot = next(i for i in spec["instances"] if i["stage"]=="shot")
+            proof = inc.fingerprint(self.root/"proof.mp4")
+            baseline = evidence(self.root, spec, "proof")
+            prior = identity.check(self.root, spec, baseline, "proof", proof)
+            self.assertTrue(prior["ready"])
+            shot.update(pose="raised hand", expression="smile", lighting="dusk",
+                        joints=["wrist", "elbow"], contacts=["palm.bell"], staging="Touch the bell")
+            revised = evidence(self.root, spec, "proof")
+            revised["instances"]["asset"] = baseline["instances"]["asset"]
+            def run():
+                return identity.check(self.root, spec, revised, "proof", proof, prior)
+            after = run()
+            self.assertTrue(after["ready"], after["issues"])
+            self.assertEqual(after["model_bindings"], {"shot":"asset"})
+            self.assertNotIn("shot/silhouette", after["results"])
+            self.assertNotIn("shot/expression", after["results"])
+            self.assertEqual(after["results"]["asset/whole_likeness"], prior["results"]["asset/whole_likeness"])
+            self.assertNotEqual(after["results"]["shot/acting"]["token"], prior["results"]["shot/acting"]["token"])
+            scores = revised["instances"]["shot"]["ratings"]
+            for axis in ("acting", "physics", "anatomy", "deformation", "joint.wrist", "contact.palm.bell",
+                         "staging", "temporal_identity", "whole_likeness"):
+                with self.subTest(axis=axis, rep=rep):
+                    if after["layers"]["shot/"+axis] != "drift":
+                        self.assertEqual(after["results"]["shot/"+axis]["dependencies"], ["shot/candidate"])
+                    scores[axis]["score"] = 4.49
+                    self.assertFalse(run()["ready"])
+                    scores[axis]["score"] = 4.5
+            self.assertTrue(run()["ready"])
+            shot["identity_changes"] = ["nose"]
+            delta = run()
+            self.assertFalse(delta["ready"])
+            self.assertEqual(delta["results"]["shot/nose"]["status"], "open")
+            self.assertEqual(delta["results"]["shot/acting"]["status"], "verified")
+            self.assertNotIn("shot/hair", delta["results"])
+            shot["redraw"] = True
+            self.assertIn("shot/hair", run()["results"])
+
+    def test_rig_replays_bound_model_and_refuses_asset_substitution(self):
+        import authored_gate
+        source = self.root / "character.blend"
+        source.write_bytes(b"isolated asset version one")
+        self.spec["instances"][0]["model_sources"] = {source.name: inc.fingerprint(source)}
+        data = evidence(self.root, self.spec, "rig")
+        model = data["instances"].pop("asset")
+        preflight.write_json(self.root/"model.json", dict(instances=dict(asset=model)))
+        cfg = dict(model_evidence="model.json", cast=self.spec, stage="rig")
+        def check():
+            bound = authored_gate.bind_models(self.root, cfg, data, inc)
+            return identity.check(self.root, self.spec, bound, "rig", inc.fingerprint(self.root/"asset"))
+        self.assertTrue(check()["ready"])
+        self.assertNotIn("rig/acting", check()["results"])
+        data["instances"]["asset"] = dict(model, path="replacement")
+        with self.assertRaisesRegex(ValueError, "substituted"):
+            check()
+        del data["instances"]["asset"]
+        source.write_bytes(b"unreviewed replacement")
+        result = check()
+        self.assertFalse(result["ready"])
+        self.assertIn("rig/deformation", result["refinement"]["held"])
+
     def test_wrong_face_despite_matching_costume(self):
         self.assertTrue(self.check()["ready"])
         scores = self.data["instances"]["shot"]["ratings"]
@@ -642,7 +716,8 @@ print(json.dumps([dict(key=c['key'],token=c['token'],location=p['context']['loca
         result = self.check()
         self.assertEqual(result["failing"], 1)
         self.assertFalse(result["ready"])
-        self.assertEqual(result["results"]["shot/accessories"]["status"], "verified")
+        self.assertEqual(result["results"]["asset/accessories"]["status"], "verified")
+        self.assertNotIn("shot/accessories", result["results"])
         self.assertEqual(result["measurements"]["shot/face_proportions"]["tolerance"], .05)
 
     def test_shared_reference_preserves_each_decision_and_rejects_stale_ratings(self):
@@ -931,7 +1006,7 @@ print(json.dumps([dict(key=c['key'],token=c['token'],location=p['context']['loca
         result = self.check()
         self.assertEqual(result["results"]["shot/stud_side"]["status"], "failing")
         self.assertEqual(result["measurements"]["shot/stud_side"]["metrics"], (-1, 1, 1))
-        self.assertEqual(result["results"]["shot/nose"]["status"], "verified")
+        self.assertEqual(result["results"]["asset/nose"]["status"], "verified")
         rating["sample"] = [[20, 10], [20, 60], [19, 50]]
         self.assertEqual(self.check()["results"]["shot/stud_side"]["status"], "open")
         calibration["sides"]["side"] = 1
@@ -1112,5 +1187,5 @@ print(json.dumps([dict(key=c['key'],token=c['token'],location=p['context']['loca
         self.assertFalse(identity.check(self.root, self.spec, self.data, "master", out)["ready"])
         full = evidence(self.root, self.spec, "master")
         self.assertTrue(identity.check(self.root, self.spec, full, "master", out)["ready"])
-        full["instances"]["delivery"]["ratings"]["nose"]["score"] = 4
+        full["instances"]["delivery"]["ratings"]["temporal_identity"]["score"] = 4
         self.assertFalse(identity.check(self.root, self.spec, full, "master", out)["ready"])

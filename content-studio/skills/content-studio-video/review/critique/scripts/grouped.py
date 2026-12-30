@@ -10,7 +10,10 @@ import incremental as inc
 PROMPT = """Inspect the supplied evidence at the specified location and view.
 Use only the indicated subject and panel in each reference sheet. Boxes use
 native image pixels [left, top, right, bottom] with exclusive right and bottom.
-Use motion panels as ordered pose guides. Inspect the actual time window for
+Never require an actor to copy the posture or expression of an illustration.
+Use a model only to check intrinsic identity drift. Judge action, contact, deformation
+and performance from the candidate alone. Only staging may impose a specified pose.
+Inspect the actual time window for
 motion and continuity. Return a JSON array with one record per requested key. Include key, token, status,
 location and a concrete observation unique to the criterion. Use status unresolved
 when ambiguous, too small, missing, unsupported or occluded. Otherwise use status
