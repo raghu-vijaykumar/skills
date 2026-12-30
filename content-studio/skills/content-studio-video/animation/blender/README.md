@@ -335,3 +335,15 @@ For a Content Studio video, copy the approved MP4 into the project asset folder,
 ## Scope and limits
 
 These examples establish their stated actions and audited properties, not generic render support for every upstream skill. Real drafts require an approved [workflow precheck](../../../content-studio-workflow/SKILL.md). Blender shots can enter code-driven videogen compositions; the edited-video delivery timeline does not yet consume Blender shot operations directly.
+
+## Isolated portrait study
+
+Use [portrait_mesh.py](scripts/portrait_mesh.py) in Blender background Python to build a single continuous head with independent ear, eyelid, iris, pupil, lip and line objects. `Portrait(design).build()` takes cubic skull sections [height, half width, front, back], a profile [height, bridge projection, spread], eye [inner x, outer x, height of inner corner, slope increment, aperture], five ordered brow points and a palette of one to five six-digit RGB swatches per material. The face looks along negative Y with Z up. Use normalized chin height zero, eye height near 1.4 and crown near 3.0. See the [Blender integration test](tests/test_portrait.py) for a minimal configuration. The library carries no character-specific artwork or render dispatch.
+
+For a saved isolated study, run the following from this directory with a new report path.
+
+```powershell
+& $env:BLENDER_EXE -b --factory-startup --disable-autoexec $study --python-exit-code 1 --python scripts/audit_portrait.py -- $report
+```
+
+The command reopens the saved geometry, records its digest, checks connectivity, manifold edges, winding, degenerate faces and named feature presence. Review geometry, attachment, stable identity and the actual profile independently. This diagnostic does not check intersections, animation loops, skin weights, rig controls, or likeness. Use separate checks at S02A and S02R before any motion. Set BLENDER_EXE to run the integration test.
