@@ -699,6 +699,106 @@ def visibility(root, spec, stages):
                 occurrences=len(expected), review_windows=len(rows))
 
 
+def face_signature(contours):
+    """Normalize one registered tracing, never the rendered artwork or its color."""
+    if not isinstance(contours, dict) or set(contours) != {"outline", "eye", "profile"}:
+        raise ValueError("Trace outline, eye and nose, muzzle or beak")
+    for path in contours.values():
+        if (not isinstance(path, list) or len(path) != 32
+                or any(not isinstance(p, list) or len(p) != 2 or any(
+                    type(v) not in (int, float) or not math.isfinite(v) for v in p) for p in path)
+                or len({tuple(p) for p in path}) < 8):
+            raise ValueError("Require 32 ordered finite samples per facial contour")
+    origin = [min(p[k] for p in contours["outline"]) for k in (0, 1)]
+    spans = [max(p[k] for p in contours["outline"]) - origin[k] for k in (0, 1)]
+    if min(spans) <= 0:
+        raise ValueError("Degenerate face outline")
+    # Preserve feature placement relative to the face. Independent x/y scale
+    # catches an otherwise identical face widened for another actor.
+    points = {key: [[round((v-origin[k])/spans[k], 6) for k, v in enumerate(p)]
+                    for p in path] for key, path in contours.items()}
+    if (any(len({tuple(p) for p in path}) < 8 for path in points.values())
+            or any(abs(v) > 2 for path in points.values() for p in path for v in p)):
+        raise ValueError("Unregistered facial contour")
+    outline = points["outline"]
+    area = sum(x * b - y * a for (x, y), (a, b) in zip(outline, outline[1:] + outline[:1]))
+    if abs(area) < 1e-6:
+        raise ValueError("Degenerate face outline")
+
+    def canonical(path):
+        # Editors can reverse a stroke or rotate its first vertex on export.
+        return min(order[i:] + order[:i] for order in (path, path[::-1]) for i in range(len(path)))
+
+    return inc.digest({key: canonical(path) for key, path in points.items()})
+
+
+def compare_faces(roster, instances, candidates, local, issue):
+    """Screen matched isolated drawings once per instance, without awarding likeness."""
+    groups = {}
+    for row in instances.values():
+        name = row["character"]
+        char = roster[name]
+        if row["stage"] != "asset" or "face_proportions" not in criteria(char, False):
+            continue
+        kind = char["kind"]
+        family = ("human" if kind in ("human", "humanoid", "deity") else
+                  "animal" if kind in ("animal", "cattle", "creature") else kind)
+        groups.setdefault((family, row["view"], row["expression"]), []).append(row)
+    checked, collisions, missing = {}, [], []
+    implementation = inc.version()
+    for group, rows in groups.items():
+        if len({r["character"] for r in rows}) < 2:
+            continue
+        matches = {}
+        for row in rows:
+            ident, name = row["id"], row["character"]
+            data = candidates.get(ident, {})
+            try:
+                trace = data["face_trace"]
+                asset = local(data["path"])
+                if (not asset or data.get("sha256") != asset or trace.get("sha256") != asset
+                        or data.get("character") != name or trace.get("instance") != ident
+                        or trace.get("sheet") != sheet(roster[name])
+                        or not inc.text(trace.get("location")) or not inc.text(trace.get("extractor"))):
+                    raise ValueError("Unbound or stale facial trace")
+                signature = face_signature(trace["contours"])
+                checked[ident] = dict(signature=signature, trace=inc.digest(trace), character=name)
+                matches.setdefault(signature, []).append(ident)
+            except (KeyError, TypeError, ValueError, AttributeError, OverflowError, OSError):
+                missing.append(ident)
+                issue(ident+"/face_trace", "Missing, unsupported or stale matched facial tracing")
+        for signature, ids in matches.items():
+            if len({checked[i]["character"] for i in ids}) < 2:
+                continue
+            # One group instead of pairwise calls. Any revision to a member
+            # invalidates the shared context and each independent decision.
+            token = inc.digest([implementation, group, {i: checked[i] for i in ids}])
+            cluster = dict(token=token, signature=signature, members=sorted(ids), reviews={})
+            collisions.append(cluster)
+            notes = {}
+            for ident in ids:
+                record = candidates[ident].get("shared_face_review", {})
+                if isinstance(record, dict) and inc.text(record.get("observation")):
+                    notes.setdefault(" ".join(record["observation"].casefold().split()), []).append(ident)
+            unique = {keys[0] for keys in notes.values() if len(keys) == 1}
+            for ident in ids:
+                record = candidates[ident].get("shared_face_review", {})
+                record = record if isinstance(record, dict) else {}
+                score = record.get("score")
+                valid = (record.get("actor") == "human" and record.get("instance") == ident
+                         and record.get("token") == token and inc.text(record.get("reviewer"))
+                         and inc.text(record.get("location")) and inc.text(record.get("reason"))
+                         and ident in unique
+                         and type(score) in (int, float) and 1 <= score <= 5
+                         and type(record.get("defect")) is bool)
+                status = ("open" if not valid else "failing" if record["defect"] or score < inc.FLOOR
+                          else "reviewed")
+                cluster["reviews"][ident] = dict(status=status, score=score if valid else None)
+                if status != "reviewed":
+                    issue(ident+"/shared_face", "Identical facial geometry across identities. Review against the designs")
+    return dict(checked=checked, missing=missing, collisions=collisions)
+
+
 def check(root, spec, evidence, stage, output=None, previous=None):
     inventory(spec)
     root = Path(root).resolve()
@@ -741,6 +841,7 @@ def check(root, spec, evidence, stage, output=None, previous=None):
     expected = set(by_id)
     if set(candidates)-expected:
         raise ValueError("Unexpected identity evidence")
+    faces = compare_faces(spec["characters"], by_id, candidates, local, issue)
     for row in spec["instances"]:
         if row["stage"] not in stages:
             continue
@@ -957,7 +1058,12 @@ def check(root, spec, evidence, stage, output=None, previous=None):
     raw = {k: v for k, v in raw.items() if k in observations or report["results"][k]["status"] == "reused"}
     packets, routes = grouped.schedule(graph, report)
     deferred = {row["id"]: row["defer"] for row in spec["instances"] if stage == "asset" and row.get("defer")}
-    report.update(visibility=coverage, attachments=connections, issues=issues, identities=identities, measurements=raw, routes=routes, deferred=deferred,
+    # A reviewed intentional match cannot raise the weakest score.
+    for cluster in faces["collisions"]:
+        for row in cluster["reviews"].values():
+            if row["score"] is not None:
+                report["weakest"] = min(report["weakest"] or 5, row["score"])
+    report.update(face_comparison=faces, visibility=coverage, attachments=connections, issues=issues, identities=identities, measurements=raw, routes=routes, deferred=deferred,
                   packets=[grouped.packet(graph, report, keys, 0) for keys in packets],
                   ready=bool(report["ready"] and not issues), stage=stage)
     return report

@@ -60,6 +60,79 @@ def evidence(root, spec, stage):
 
 
 class IdentityTests(unittest.TestCase):
+    def test_shared_geometry_needs_independent_current_reviews(self):
+        import copy
+        import math
+        from unittest.mock import patch
+        spec = self.spec
+        char = spec["characters"]["x"]
+        other = spec["characters"]["y"] = dict(char, parts=["second"], design="second")
+        record = inc.parse((self.root/"approval").read_bytes())
+        record.update(identity="y", sheet=identity.sheet(other))
+        preflight.write_json(self.root/"approval2", record)
+        other["approval"] = dict(char["approval"], record="approval2", sheet=identity.sheet(other),
+                                 sha256=inc.fingerprint(self.root/"approval2"))
+        spec["instances"].extend(dict(row, character="y", id=row["id"]+"2") for row in list(spec["instances"]))
+        contours = {k:[[r*math.cos(i*math.pi/16), r*math.sin(i*math.pi/16)] for i in range(32)]
+                    for k,r in [("outline",10),("eye",2),("profile",1)]}
+        digest = inc.fingerprint(self.root/"asset")
+        data = {"instances": {}}
+        for ident, name in [("asset","x"),("asset2","y")]:
+            sheet = identity.sheet(spec["characters"][name])
+            paths = copy.deepcopy(contours)
+            if name == "y":
+                paths = {k:[[4*x+21, 3*y-13] for x,y in reversed(v[7:]+v[:7])] for k,v in paths.items()}
+            trace = dict(sha256=digest, sheet=sheet, instance=ident, extractor="test1", location=ident,
+                         contours=paths)
+            data["instances"][ident] = dict(character=name, sheet=sheet, path="asset", sha256=digest,
+                                             face_trace=trace, ratings={})
+        def run():
+            return identity.check(self.root, spec, data, "asset", digest)
+        pending = run()
+        for key, rec in pending["results"].items():
+            ident, axis = key.split("/")
+            data["instances"][ident]["ratings"][axis] = dict(
+                sample=[[0,0],[5,0],[0,0],[0,10]], score=5, observation=axis+" test",
+                defect=False, location="frame 1", reviewer="fixture", token=rec["token"])
+        failed = run()
+        self.assertFalse(failed["ready"])
+        self.assertEqual(len(failed["face_comparison"]["collisions"]), 1)
+        token = failed["face_comparison"]["collisions"][0]["token"]
+        for ident, row in data["instances"].items():
+            row["shared_face_review"] = dict(instance=ident, actor="human", reviewer="fixture",
+                observation="checked "+ident, token=token, location="face "+ident,
+                reason="twins in fixture", score=4.5, defect=False)
+        self.assertTrue(run()["ready"])
+        self.assertEqual(run()["weakest"],4.5)
+        candidate = data["instances"]["asset2"]
+        decision = candidate["shared_face_review"]
+        for key, value in [("actor","ai"),("score",4.49),("token","stale"),("defect",True),
+                           ("observation","checked asset"),("instance","asset")]:
+            with patch.dict(decision, {key:value}):
+                self.assertFalse(run()["ready"])
+        trace = candidate["face_trace"]
+        for key,value in [("sha256","wrong"),("sheet","other"),("contours",{}),("extractor","test2")]:
+            with patch.dict(trace, {key:value}):
+                self.assertFalse(run()["ready"])
+        # Species-specific profile tracing catches the same copied muzzle.
+        for character in spec["characters"].values():
+            character["kind"] = "cattle"
+        for row in data["instances"].values():
+            row["face_trace"]["sheet"] = identity.sheet(spec["characters"][row["character"]])
+        def compare():
+            instances = {row["id"]:row for row in spec["instances"]}
+            return identity.compare_faces(spec["characters"], instances, data["instances"],
+                lambda _: digest, lambda *_: None)
+        self.assertEqual(len(compare()["collisions"]), 1)
+        with patch.dict(trace["contours"], {"outline":[[i,i] for i in range(32)]}):
+            self.assertIn("asset2", compare()["missing"])
+        del candidate["shared_face_review"]
+        trace["contours"]["eye"][0][0] += 1
+        self.assertFalse(compare()["collisions"])
+        del candidate["face_trace"]
+        self.assertEqual(compare()["missing"], ["asset2"])
+        self.assertFalse(run()["ready"])
+
     def test_design_drafts_resume_without_approval(self):
         roster = self.spec["characters"]
         def queue():
