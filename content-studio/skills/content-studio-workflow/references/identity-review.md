@@ -2,6 +2,13 @@
 
 Run [preflight](../scripts/preflight.py) and [render_guard](../scripts/render_guard.py) from the same installed revision. This applies to direct specialist calls as well as the [runner](../scripts/workflow.py). The approved plan freezes the steps, exclusions, evidence inputs and diagnostic ranges. Keep historical approvals intact. A legacy authored plan cannot authorise a new render until reconciled and approved.
 
+## First reference study
+
+When approved sheets do not exist, run a separate `preflight.py --folder D init --kind design --goal study --input guide.png --deliverable references.json` after profiling the study folder. Fill in `designs` keyed by identity. Each entry pins role, kind, design, version, views, expressions and local guide and brief paths with `guide_sha256` and `brief_sha256`. Review the plan and obtain approval before producing any artwork.
+
+1. I01 verifies the original guides and briefs. Confirm source rights.
+2. I02 uses the character-prompt method for bounded studies. The `reference_record` is a JSON map from identity to the character records described below. Supply each view and expression pair with matched lighting, SHA-256 and a distinct panel label when sharing a file. Attach a human decision file with actor `human`, reviewer, note, decision `approved`, sheet digest and `ratings[reference_id][criterion]` containing score, observation, location and defect. Each applicable score must reach 4.5. A generated study alone cannot pass. Design intake cannot dispatch film work. Transfer verified records into the production plan and verify them again at S01I.
+
 ## Execution order
 
 Each row requires all earlier applicable rows. A missing, changed, unreviewed or unresolved result blocks the next row. **Every applicable criterion must independently reach 4.5/5** with located evidence, no defect and any required human decision. The minimum governs. A scan verifies only what it measures.

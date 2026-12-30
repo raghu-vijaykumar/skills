@@ -362,8 +362,96 @@ def required_cells(inv):
     return result
 
 
+def design_plan(plan):
+    """A short, separately approved intake can establish the first reference.
+    It cannot dispatch animation, approve an asset or deliver a film.
+    """
+    cast = plan.get("designs", {})
+    steps = plan["steps"]
+    if (not cast or [step["id"] for step in steps] != ["I01", "I02"]
+            or not all(step["required"] for step in steps)
+            or steps[1].get("method_id") != "character-prompt"):
+        raise ValueError("Design intake requires a named roster, source review and sheet approval")
+    ar = engine()
+    for name, design in cast.items():
+        ar.identity.criteria(design, False)
+        if (not all(ar.TEXT(design.get(k)) for k in ("role", "design", "version", "brief", "guide"))
+                or any(not isinstance(design.get(field), list) or not design[field]
+                       or not all(map(ar.TEXT, design[field])) or len(set(design[field])) != len(design[field])
+                       for field in ("views", "expressions"))):
+            raise ValueError(f"{name}: name guide, brief, role, version, views and expressions")
+    return {"I01": dict(identity="guides"), "I02": dict(identity="sheets")}
+
+
+def design_evidence(root, plan, phase):
+    ar = engine()
+    identity = ar.identity
+    if phase == "guides":
+        data = {}
+        for name, design in plan["designs"].items():
+            for key in ("guide", "brief"):
+                path = local(root, design[key])
+                digest = identity.inc.fingerprint(path)
+                if digest != design.get(key+"_sha256"):
+                    raise ValueError(f"{name}: {key} changed. Review the new plan")
+                data[name+"/"+key] = digest
+        return identity.inc.digest(data)
+    # Allow new evidence paths, never a silently substituted identity or a
+    # discarded angle. Require separately recorded human decisions per design.
+    roster = identity.inc.parse(local(root, plan["reference_record"]).read_bytes())
+    if set(roster) != set(plan["designs"]):
+        raise ValueError("Incomplete reference roster")
+    for name, row in roster.items():
+        intent = plan["designs"][name]
+        for field in ("kind", "design", "role", "version", "views", "expressions"):
+            if row[field] != intent[field]:
+                raise ValueError(f"{name}: changed reference scope")
+        cells = set()
+        for ref in row["references"].values():
+            # A sheet can contain many panels. Never silently reuse the same
+            # panel as a second view or an expression change.
+            cell = (ref["sha256"], ref.get("panel", "whole"))
+            if cell in cells or not ar.TEXT(cell[1]) or not ar.TEXT(ref.get("lighting")):
+                raise ValueError(f"{name}: identify a distinct panel and lighting for each reference")
+            cells.add(cell)
+            from PIL import Image
+            with Image.open(local(root, ref["path"])) as image:
+                image.verify()
+        expected = {(view, exp) for view in row["views"] for exp in row["expressions"]}
+        if not expected <= {(r["view"], r["expression"]) for r in row["references"].values()}:
+            raise ValueError(f"{name}: missing matched expression view")
+        for axis in identity.criteria(row, False):
+            calibration = row.get("calibration", {}).get(axis, {})
+            if not ar.TEXT(calibration.get("basis")) or calibration.get("method") not in (
+                    "ratio", "contour", "rgb", "visual"):
+                raise ValueError(f"{name}: missing calibration for {axis}")
+            if calibration["method"] != "visual":
+                # Reject invalid calibration even before a first asset exists.
+                identity.grade(0, calibration.get("tolerance"))
+        approval = row["approval"]
+        decision = identity.inc.parse(local(root, approval["record"]).read_bytes())
+        if (decision.get("actor") != "human" or decision.get("decision") != "approved"
+                or decision.get("reviewer") != approval.get("reviewer")
+                or decision.get("sheet") != identity.sheet(row) or not ar.TEXT(decision.get("note"))):
+            raise ValueError(f"{name}: missing explicit human sheet decision")
+        for view in row["references"]:
+            for axis in identity.criteria(row, False):
+                rating = decision.get("ratings", {}).get(view, {}).get(axis, {})
+                score = rating.get("score")
+                if (type(score) not in (int, float) or not 4.5 <= score <= 5
+                        or rating.get("defect") is not False or not ar.TEXT(rating.get("location"))
+                        or not ar.TEXT(rating.get("observation"))):
+                    raise ValueError(f"{name}/{view}/{axis}: incomplete or below 4.5")
+    refs = identity.references(dict(characters=roster), root)
+    if not all(row["approved"] for row in refs.values()):
+        raise ValueError("Unapproved or changed reference sheets")
+    return identity.inc.digest(roster)
+
+
 def phase_plan(plan):
     """Require all applicable families, with reasoned omissions fixed before production."""
+    if plan.get("kind") == "design":
+        return design_plan(plan)
     if not applies(plan):
         return {}
     if not plan.get("authored_review"):
@@ -443,6 +531,13 @@ def stage_identity(root, plan, step, item, write, submit=False, plan_hash=None):
     phase = item.get("gates", {}).get("identity")
     if not phase:
         return
+    if plan.get("kind") == "design":
+        stamp = design_evidence(root, plan, phase)
+        if submit:
+            item["identity"] = stamp
+        elif item.get("identity") != stamp:
+            raise ValueError("Stale design evidence")
+        return
     module = engine().identity
     spec = plan["authored_review"]["inventory"]["cast"]
     if phase == "design":
@@ -490,6 +585,10 @@ def prerequisites(root, plan, checklist, write, target=None):
 
 def validate_steps(root, plan):
     phases = phase_plan(plan)
+    if plan.get("kind") == "design":
+        local(root, plan["reference_record"])
+        design_evidence(root, plan, "guides")
+        return
     for step in plan["steps"]:
         if (step.get("method_id") == "character-prompt" or step.get("characters")) and "identity" not in step:
             raise ValueError("Character assets and images require an identity review")

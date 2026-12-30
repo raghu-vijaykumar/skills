@@ -29,7 +29,7 @@ export function validatePreflight(draft, phase = 'start', master = null) {
     if (pending.length) throw new Error(`Preflight checklist incomplete: ${pending.map((item) => item.id).join(', ')}`);
     // A completed checklist is an index. Recompute scored evidence and exact
     // output hashes before accepting a package from any direct route.
-    if (plan.kind === 'remotion' || plan.authored_review || plan.steps.some((s) =>
+    if (plan.kind === 'remotion' || plan.kind === 'design' || plan.authored_review || plan.steps.some((s) =>
       s.evaluation || s.identity || ['blender-shot', 'blender-handoff'].includes(s.method_id))) {
       const script = fileURLToPath(new URL('../skills/content-studio-workflow/scripts/preflight.py', import.meta.url));
       const result = spawnSync(process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3'),

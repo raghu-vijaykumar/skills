@@ -22,7 +22,7 @@ For structured content, use [render.py](scripts/render.py) directly. It accepts 
 python content-studio/skills/content-studio-image/scripts/render.py render --input draft/card.json --style bento-box --output draft/image-review
 ```
 
-For a character image, preserve the subject description across candidate styles, generate bounded previews using the image generation tool, then choose and review one. Start a prompt with:
+For a new identity, start with the [design intake](../content-studio-workflow/references/identity-review.md#first-reference-study) before asset production. For a character image, preserve the subject description across candidate styles, generate bounded previews using the image generation tool, then choose and review one. Start a prompt with:
 
 ```powershell
 python content-studio/skills/content-studio-image/scripts/character_prompt.py --style anime --brief content-studio/skills/content-studio-image/examples/character-brief.txt

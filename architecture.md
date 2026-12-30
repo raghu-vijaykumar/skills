@@ -10,6 +10,8 @@ The diagram follows the [executable stage order](content-studio/skills/content-s
 
 ## Implemented review gates
 
+When reference sheets are missing, the [design intake](content-studio/skills/content-studio-workflow/references/identity-review.md#first-reference-study) verifies source guides at I01 and separately scores each view and expression at I02. The approved sheet feeds S01I. Intake alone grants no rendering permission.
+
 The [authored review workflow](content-studio/skills/content-studio-workflow/references/authored-review.md) now expands the approved inventory and replays 15 rubric categories, structure and joint checks, existing critique scorers and temporal scans before completion. It accepts bounded project-specific repair commands and compares candidates without overwriting the baseline. The character-generation providers and general workflow services below remain proposals.
 
 ## Existing system

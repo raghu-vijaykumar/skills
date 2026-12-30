@@ -97,6 +97,48 @@ class IdentityTests(unittest.TestCase):
         self.assertEqual(identity.grade(.05, .05), 4.5)
         self.assertLess(identity.grade(.051, .05), 4.5)
 
+    def test_design_intake_requires_view_grades_and_human_receipt(self):
+        from PIL import Image
+        from render_guard import dispatch
+        root = self.root
+        data = self.spec["characters"]["x"]
+        Image.new("RGB", (64,64), "navy").save(root/"sheet", "PNG")
+        data["references"]["side"]["sha256"] = inc.fingerprint(root/"sheet")
+        plan = dict(schema_version=1, kind="design", goal="study", inputs=["asset"],
+                    deliverables=["sheet"], system_profile={"profile":"test"},
+                    steps=preflight.default_steps("design"), reference_record="references.json",
+                    designs=dict(x=dict(data, guide="asset", brief="asset",
+                        guide_sha256=inc.fingerprint(root/"asset"), brief_sha256=inc.fingerprint(root/"asset"))))
+        preflight.write_json(root/preflight.PLAN_DIR/"plan.json",plan)
+        def run(*args):
+            return preflight.main(["--folder",str(root),*args])
+        def finish(key):
+            run("set","--id",key,"--status","done","--evidence","fixture")
+        run("approve","--note","fixture")
+        with self.assertRaises(ValueError):
+            dispatch(root,"proof")
+        with self.assertRaisesRegex(ValueError,"Complete I01"):
+            finish("I02")
+        finish("I01")
+        def submit(actor, score):
+            ratings = {k: dict(score=5, location="side view", observation="reviewed "+k, defect=False)
+                       for k in identity.criteria(data,False)}
+            ratings["eyes"]["score"]=score
+            preflight.write_json(root/"approval",dict(actor=actor,decision="approved",note="fixture",
+                sheet=identity.sheet(data),reviewer="fixture",ratings=dict(side=ratings)))
+            data["approval"].update(sheet=identity.sheet(data),sha256=inc.fingerprint(root/"approval"))
+            preflight.write_json(root/"references.json",dict(x=data))
+            finish("I02")
+        with self.assertRaisesRegex(ValueError,"human"):
+            submit("machine",5)
+        with self.assertRaisesRegex(ValueError,"eyes"):
+            submit("human",4.49)
+        submit("human",4.5)
+        run("verify","--phase","complete")
+        (root/"asset").write_bytes(b"new")
+        with self.assertRaisesRegex(ValueError,"changed"):
+            run("verify","--phase","complete")
+
     def test_master_needs_fresh_evidence(self):
         out = inc.fingerprint(self.root/"master.mp4")
         self.assertFalse(identity.check(self.root, self.spec, self.data, "master", out)["ready"])

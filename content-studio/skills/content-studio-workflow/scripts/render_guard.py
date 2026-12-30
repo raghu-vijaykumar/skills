@@ -65,6 +65,8 @@ def dispatch(root, job, start=None, stop=None, frames=None, output=None, inputs=
     plan, approval, checklist = [read(pf / (k+".json")) for k in ("plan", "approval", "checklist")]
     if any(x.get("plan_sha256") != digest for x in (approval, checklist)) or not approval.get("review_note"):
         raise ValueError("Missing or stale render plan approval")
+    if plan.get("kind") == "design":
+        raise ValueError("Design studies cannot produce film renders")
     hold = pf / "render-hold.json"
     policy = plan.get("render_policy", {})
     if hold.exists():

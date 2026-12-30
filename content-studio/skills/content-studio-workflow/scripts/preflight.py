@@ -438,6 +438,16 @@ def default_steps(kind: str, stage: str | None = None) -> list[dict]:
                  estimated_time="Estimate from page count", output="Page review notes",
                  acceptance="Resolve enlargement, crop, text and privacy concerns", required=True),
         ]
+    if kind == "design":
+        return [
+            dict(id="I01", title="Review sources and rights", required=True,
+                 route="Identify each guide and brief. Confirm provenance and review rights.",
+                 estimated_time="Inspect each design", output="Hashed guides and briefs",
+                 acceptance="All named source files match the approved plan"),
+            dict(id="I02", title="Review exact design sheets", method_id="character-prompt", required=True,
+                 route="Generate bounded studies. Review matched views, expressions and calibration with the creator.",
+                 estimated_time="Benchmark one design", output="references.json and explicit sheet decisions",
+                 acceptance="Each sheet is complete, calibrated and approved separately by a person")]
     if kind == "linkedin":
         # A text-only opinion has no camera source or rendered master.
         return [
@@ -631,8 +641,8 @@ def check_storyboard(draft, plan, checklist, step=None, evidence=(), reason=""):
 
 
 def validate_plan(plan: dict) -> None:
-    if plan.get("schema_version") != 1 or plan.get("kind") not in {"edited", "remotion", "linkedin", "album"}:
-        raise ValueError("Plan needs schema_version 1 and kind edited, remotion, linkedin or album")
+    if plan.get("schema_version") != 1 or plan.get("kind") not in {"edited", "remotion", "linkedin", "album", "design"}:
+        raise ValueError("Plan needs schema_version 1 and kind edited, remotion, linkedin, album or design")
     shorts_plan(plan)
     if plan["kind"] == "album":
         # Use the same units and allocation limits before approval and export.
@@ -678,6 +688,9 @@ def validate_plan(plan: dict) -> None:
         if step.get("method_id"):
             if not isinstance(step["method_id"], str):
                 raise ValueError(f"Step {step['id']} method_id must be a string")
+            if plan["kind"] == "design" and step["method_id"] == "character-prompt":
+                ids.add(step["id"])
+                continue
             # Album operations use Pillow, outside the FFmpeg capability table.
             if plan["kind"] == "album" and step["method_id"] in {"scan", "proof", "render"}:
                 ids.add(step["id"])
@@ -708,7 +721,8 @@ def validate_plan(plan: dict) -> None:
                 break
             if AUTHORED["applies"](plan) and step["title"] not in ("Review sources and rights", "Approve design references"):
                 raise ValueError("Schedule storyboard review before production steps")
-    required_review = ("Review exact album" if plan["kind"] == "album" else
+    required_review = ("Review exact design sheets" if plan["kind"] == "design" else
+                       "Review exact album" if plan["kind"] == "album" else
                        "Review exact LinkedIn package" if plan.get("kind") == "linkedin" else
                        "Review source handoff" if plan.get("stage") == "source-prep" else "Review exact final render")
     for title in ("Review sources and rights", required_review):
@@ -749,7 +763,7 @@ def main(argv: list[str] | None = None) -> int:
     profile_parser.add_argument("--method", action="append", default=[],
                                 help="selected method ID to check against this FFmpeg build; repeatable")
     init = sub.add_parser("init")
-    init.add_argument("--kind", required=True, choices=("edited", "remotion", "linkedin", "album"))
+    init.add_argument("--kind", required=True, choices=("edited", "remotion", "linkedin", "album", "design"))
     init.add_argument("--page-size", help="Required for albums, width x height with units e.g. 8x10in")
     init.add_argument("--stage", choices=("source-prep", "edited-render"),
                       help="edited kind: raw-folder handoff (default) or supplied-render continuation")
@@ -806,6 +820,8 @@ def main(argv: list[str] | None = None) -> int:
                 "published_video_insights": published_video_insights(draft),
                 "steps": default_steps(args.kind, args.stage),
                 "notes": "Edit routes, steps, estimates and review criteria before asking for approval."}
+        if args.kind == "design":
+            plan.update(designs={}, reference_record="references.json")
         if args.kind == "remotion":
             plan["storyboard_review"] = {"step": "S02", "input": "storyboard.json", "pdf": "storyboard.pdf"}
             # Fill these fields during storyboarding, before exact-plan approval.
