@@ -17,7 +17,7 @@
         <mxCell id="a0" value="S01   Rights and sources&#10;Approve scope and inputs" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=#DFEAF8;fontColor=#132C49;fontFamily=Helvetica;fontSize=17;fontStyle=1;align=center;spacingLeft=4;" vertex="1" parent="1">
           <mxGeometry x="40" y="117" width="320" height="82" as="geometry" />
         </mxCell>
-        <mxCell id="a1" value="S01I   Every character&#10;I01 / I02 · Likeness first" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=#DFEAF8;fontColor=#132C49;fontFamily=Helvetica;fontSize=17;fontStyle=1;align=center;spacingLeft=4;" vertex="1" parent="1">
+        <mxCell id="a1" value="S01I   Every character&#10;I01 / I02 · Likeness gate" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=#DFEAF8;fontColor=#132C49;fontFamily=Helvetica;fontSize=17;fontStyle=1;align=center;spacingLeft=4;" vertex="1" parent="1">
           <mxGeometry x="410" y="117" width="320" height="82" as="geometry" />
         </mxCell>
         <mxCell id="a0a1" edge="1" parent="1" source="a0" target="a1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#516783;">

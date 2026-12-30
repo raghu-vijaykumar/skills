@@ -151,6 +151,14 @@ This rule groups sibling asset views by identity. Later rig, movement and delive
 
 On submission the workflow writes `.content-studio/preflight/reviews/<step>-design.json` from current files and decisions. An optional `<step>-drafts.json` beside it uses the design CLI draft format. A direct design CLI report uses the same scheduler. A report or draft cannot grant approval.
 
+### Independent likeness findings
+
+At I02 and S01I attach each independent foundation review as `design_screen` with a study-relative `path` and `sha256` in its character record. Pin the same link in the design plan when available. A changed planned link requires a revised plan. Existing records without a screen retain the human inspection path. The runtime cannot discover off-record findings.
+
+The JSON record binds `identity`, `basis` from `identity.screen_basis(character)`, `implementation` from `incremental.version()`, versioned `evaluator`, nonempty `inputs` mapping source paths to hashes, and `results`. Each foundation panel and axis pair appears exactly once. Include `panel`, `axis`, `location` matching the reference panel label (default to the key), individual `observation`, numeric `score` and boolean `defect`. Set both score and defect to null for insufficient evidence. Include a specific `correction` for every defect, score below 4.5 or unresolved comparison.
+
+Use `findings` in the work packet for a bounded redraw (`correct`) or a better view (`collect`). Recheck against the pinned sources and replace the report on the new revision. A stale or incomplete report blocks the drawing. No positive screen result earns human credit. Prior approvals cannot override a current finding.
+
 Resolve `resume.work.blockers` across each drawing before detail work. Require whole likeness, style, silhouette, applicable face and body proportions and applicable head contour. Inspect at most eight independent criteria per packet. Look up the revision in `inspection.drawings` and open the indicated evidence panels together, including the matching body for assembled comparisons. Each check still needs its own located observation, defect flag and score of at least 4.5. A failure goes to correction in its phase. Missing or duplicate evidence needs inspection. The count under `waiting` stays open. Other drawings can proceed.
 
 These are human review groups. They do not dispatch an AI provider or claim automated scores. For identical, source-bound background silhouettes, `resume.reused_inspections` identifies the validated inspection link already signed for a member. A new draft for the revision takes precedence over reuse. Continue individual decisions under `decisions_required`. Missing files, invalid links and stale revisions never authorize progression.

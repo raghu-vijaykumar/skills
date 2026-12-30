@@ -1,5 +1,6 @@
 """Character likeness. Measure each identity and appearance, including nonhuman cast."""
 import argparse
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -475,6 +476,8 @@ def inspection_queue(roster, identities):
                                       reference_root=char.get("reference_root", "."),
                                       guide=char.get("guide"), guide_sha256=char.get("guide_sha256"),
                                       sources=char.get("design_sources", {}))
+        if state.get("findings"):
+            drawings[revision]["findings"] = state["findings"]
         drawings[revision]["identities"].append(name)
         if state["approved"] and state.get("shared_inspection"):
             drawings[revision].setdefault("verified_links", {})[name] = state["shared_inspection"]
@@ -509,7 +512,64 @@ def shared_ratings(root, name, char, decision, implementation, cache):
     return cache[token]
 
 
-def validate_receipt(root, name, row, *, implementation=None, inspections=None):
+def screen_basis(char):
+    """Bind a screen to the design without a circular hash of the report itself."""
+    return sheet({key: value for key, value in char.items() if key != "design_screen"})
+
+
+def design_screen(root, name, char, implementation):
+    """A recorded negative finding can veto a drawing, never authorize it."""
+    if "design_screen" not in char:
+        return {}
+    link = char["design_screen"]
+    path = reference_file(root, char, link["path"])
+    raw = path.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != link["sha256"]:
+        raise ValueError(f"{name}: changed design screen")
+    report = inc.parse(raw)
+    if (report["identity"] != name or report["basis"] != screen_basis(char)
+            or report["implementation"] != implementation or not inc.text(report["evaluator"])
+            or not isinstance(report["inputs"], dict) or not report["inputs"]):
+        raise ValueError(f"{name}: stale or unbound design screen")
+    for file, fingerprint in report["inputs"].items():
+        if inc.fingerprint(reference_file(root, char, file)) != fingerprint:
+            raise ValueError(f"{name}: changed screen evidence {file}")
+    required = {(p, a) for p, a in design_checks(char) if a in FOUNDATION}
+    findings, notes = {}, set()
+    for item in report["results"]:
+        panel, axis = item["panel"], item["axis"]
+        row = char["references"].get(panel) or char.get("body_references", {}).get(panel)
+        note = item["observation"]
+        if ((panel, axis) not in required or item["location"] != row.get("panel", panel)
+                or not inc.text(note) or len(note.strip()) < 12
+                or " ".join(note.casefold().split()) in notes):
+            raise ValueError(f"{name}: duplicate or unsupported design screen judgment")
+        required.remove((panel, axis))
+        notes.add(" ".join(note.casefold().split()))
+        score = item["score"]
+        if score is None and item["defect"] is None:
+            state = "unresolved"
+        elif type(score) in (float, int) and 0 <= score <= 5 and type(item["defect"]) is bool:
+            state = "failed" if score < 4.5 or item["defect"] else "aligned"
+        else:
+            raise ValueError(f"{name}: invalid design screen score")
+        if state != "aligned":
+            if not inc.text(item["correction"]):
+                raise ValueError(f"{name}: missing next action for {panel}/{axis}")
+            findings.setdefault(panel, {})[axis] = dict(item, state=state)
+    if required:
+        raise ValueError(f"{name}: incomplete design screen")
+    return findings
+
+
+def validate_receipt(root, name, row, *, implementation=None, inspections=None, result=None):
+    findings = design_screen(root, name, row, implementation or inc.version())
+    if result is not None:
+        result["design_verified"] = True
+    if findings:
+        if result is not None:
+            result["findings"] = findings
+        raise ValueError(f"{name}: resolve the design screen before approval")
     approval = row.get("approval", {})
     if not approval.get("record"):
         raise ValueError(f"{name}: missing explicit human sheet decision")
@@ -575,7 +635,7 @@ def design_work(queue, pending):
                 # An assembled inspection needs both the portrait and matching
                 # body. Do not send a portrait-only feature to the body panel.
                 body = item["reference"].get("body_reference") if axis in ASSEMBLED else None
-                route = "correct" if status == "failed" else "inspect"
+                route = {"failed": "correct", "unresolved": "collect"}.get(status, "inspect")
                 groups.setdefault((body, route), []).append(axis)
             for (body, route), axes in groups.items():
                 evidence = [panel, body] if body else [panel]
@@ -585,6 +645,9 @@ def design_work(queue, pending):
                     packets.append(dict(revision=revision, panel=panel, evidence=evidence,
                                         phase="foundation" if first else "detail", route=route,
                                         checks={k: rows[k] for k in checks}))
+                    actions = drawing.get("findings", {}).get(panel, {})
+                    if any(k in actions for k in checks):
+                        packets[-1]["findings"] = {k: actions[k] for k in checks if k in actions}
     return dict(packets=packets, eligible=eligible, held=held, blockers=blocked,
                 waiting=sum(len(keys) for panels in held.values() for keys in panels.values()))
 
@@ -623,8 +686,12 @@ def resume_inspections(queue, drafts):
                 invalid.append(revision)
         for panel, spec in panels.items():
             states = rating_states(spec["criteria"], ratings.get(panel, {}))
+            # Human drafts can add a failure but cannot erase an existing one.
+            for axis, finding in drawing.get("findings", {}).get(panel, {}).items():
+                if states[axis] != "failed":
+                    states[axis] = finding["state"]
             for axis, status in states.items():
-                counts[status] += 1
+                counts[status] = counts.get(status, 0) + 1
                 if status != "verified":
                     pending.setdefault(revision, {}).setdefault(panel, {})[axis] = status
     return dict(counts=counts, pending=pending, ignored=invalid, draft_digest=inc.digest(drafts),
@@ -660,8 +727,9 @@ def references(spec, root):
             result["measurements"] = []
             validate_design(root, name, char, attachment_cache=attachment_cache,
                             measurements=result["measurements"])
-            result["design_verified"] = True
-            shared = validate_receipt(root, name, char, implementation=implementation, inspections=inspections)
+            # Only expose packets after checking the screen and its evidence.
+            shared = validate_receipt(root, name, char, implementation=implementation,
+                                      inspections=inspections, result=result)
             if shared:
                 result["shared_inspection"] = shared
             result["approved"] = True

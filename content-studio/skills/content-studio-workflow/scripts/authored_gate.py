@@ -553,6 +553,9 @@ def design_evidence(root, plan, phase, write=None):
         if any(row.get("design_sources", {}).get(path) != digest
                for path, digest in intent.get("design_sources", {}).items()):
             raise ValueError(f"{name}: changed design source")
+        # Never drop a commissioned screen while swapping the review roster.
+        if "design_screen" in intent and intent["design_screen"] != row.get("design_screen"):
+            raise ValueError(f"{name}: changed design screen")
         if "framing" in intent and row.get("framing") != intent["framing"]:
             raise ValueError(f"{name}: changed reference framing")
         # A submitted sheet cannot drop its original guide, change an insert

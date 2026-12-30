@@ -248,6 +248,56 @@ print(json.dumps([dict(key=c['key'],token=c['token'],location=p['context']['loca
         rows["extra"] = rows["nose"]
         self.assertEqual(identity.resume_inspections(q, draft)["ignored"], [rev])
 
+    def test_screen_veto_survives_signed_decision_and_complete_draft(self):
+        char = self.spec["characters"]["x"]
+        report = dict(identity="x", basis=identity.screen_basis(char), implementation=inc.version(),
+                      evaluator="paired visual study v1", inputs={"sheet": inc.fingerprint(self.root/"sheet")},
+                      results=[dict(panel=p, axis=a, score=4.5, defect=False, location=p,
+                                    observation=f"Matched {a} in side panel", correction="Compare the jaw")
+                               for p, a in identity.design_checks(char) if a in identity.FOUNDATION])
+        decision = inc.parse((self.root/"approval").read_bytes())
+        def bind():
+            preflight.write_json(self.root/"pass.json", report)
+            char["design_screen"] = dict(path="pass.json", sha256=inc.fingerprint(self.root/"pass.json"))
+            decision["sheet"] = identity.sheet(char)
+            preflight.write_json(self.root/"approval", decision)
+            char["approval"].update(sheet=decision["sheet"], sha256=inc.fingerprint(self.root/"approval"))
+            return identity.references(self.spec, self.root)
+        self.assertTrue(bind()["x"]["approved"])
+        import authored_gate
+        plan = dict(reference_record="subset", designs={"x": dict(char)})
+        preflight.write_json(self.root/"subset", {"x": dict(char)})
+        authored_gate.design_evidence(self.root, plan, "sheets")
+        preflight.write_json(self.root/"subset", {"x": {k:v for k,v in char.items() if k!="design_screen"}})
+        with self.assertRaisesRegex(ValueError, "changed design screen"):
+            authored_gate.design_evidence(self.root, plan, "sheets")
+        a, b = report["results"][:2]
+        a.update(score=4.49)
+        b.update(score=None, defect=None)
+        refs = bind()
+        self.assertFalse(refs["x"]["approved"])
+        q = identity.inspection_queue(self.spec["characters"], refs)
+        rev = q["decisions"]["x"]["revision"]
+        draft = {rev: dict(actor="human", reviewer="test", revision=rev, ratings=decision["ratings"])}
+        work = identity.resume_inspections(q, draft)["work"]
+        self.assertEqual({p["route"] for p in work["packets"]}, {"collect", "correct"})
+        self.assertEqual(work["eligible"], 2)
+        self.assertTrue(all(p["findings"] for p in work["packets"]))
+        with self.assertRaisesRegex(ValueError, "resolve"):
+            identity.validate_receipt(self.root, "x", char)
+        (self.root/"pass.json").write_text("{}")
+        self.assertFalse(identity.references(self.spec, self.root)["x"]["design_verified"])
+        for field, bad in [("identity","y"), ("implementation","old"), ("basis","other"),
+                           ("inputs",{"sheet":"wrong"}), ("results",report["results"][:-1]),
+                           ("results",report["results"]+[a])]:
+            with self.subTest(field=field):
+                previous = report[field]
+                report[field] = bad
+                self.assertFalse(bind()["x"]["design_verified"])
+                report[field] = previous
+        a.update(score=True)
+        self.assertFalse(bind()["x"]["design_verified"])
+
     def test_inline_decision_is_actor_and_version_bound(self):
         import copy
         data = self.spec["characters"]["x"]
