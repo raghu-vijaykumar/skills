@@ -229,12 +229,47 @@ def step_review(root, step, write, prior=None, *, submission=False, plan_hash=No
     return stamp
 
 
+def identity_outputs(root, settings, *, verify=True):
+    """A stage may inspect separate sprites, turnarounds or bounded shot files."""
+    module = engine().incremental
+    output = settings["output"]
+    if not isinstance(output, dict):
+        file = local(root, output)
+        return module.fingerprint(file) if verify else None
+    stage = settings["stage"]
+    required = {r["id"] for r in settings["cast"]["instances"] if r["stage"] == stage}
+    if stage not in ("asset", "rig", "blocking", "shot") or not output or set(output) != required:
+        raise ValueError("Map every stage instance to an approved output")
+    files = {}
+    result = {}
+    for ident, path in output.items():
+        file = local(root, path)
+        if verify:
+            if file not in files:
+                files[file] = module.fingerprint(file)
+            result[ident] = dict(path=file.relative_to(root).as_posix(), sha256=files[file])
+    return result
+
+
 def evaluate_repair(root, config, item, baseline, module):
     """Replay evidence without executing the repair or trusting the journal verdict."""
     evidence = module.parse(local(root, item["observations"]).read_text("utf-8-sig"))
     if "cast" in config:
         revised = module.fingerprint(local(root, item["paths"]["output"]))
-        if revised == module.fingerprint(local(root, config["output"])):
+        original = identity_outputs(root, config)
+        if isinstance(original, dict):
+            # A changed file affects every instance using it. Keep other
+            # outputs pinned so an unrelated edit cannot repair the target.
+            for path, expected in baseline["files"].items():
+                if expected and module.fingerprint(local(root, path)) != expected:
+                    raise ValueError("Baseline changed during identity repair")
+            target = original[item["target"].split("/", 1)[0]]
+            if target["sha256"] == revised:
+                raise ValueError("Identical asset cannot correct an identity defect")
+            replacement = dict(path=local(root, item["paths"]["output"]).relative_to(root).as_posix(),
+                               sha256=revised)
+            revised = {key: replacement if row == target else row for key, row in original.items()}
+        elif revised == original:
             raise ValueError("Identical asset cannot correct an identity defect")
         return engine().identity.check(root, config["cast"], evidence, config["stage"], revised, baseline)
 
@@ -310,7 +345,7 @@ def character_step(root, step, write, prior=None, plan_hash=None):
     module = engine().identity
     file = local(root, settings["evidence"])
     observations = module.inc.parse(file.read_bytes()) if file.is_file() else {}
-    output = module.inc.fingerprint(local(root, settings["output"]))
+    output = identity_outputs(root, settings)
     previous = module.inc.parse(local(root, settings["previous"]).read_bytes()) if settings.get("previous") else {}
     result = module.check(root, settings["cast"], observations, stage, output, previous)
     if plan_hash and settings.get("adapter") and result["packets"]:
@@ -431,6 +466,8 @@ def design_evidence(root, plan, phase):
         raise ValueError("Incomplete reference roster")
     for name, row in roster.items():
         intent = plan["designs"][name]
+        if "framing" in intent and row.get("framing") != intent["framing"]:
+            raise ValueError(f"{name}: changed reference framing")
         for field in ("kind", "design", "role", "version", "views", "expressions",
                       "guide", "guide_sha256", "brief", "brief_sha256"):
             if field in ("guide", "guide_sha256", "brief", "brief_sha256") and field not in row:
@@ -613,8 +650,8 @@ def validate_steps(root, plan):
                     raise ValueError("Invalid identity repair")
                 local(root, row["observations"])
                 local(root, row["paths"]["output"])
-            for key in ("evidence", "output"):
-                local(root, settings[key])
+            local(root, settings["evidence"])
+            identity_outputs(root, settings, verify=False)
         if "evaluation" not in step:
             continue
         spec = step["evaluation"]

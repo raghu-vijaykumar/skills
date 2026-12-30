@@ -14,7 +14,7 @@ Transfer reviewed artwork from design intake to production with a draft-local st
 
 ## Implemented review gates
 
-When reference sheets are missing, the [design intake](content-studio/skills/content-studio-workflow/references/identity-review.md#first-reference-study) verifies source guides at I01 and separately scores each view and expression at I02. The approved sheet feeds S01I. Intake alone grants no rendering permission.
+When reference sheets are missing, the [design intake](content-studio/skills/content-studio-workflow/references/identity-review.md#first-reference-study) verifies source guides at I01 and separately scores each view and expression at I02. Separate portrait and full-body panels feed independent judgments. Match body angle and lighting at intake, then match the pose at each comparison. The approved sheet feeds S01I. From S02A through S03P an instance map can bind separate comparison files. Proof and master each require one exact output. Intake alone grants no rendering permission.
 
 The [authored review workflow](content-studio/skills/content-studio-workflow/references/authored-review.md) now expands the approved inventory and replays 15 rubric categories, structure and joint checks, existing critique scorers and temporal scans before completion. It accepts bounded project-specific repair commands and compares candidates without overwriting the baseline. The character-generation providers and general workflow services below remain proposals.
 

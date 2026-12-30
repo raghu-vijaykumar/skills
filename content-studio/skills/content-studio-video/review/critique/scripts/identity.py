@@ -162,6 +162,59 @@ def reference_file(root, row, file):
     return path
 
 
+# Static body evidence can be shared by several portraits at the same angle.
+# All acted instances still get independent judgments on their own pixels.
+BODY = {"silhouette", "body_proportions", "clothing"}
+ASSEMBLED = {"whole_likeness", "style", "accessories", "markings", "color"}
+
+
+def body_gaps(char):
+    framing = char.get("framing")
+    if framing not in ("portrait", "full-body"):
+        raise ValueError("Declare sheet framing as portrait or full-body")
+    bodies = char.get("body_references", {})
+    if framing != "portrait":
+        if bodies or any("body_reference" in r for r in char["references"].values()):
+            raise ValueError("Use portrait framing for separate body references")
+        return {}
+    if not isinstance(bodies, dict) or set(bodies) & set(char["references"]):
+        raise ValueError("Use distinct body and portrait panel IDs")
+    gaps = {}
+    for key, ref in char["references"].items():
+        anchor = ref.get("body_reference")
+        body = bodies.get(anchor)
+        if not body:
+            gaps[key] = "missing full-body panel"
+        elif any(body.get(k) != ref[k] for k in ("view", "lighting")):
+            gaps[key] = "body view or lighting mismatch"
+    for key, body in bodies.items():
+        if (not inc.text(key) or body.get("framing") != "full-body"
+                or not all(inc.text(body.get(k)) for k in ("pose", "panel", "view", "lighting"))):
+            raise ValueError("Name the full-body pose, panel, view and lighting")
+        if body["view"] not in char["views"]:
+            raise ValueError("Undeclared body view")
+    return gaps
+
+
+def design_checks(char):
+    axes = criteria(char, False)
+    split = char.get("framing") == "portrait"
+    for key in char["references"]:
+        for axis in axes:
+            if not split or axis not in BODY:
+                yield key, axis
+    for key in char.get("body_references", {}):
+        for axis in axes:
+            if axis in BODY:
+                yield key, axis
+
+
+def anchor_for(char, ref, axis, instance):
+    if char.get("framing") == "portrait" and axis in BODY:
+        return char.get("body_references", {}).get(instance.get("body_reference", ref.get("body_reference")), {})
+    return ref
+
+
 def validate_design(root, name, row):
     """Verify the pinned drawing inputs and panels even before a human decision."""
     if not row.get("views") or not row.get("expressions") or not row.get("references"):
@@ -178,12 +231,14 @@ def validate_design(root, name, row):
         if inc.fingerprint(path) != digest:
             raise ValueError(f"{name}: stale design source {source}")
 
+    gaps = body_gaps(row)
     cells, inspected = set(), set()
-    for ref in row["references"].values():
+    for ref in [*row["references"].values(), *row.get("body_references", {}).values()]:
         # A sheet can contain many panels. Never silently reuse the same
         # panel as a second view or an expression change.
         cell = (ref["sha256"], ref.get("panel", "whole"))
-        if cell in cells or not inc.text(cell[1]) or not inc.text(ref.get("lighting")):
+        if (cell in cells or not inc.text(cell[1]) or not inc.text(ref.get("lighting"))
+                or any(d == cell[0] and "whole" in (label, cell[1]) for d, label in cells)):
             raise ValueError(f"{name}: identify a distinct panel and lighting for each reference")
         cells.add(cell)
         from PIL import Image
@@ -218,6 +273,8 @@ def validate_design(root, name, row):
         if calibration["method"] != "visual":
             # Reject invalid calibration even before a first asset exists.
             grade(0, calibration.get("tolerance"))
+    if gaps:
+        raise ValueError(f"{name}: incomplete matched body evidence for {', '.join(gaps)}")
 
 
 def validate_receipt(root, name, row):
@@ -233,14 +290,13 @@ def validate_receipt(root, name, row):
             or decision.get("reviewer") != approval.get("reviewer")
             or decision.get("sheet") != sheet(row) or not inc.text(decision.get("note"))):
         raise ValueError(f"{name}: missing explicit human sheet decision")
-    for view in row["references"]:
-        for axis in criteria(row, False):
-            rating = decision.get("ratings", {}).get(view, {}).get(axis, {})
-            score = rating.get("score")
-            if (type(score) not in (int, float) or not 4.5 <= score <= 5
-                    or rating.get("defect") is not False or not inc.text(rating.get("location"))
-                    or not inc.text(rating.get("observation"))):
-                raise ValueError(f"{name}/{view}/{axis}: incomplete or below 4.5")
+    for view, axis in design_checks(row):
+        rating = decision.get("ratings", {}).get(view, {}).get(axis, {})
+        score = rating.get("score")
+        if (type(score) not in (int, float) or not 4.5 <= score <= 5
+                or rating.get("defect") is not False or not inc.text(rating.get("location"))
+                or not inc.text(rating.get("observation"))):
+            raise ValueError(f"{name}/{view}/{axis}: incomplete or below 4.5")
 
 
 def references(spec, root):
@@ -249,6 +305,9 @@ def references(spec, root):
     for name, char in spec["characters"].items():
         result = dict(approved=False, design_verified=False, sheet=sheet(char), omissions=char.get("omissions", {}))
         try:
+            if char.get("framing") == "portrait":
+                result["body_gaps"] = body_gaps(char)
+                result["mapped_checks"] = sum(1 for _ in design_checks(char))
             validate_design(root, name, char)
             result["design_verified"] = True
             validate_receipt(root, name, char)
@@ -343,6 +402,10 @@ def check(root, spec, evidence, stage, output=None, previous=None):
               "master": ["asset", "shot", "delivery"], "image": ["asset", "image"]}
     levels.update(rig=["rig"], blocking=["blocking"], shot=["shot"])
     stages = levels[stage]
+    if isinstance(output, dict):
+        required = {r["id"] for r in spec["instances"] if r["stage"] == stage}
+        if stage not in ("asset", "rig", "blocking", "shot") or not output or set(output) != required:
+            raise ValueError("Require an exact stage output or a complete isolated instance map")
     coverage = visibility(root, spec, stages)
     cache = {}
 
@@ -384,7 +447,11 @@ def check(root, spec, evidence, stage, output=None, previous=None):
         valid = (identities[name]["approved"] and match and actual and actual == cand.get("sha256")
                  and cand.get("character") == name and cand.get("sheet") == sheet(char))
         if row["stage"] == stages[-1]:
-            valid = valid and output and actual == output
+            if isinstance(output, dict):
+                valid = valid and output[ident] == dict(
+                    path=(root / path).resolve().relative_to(root).as_posix(), sha256=actual)
+            else:
+                valid = valid and output and actual == output
         if not valid:
             issue(ident, "Unapproved sheet, missing evidence, mismatched view, light, identity or exact output")
         deps = []
@@ -394,6 +461,14 @@ def check(root, spec, evidence, stage, output=None, previous=None):
                 key = ident + "/" + label
                 deps.append(key)
                 graph["inputs"][key] = dict(path=file)
+        split = char.get("framing") == "portrait"
+        body = anchor_for(char, ref or {}, "silhouette", row) if split else None
+        body_deps = []
+        if body and deps:
+            label = ident + "/body"
+            file = reference_file(root, char, body["path"]).relative_to(root).as_posix()
+            graph["inputs"][label] = dict(path=file)
+            body_deps = [label]
         moving = row["stage"] in ("blocking", "shot", "delivery")
         for axis in criteria(char, moving):
             if stage == "asset" and axis in row.get("defer", {}):
@@ -415,6 +490,27 @@ def check(root, spec, evidence, stage, output=None, previous=None):
                 style=char["design"], representation=row["representation"], context=inc.digest(row),
                 view=row["view"], location=row["location"], inputs=deps, reference_revision=sheet(char),
                 modality="video" if moving else "image", question=calibration.get("basis"))
+            if split and not body_deps and (axis in BODY | ASSEMBLED or axis == "temporal_identity"):
+                data["applicable"] = None
+                issue(key, "Missing body reference")
+                continue
+            if body_deps:
+                # Send only the necessary panels. Keep registration, lighting and
+                # pose in the request so different evidence cannot share a batch.
+                if axis in BODY or axis in ASSEMBLED or moving and axis == "temporal_identity":
+                    data["inputs"] = body_deps + (deps[1:] if axis in BODY else deps)
+                    data.update(body_panel=body["panel"], reference_pose=body["pose"])
+                    if any(body[k] != row[k] for k in ("pose", "lighting", "view")):
+                        data["applicable"] = None
+                        issue(key, "Missing full-body reference for this pose")
+                        continue
+                else:
+                    # Sheet approval remains global. A newly approved body-only
+                    # change need not evict a measured, unchanged face anchor.
+                    data["reference_revision"] = sheet({k: v for k, v in char.items()
+                                                        if k != "body_references"})
+                if axis not in BODY:
+                    data["portrait_panel"] = ref.get("panel", "whole")
             if not applicable:
                 continue
             if row["stage"] == "delivery" or axis in cand.get("ratings", {}):
@@ -429,10 +525,11 @@ def check(root, spec, evidence, stage, output=None, previous=None):
                     observations[key] = observed
             elif observed:
                 try:
-                    metrics = calibrated_measure(calibration, ref["landmarks"][axis], observed["sample"])
+                    anchor = anchor_for(char, ref, axis, row)["landmarks"][axis]
+                    metrics = calibrated_measure(calibration, anchor, observed["sample"])
                     score = grade(metrics[2], calibration["tolerance"])
                     raw[key] = dict(method=method, metrics=metrics, tolerance=calibration["tolerance"],
-                                    sample=observed["sample"], reference=ref["landmarks"][axis])
+                                    sample=observed["sample"], reference=anchor)
                     observations[key] = dict(observed, score=score, defect=score < inc.FLOOR,
                                              location=row["location"])
                 except (KeyError, TypeError, ValueError, ArithmeticError):
@@ -474,7 +571,7 @@ def check(root, spec, evidence, stage, output=None, previous=None):
             reusable.pop(key)
             continue
         try:
-            ref = char["references"][by_id[ident]["reference"]]["landmarks"][axis]
+            ref = anchor_for(char, char["references"][by_id[ident]["reference"]], axis, by_id[ident])["landmarks"][axis]
             method = calibration["method"]
             metrics = calibrated_measure(calibration, ref, observed["sample"])
             if (measurement.get("sample") != observed["sample"]

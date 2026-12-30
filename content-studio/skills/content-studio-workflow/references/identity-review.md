@@ -13,6 +13,18 @@ Direct identity checks replay the same per-panel decision and verify each sheet 
 
 For unchanged deterministic checks, carry forward the measured anchors and recompute the score against the current reference and tolerance. A replacement observation invalidates the cached judgment even when the replacement is empty. Delivery always requires fresh observations on the exact output.
 
+## Portrait and body coverage
+
+Declare `framing` as `full-body` for complete views or `portrait` for cropped sheets, including on new study plans. Older records without framing remain on disk and require classification and a decision bound to the classified sheet before reuse. A declared crop is a reviewer assertion. The software checks file integrity and matching labels. It cannot infer actual framing from those labels.
+
+For a portrait, map each `references[panel].body_reference` to an entry in `body_references`. Give it a unique ID, `framing: full-body`, path, SHA-256, panel locator, pose, view and lighting. Match view and lighting exactly. A whole file cannot also be a distinct panel of itself. Use a separate pose-specific body ID on an instance when the pose changes. A missing or mismatched pose leaves its body and assembled judgments open.
+
+At I02 score silhouette, body proportions and applicable clothing once per distinct body panel under its own ID. Score the face independently per expression. For whole likeness, style, color, markings and accessories inspect both sources per expression. A shared static panel may serve multiple expressions in the same angle. At asset, rig, blocking, shot and delivery stages compare every actual state independently. A body-only revision still requires renewed sheet acceptance. Eligible unchanged facial measurements can then be reused if their evidence tokens still match. Partial reports list `body_gaps`. Never use an unapproved candidate as its own guide.
+
+## Separate comparison files
+
+For asset, rig, blocking and shot steps, `identity.output` can be a single path or a map from every instance ID at that stage to its draft-relative path. Repeated files are permitted. The workflow checks each candidate path and digest. A repair substitutes the targeted file for every instance using that file and keeps unrelated paths pinned. Provide observations for the affected instances and replay the rest. Direct image, proof and master jobs still require one exact output. Never combine separate excerpts into a delivery verdict.
+
 ## Editable drawings and transfer
 
 At I02, list linked source files in each character’s `design_sources` map using study-relative paths and SHA-256 values. Include the editable drawing and its linked plates. Keep the guide and brief hashes from the intake plan. Declare production part IDs before review. Inspect the roster before signing with `identity.py --stage design --root STUDY --spec STUDY/references.json --out REPORT`. The report separates file and calibration validation (`design_verified`) from human acceptance (`approved`). Exit 2 leaves the gate open. The file check alone cannot establish visual quality or that the exported pixels match a drawing.

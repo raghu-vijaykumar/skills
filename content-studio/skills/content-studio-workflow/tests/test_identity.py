@@ -21,7 +21,7 @@ def fixture(root, species="human"):
     view = dict(view="side", lighting="neutral", expression="calm")
     ref = dict(view, path="sheet", sha256=inc.fingerprint(root/"sheet"),
                landmarks={"face_proportions": [[0,0],[5,0],[0,0],[0,10]]})
-    char = dict(kind=species, role="background", design="paint", parts=["hero"],
+    char = dict(kind=species, framing="full-body", role="background", design="paint", parts=["hero"],
                 views=["side"], expressions=["calm"], version="test", references={"side": ref})
     char["calibration"] = {k: dict(method="visual", route="human", basis=f"Compare {k} to fixture")
                            for k in identity.criteria(char, True)}
@@ -68,6 +68,155 @@ class IdentityTests(unittest.TestCase):
 
     def check(self):
         return identity.check(self.root, self.spec, self.data, "proof", inc.fingerprint(self.root/"proof.mp4"))
+
+    def test_portrait_requires_separate_matched_body(self):
+        from PIL import Image
+        char = self.spec["characters"]["x"]
+        del char["framing"]
+        self.assertIn("framing", identity.references(self.spec, self.root)["x"]["reason"])
+        char.update(framing="portrait")
+        refs = lambda: identity.references(self.spec, self.root)["x"]
+        self.assertEqual(refs()["body_gaps"], {"side": "missing full-body panel"})
+        path = self.root/"body.png"
+        Image.new("RGB", (80, 96), "green").save(path)
+        body = dict(path=path.name, sha256=inc.fingerprint(path), panel="left",
+                    framing="full-body", view="side", lighting="sun", pose="rest")
+        char["body_references"] = {"seat": body}
+        char["references"]["side"]["body_reference"] = "seat"
+        self.assertIn("mismatch", refs()["body_gaps"]["side"])
+        body["lighting"] = "neutral"
+        self.assertTrue(refs()["design_verified"])
+        file = self.root/"approval"
+        receipt = inc.parse(file.read_bytes())
+        receipt["sheet"] = identity.sheet(char)
+        def sign():
+            preflight.write_json(file, receipt)
+            char["approval"].update(sheet=receipt["sheet"], sha256=inc.fingerprint(file))
+        sign()
+        self.assertFalse(refs()["approved"])
+        receipt["ratings"]["seat"] = {axis: receipt["ratings"]["side"].pop(axis)
+                                       for axis in identity.BODY}
+        receipt["ratings"]["seat"]["clothing"]["score"] = 4.49
+        sign()
+        self.assertFalse(refs()["approved"])
+        receipt["ratings"]["seat"]["clothing"]["score"] = 4.5
+        sign()
+        self.assertTrue(refs()["approved"])
+        self.data = evidence(self.root, self.spec, "proof")
+        self.assertTrue(self.check()["ready"])
+        self.spec["instances"][0]["body_reference"] = "unknown"
+        self.assertFalse(self.check()["ready"])
+        self.spec["instances"][0].pop("body_reference")
+        self.spec["instances"][0]["pose"] = "walking"
+        self.data["instances"]["asset"]["ratings"] = {}
+        self.assertEqual(self.check()["results"]["asset/silhouette"]["status"], "open")
+        self.spec["instances"][0]["pose"] = "rest"
+        path.write_bytes(b"changed")
+        self.assertIn("reference bytes changed", refs()["reason"])
+
+    def test_shared_body_distinct_expression_panels_and_packets(self):
+        from PIL import Image
+        char = self.spec["characters"]["x"]
+        path = self.root/"body.png"
+        Image.new("RGB", (80, 96), "brown").save(path)
+        char.update(framing="portrait", body_references={"seat": dict(path=path.name,
+            sha256=inc.fingerprint(path), panel="left", framing="full-body", view="side",
+            lighting="neutral", pose="rest")})
+        char["references"]["side"].update(body_reference="seat", panel="top")
+        for axis in ("whole_likeness", "eyes", "clothing", "silhouette"):
+            char["calibration"][axis].pop("route")
+        file = self.root/"approval"
+        receipt = inc.parse(file.read_bytes())
+        receipt["sheet"] = identity.sheet(char)
+        receipt["ratings"]["seat"] = {axis: receipt["ratings"]["side"].pop(axis)
+                                       for axis in identity.BODY}
+        preflight.write_json(file, receipt)
+        char["approval"].update(sheet=receipt["sheet"], sha256=inc.fingerprint(file))
+        self.data = evidence(self.root, self.spec, "proof")
+        previous = self.check()
+        self.data["instances"]["asset"]["ratings"] = {}
+        packets = self.check()["packets"]
+        paths = {check["key"]: {e["path"] for e in packet["evidence"]}
+                 for packet in packets for check in packet["checks"]}
+        self.assertEqual(paths["asset/eyes"], {"sheet", "asset"})
+        self.assertEqual(paths["asset/whole_likeness"], {"sheet", "body.png", "asset"})
+        self.assertEqual(paths["asset/clothing"], {"body.png", "asset"})
+        self.assertEqual(paths["asset/silhouette"], paths["asset/clothing"])
+        # A changed body must be signed again. Previously observed facial
+        # proportions can survive, while the changed silhouette cannot.
+        Image.new("RGB", (80, 96), "red").save(path)
+        self.assertFalse(self.check()["ready"])
+        char["body_references"]["seat"]["sha256"] = inc.fingerprint(path)
+        receipt["sheet"] = identity.sheet(char)
+        preflight.write_json(file, receipt)
+        char["approval"].update(sheet=receipt["sheet"], sha256=inc.fingerprint(file))
+        for row in self.data["instances"].values():
+            row.update(sheet=receipt["sheet"], ratings={})
+        replay = identity.check(self.root, self.spec, self.data, "proof",
+                                inc.fingerprint(self.root/"proof.mp4"), previous)
+        self.assertEqual(replay["results"]["asset/face_proportions"]["status"], "reused")
+        self.assertEqual(replay["results"]["asset/silhouette"]["status"], "open")
+        char["expressions"].append("upset")
+        char["references"]["sad"] = dict(char["references"]["side"], expression="upset", panel="bottom")
+        identity.validate_design(self.root, "x", char)
+        keys = list(identity.design_checks(char))
+        self.assertEqual([k for k, axis in keys if axis == "clothing"], ["seat"])
+        self.assertEqual([k for k, axis in keys if axis == "eyes"], ["side", "sad"])
+
+    def test_separate_turnarounds_and_local_repair(self):
+        from copy import deepcopy
+        gate = preflight.AUTHORED
+        spec = self.spec
+        second = dict(spec["instances"][0], id="second", pose="second pose")
+        spec["instances"].append(second)
+        other = self.root/"second.png"
+        other.write_bytes(b"distinct comparison fixture")
+        cfg = dict(cast=spec, output={"asset":"asset", "second":other.name},
+                   stage="asset", evidence="study.json")
+        step = dict(id="S02A", identity=cfg)
+        outputs = gate["identity_outputs"](self.root, cfg)
+        with self.assertRaises(ValueError):
+            gate["identity_outputs"](self.root, dict(cfg, output=dict(asset="asset")))
+        with self.assertRaises(ValueError):
+            identity.check(self.root, spec, {}, "master", outputs)
+        a = self.data["instances"]["asset"]
+        b = dict(deepcopy(a), **outputs["second"])
+        evidence_file = self.root/cfg["evidence"]
+        items = dict(instances=dict(asset=a, second=b))
+        def bind(output):
+            pending = identity.check(self.root, spec, dict(instances={
+                k:dict(v,ratings={}) for k,v in items["instances"].items()}), "asset", output)
+            for key, row in pending["results"].items():
+                name, axis = key.split("/")
+                items["instances"][name]["ratings"][axis]["token"] = row["token"]
+        bind(outputs)
+        preflight.write_json(evidence_file, items)
+        receipt = gate["character_step"](self.root, step, preflight.write_json)
+        self.assertTrue(receipt)
+        alias = self.root/"alias"
+        alias.write_bytes(other.read_bytes())
+        b["path"] = alias.name
+        self.assertFalse(identity.check(self.root, spec, items, "asset", outputs)["ready"])
+        b["path"] = other.name
+        b["ratings"]["face_proportions"]["sample"][1][0] = 8
+        baseline = identity.check(self.root, spec, items, "asset", outputs)
+        self.assertEqual(baseline["failing"], 1)
+        candidate = self.root/"candidate"
+        candidate.write_bytes(b"fixed second")
+        b.update(path=candidate.name, sha256=inc.fingerprint(candidate))
+        b["ratings"]["face_proportions"]["sample"][1][0] = 5
+        bind(dict(outputs, second=dict(path=b["path"], sha256=b["sha256"])))
+        repair = dict(target="second/face_proportions", paths=dict(output=candidate.name),
+                      observations="fix.json")
+        preflight.write_json(self.root/"fix.json", items)
+        fixed = gate["evaluate_repair"](self.root, cfg, repair, baseline, inc)
+        self.assertTrue(fixed["ready"])
+        self.assertEqual(baseline["results"]["asset/eyes"]["token"], fixed["results"]["asset/eyes"]["token"])
+        other.write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "Baseline changed"):
+            gate["evaluate_repair"](self.root, cfg, repair, baseline, inc)
+        with self.assertRaises(ValueError):
+            gate["character_step"](self.root, step, preflight.write_json, dict(identity=receipt))
 
     def test_wrong_face_despite_matching_costume(self):
         self.assertTrue(self.check()["ready"])
@@ -312,6 +461,7 @@ class IdentityTests(unittest.TestCase):
     def test_diagonal_coverage_cannot_replace_each_required_pair(self):
         char = self.spec["characters"]["x"]
         char.update(views=["side", "front"], expressions=["calm", "question"])
+        char["references"]["side"]["panel"] = "side"
         char["references"]["other"] = dict(char["references"]["side"], panel="other",
                                             view="front", expression="question")
         self.spec["instances"].append(dict(self.spec["instances"][0], id="other",
