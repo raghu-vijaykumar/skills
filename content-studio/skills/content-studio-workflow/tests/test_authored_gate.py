@@ -189,6 +189,12 @@ class Authored(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     dispatch(self.root, job)
             self.assertEqual(dispatch(self.root, "preview", 1, 2, 3), "preview")
+            hold = self.plan_file.with_name("render-hold.json")
+            preflight.write_json(hold, {"plan_sha256": "old"})
+            for route in ("worker", "proof", "preview", "excerpt"):
+                with self.assertRaisesRegex(ValueError, "Stale render hold"):
+                    dispatch(self.root, route, 1, 2, 3)
+            hold.unlink()
             for a, b, n in [(0,3,3), (0,1,3), (2,3,3), (1,2,4)]:
                 with self.assertRaises(ValueError):
                     dispatch(self.root, "preview", a, b, n)

@@ -17,6 +17,28 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]/"content-studio-video
 
 
 class Recovery(unittest.TestCase):
+    def test_preview_union_budget_and_mixed_roots(self):
+        from render_guard import locate, windows
+        def policy(*ranges, budget=50):
+            return dict(frames=100, preview_frame_budget=budget, previews=[
+                dict(start=a, stop=b, target="iris", reason="blink") for a,b in ranges])
+        self.assertEqual(len(windows(policy((70,90),(10,40),(15,25),(70,90)))), 4)
+        for bad in (policy((0,49),(50,100)), policy((0,51)), policy((0,4),budget=3),
+                    policy((0,1),budget=True), policy((0,1),budget=99)):
+            with self.assertRaisesRegex(ValueError, "union"):
+                windows(bad)
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b = Path(tmp)/"a", Path(tmp)/"b"
+            for root in (a,b):
+                pf = root/".content-studio/preflight"
+                pf.mkdir(parents=True)
+                (pf/"plan.json").write_text("{}")
+            self.assertEqual(locate(a/"scene",a/"output"),a.resolve())
+            for paths in [(a,b),(b,a)]:
+                with self.assertRaisesRegex(ValueError, "cross managed"):
+                    locate(*paths)
+
+
     def test_resume_independent_nodes_and_changed_bytes(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

@@ -23,13 +23,17 @@ def windows(policy):
                 or not all(isinstance(row.get(k), str) and row[k].strip() for k in ("target", "reason"))):
             raise ValueError("Bind each excerpt to a defect and a valid range")
         ranges.append((a, b))
-    end = 0
+    # Count disjoint windows too. Leaving a token gap must not turn an
+    # almost complete movie into an excerpt. Overlapping handles cost once.
+    budget = policy.get("preview_frame_budget", total // 2)
+    if type(budget) is not int or not 0 <= budget <= total // 2:
+        raise ValueError("Preview union budget cannot exceed half the timeline")
+    end = covered = 0
     for a, b in sorted(ranges):
-        if a > end:
-            break
+        covered += max(0, b - max(a, end))
         end = max(end, b)
-    if end == total:
-        raise ValueError("Preview union covers the full film")
+    if covered > budget:
+        raise ValueError("Preview union exceeds the diagnostic frame budget")
     return ranges
 
 
@@ -71,11 +75,19 @@ def dispatch(root, job, start=None, stop=None, frames=None, output=None, inputs=
     policy = plan.get("render_policy", {})
     if hold.exists():
         record = read(hold)
-        if record["plan_sha256"] == digest:
+        if record["plan_sha256"] != digest:
+            raise ValueError("Stale render hold. Reconcile the outstanding blockers with the new plan")
+        else:
             if job != "excerpt":
                 raise ValueError("Render blocked: " + " | ".join(record["blockers"]))
             # A legacy hold permits only reading an existing proof, never new generation.
             policy = record
+    if job == "preview":
+        # A held proof can still be read, but new pixels require a current plan.
+        if approval.get("gate_version") != 1 or checklist.get("gate_version") != 1:
+            raise ValueError("Legacy approval cannot dispatch a new preview")
+        api = runpy.run_path(str(Path(__file__).with_name("preflight.py")))
+        api["approved"](root)
     if job in ("preview", "excerpt"):
         if (type(start) is not int or type(stop) is not int or type(frames) is not int
                 or frames != policy.get("frames") or not 0 <= start < stop <= frames
@@ -141,13 +153,20 @@ def dispatch(root, job, start=None, stop=None, frames=None, output=None, inputs=
 
 
 def locate(*paths):
+    # A worker must not choose its authorizing plan by argument order.
+    roots = set()
     for path in paths:
         if not path:
             continue
         path = Path(path).resolve()
         for parent in (path, *path.parents):
             if (parent/".content-studio/preflight/plan.json").is_file():
-                return parent
+                roots.add(parent)
+                break
+    if len(roots) > 1:
+        raise ValueError("Render paths cross managed drafts")
+    if roots:
+        return roots.pop()
     raise ValueError("A managed draft and approved plan are required for rendering")
 
 
