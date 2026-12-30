@@ -218,6 +218,66 @@ class IdentityTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             gate["character_step"](self.root, step, preflight.write_json, dict(identity=receipt))
 
+    def test_faceless_background_attachment_is_measured_before_animation(self):
+        from PIL import Image, ImageDraw
+        reg = dict(size=[64,64], box=[12,6,52,60], anchors=[[32,16],[32,45]])
+        def shape(file, width):
+            mask = Image.new("RGBA", (64,64))
+            draw = ImageDraw.Draw(mask)
+            draw.ellipse((21,6,43,26), fill="black")
+            draw.rectangle((15,32,48,56), fill="black")
+            if width:
+                draw.line((32,22,32,38), fill="black", width=width)
+            mask.save(self.root/file, "PNG")
+        char = self.spec["characters"]["x"]
+        char.update(silhouette_only=True, design_basis="Cut paper spectator",
+                    locomotion="walking", design_sources={"approval-art":inc.fingerprint(self.root/"asset")},
+                    omissions={"eyes":"No interior ink", "nose":"Single solid disc"})
+        (self.root/"approval-art").write_text("asset")
+        for role in ("principal","supporting"):
+            with self.assertRaises(ValueError):
+                identity.criteria(dict(char, role=role), False)
+        axes = identity.criteria(char, True)
+        self.assertTrue({"head_contour","head_attachment","gait","silhouette","body_proportions"} <= set(axes))
+        self.assertNotIn("eyes", axes)
+        self.assertIn("body_motion", identity.criteria(dict(char, locomotion="undifferentiated"), True))
+        for axis in axes:
+            char["calibration"][axis] = dict(method="visual", route="human", basis=axis+" comparison")
+        ref = char["references"]["side"]
+        for width in (0,1,8):
+            shape("sheet", width)
+            ref.update(sha256=inc.fingerprint(self.root/"sheet"), attachment=reg)
+            self.assertEqual(identity.references(self.spec, self.root)["x"]["design_verified"],width==8)
+        rating = dict(score=5, location="side panel", observation="Observed fixture", defect=False)
+        file = self.root/"approval"
+        receipt = inc.parse(file.read_bytes())
+        receipt.update(sheet=identity.sheet(char), ratings={"side":{a:rating for a in identity.criteria(char,False)}})
+        preflight.write_json(file, receipt)
+        char["approval"].update(sheet=receipt["sheet"],sha256=inc.fingerprint(file))
+        def run(width):
+            shape("asset",width)
+            output=inc.fingerprint(self.root/"asset")
+            row = dict(character="x", path="asset", sha256=output, sheet=identity.sheet(char), ratings={})
+            data = dict(instances=dict(asset=row))
+            pending = identity.check(self.root,self.spec,data,"asset",output)
+            for key, result in pending["results"].items():
+                if key != "asset/head_connection":
+                    row["ratings"][key.split("/")[1]] = dict(rating, token=result["token"],
+                                                             reviewer="fixture", location="frame 1")
+            return identity.check(self.root,self.spec,data,"asset",output)
+        broken, thin, ok = [run(width) for width in (0,1,8)]
+        target = "asset/head_connection"
+        self.assertEqual([r["weakest"] for r in (broken,thin,ok)],[1,4,5])
+        self.assertEqual(broken["results"][target]["status"],"failing")
+        self.assertTrue(ok["ready"])
+        self.assertEqual(inc.compare(broken,thin,target)["action"],"retain_baseline")
+        self.assertEqual(inc.compare(broken,ok,target)["action"],"review_candidate")
+        with self.assertRaises(ValueError):
+            identity.attachment(self.root/"asset",dict(reg,anchors=[[32,16],[32,16]]))
+        Image.new("RGBA",(64,64),"black").save(self.root/"asset","PNG")
+        with self.assertRaises(ValueError):
+            identity.attachment(self.root/"asset",reg)
+
     def test_wrong_face_despite_matching_costume(self):
         self.assertTrue(self.check()["ready"])
         scores = self.data["instances"]["shot"]["ratings"]
@@ -299,6 +359,23 @@ class IdentityTests(unittest.TestCase):
         self.data = evidence(self.root, self.spec, "proof")
         self.assertTrue(self.check()["ready"])
         self.assertEqual(self.check()["visibility"]["exclusions"]["hero"][0]["interval"], [0, 1])
+        # A second background occurrence is offscreen throughout. A single
+        # possible frame must immediately restore all per-stage requirements.
+        scope["occurrences"]["off"] = dict(interval=[0,4], character="off", shot="close")
+        self.spec["characters"]["off"] = dict(self.spec["characters"]["x"], parts=["off"])
+        scan["ranges"]["off"] = dict(possible=[], outside=[[0,4]], not_drawn=[])
+        pin()
+        self.assertEqual(self.check()["visibility"]["fully_outside"], ["off"])
+        self.assertFalse(any(i["key"]=="off" and i["reason"]=="Missing shot instance"
+                             for i in self.check()["issues"]))
+        self.assertTrue(any(i["key"]=="off" and i["reason"]=="Missing asset instance"
+                            for i in self.check()["issues"]))
+        scan["ranges"]["off"].update(possible=[[3,4]],outside=[[0,3]])
+        pin()
+        with self.assertRaisesRegex(ValueError, "Missing visible"):
+            self.check()
+        del scope["occurrences"]["off"], self.spec["characters"]["off"], scan["ranges"]["off"]
+        pin()
         camera.write_text("camera B")
         with self.assertRaisesRegex(ValueError, "stale visibility"):
             self.check()

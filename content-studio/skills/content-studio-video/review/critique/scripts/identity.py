@@ -43,12 +43,23 @@ def criteria(character, moving):
                 or not {"body_proportions", "clothing"} <= set(omissions)):
             raise ValueError("Require a source-bound abstract face design and explicit body omissions")
         allowed.add("body_proportions")
+    if kind in ("human", "humanoid") and character.get("silhouette_only") is True:
+        # This exemption concerns a designed faceless background symbol, never
+        # a principal photographed from behind or hidden in a particular shot.
+        if (character.get("role") != "background" or character.get("framing") != "full-body"
+                or not inc.text(character.get("design_basis")) or not character.get("design_sources")
+                or character.get("locomotion") not in ("walking", "undifferentiated")):
+            raise ValueError("Require a source-bound background silhouette and locomotion type")
+        allowed.update({"face_proportions", "eyes", "nose", "jaw_chin", "expression"})
+        names.extend(["head_contour", "head_attachment"])
+        if moving:
+            names.append("gait" if character["locomotion"] == "walking" else "body_motion")
     if kind == "bird":
         # Validate motion-only reasons without adding motion to a still.
         allowed.update({"plumage", "gait", "flight"})
         if character.get("silhouette_only") is True and inc.text(character.get("design_basis")):
             allowed.update({"face_proportions", "eyes", "beak", "expression"})
-    if (len(names) != len(set(names)) or not set(omissions) <= allowed
+    if ("head_connection" in names or len(names) != len(set(names)) or not set(omissions) <= allowed
             or (kind == "bird" and {"gait", "flight"} <= set(omissions))
             or not all(map(inc.text, omissions.values()))):
         raise ValueError("Only reasoned species or design exclusions are permitted")
@@ -110,6 +121,42 @@ def measure(method, ref, sample):
             raise ValueError("Use matched patches in the same RGB space")
         return ref, sample, math.dist(ref, sample)
     raise ValueError("Unsupported measurement")
+
+
+def attachment(path, registration):
+    """Test a local silhouette connection. Never infer anatomy from connectivity."""
+    from PIL import Image, ImageDraw, ImageFilter
+    size, box, points = (registration[k] for k in ("size", "box", "anchors"))
+    if (len(size) != 2 or len(box) != 4 or len(points) != 2 or any(len(p) != 2 for p in points)
+            or any(type(x) is not int for x in [*size, *box, *points[0], *points[1]])):
+        raise ValueError("Register two pixel anchors and an isolated joint region")
+    x, y, right, bottom = box
+    if not (0 <= x < right <= size[0] and 0 <= y < bottom <= size[1]
+            and all(x+1 <= u < right-1 and y+1 <= v < bottom-1 for u,v in points)
+            and math.dist(*points) >= 4):
+        raise ValueError("Attachment anchors outside the registered joint or too close")
+    with Image.open(path) as image:
+        if (list(image.size) != size or image.mode != "RGBA" or image.format != "PNG"
+                or getattr(image, "n_frames", 1) != 1):
+            raise ValueError("Require one matched transparent PNG at registered scale")
+        mask = image.getchannel("A").crop(box).point(lambda a: 255 if a >= 128 else 0)
+    anchors = [(u-x,v-y) for u,v in points]
+    inner = mask.filter(ImageFilter.MinFilter(3))
+    if mask.getextrema() != (0,255) or not all(inner.getpixel(p) for p in anchors):
+        raise ValueError("Missing background or ambiguous attachment anchors")
+
+    def joined(layer):
+        # Four-neighbour fill rejects an accidental diagonal corner touch.
+        ImageDraw.floodfill(layer, anchors[0], 128)
+        return layer.getpixel(anchors[1]) == 128
+
+    connected, robust = joined(mask), joined(inner)
+    score = 5 if robust else 4 if connected else 1
+    return dict(connected=connected, survives_erosion=robust, score=score,
+                registration=registration, threshold=128, kernel=3,
+                observation=("Continuous after one pixel erosion" if robust else
+                             "Connection lost after one pixel erosion" if connected else
+                             "Separated foreground components at the joint"))
 
 
 def grade(delta, tolerance):
@@ -223,8 +270,10 @@ def anchor_for(char, ref, axis, instance):
     return ref
 
 
-def validate_design(root, name, row):
+def validate_design(root, name, row, *, attachment_cache=None):
     """Verify the pinned drawing inputs and panels even before a human decision."""
+    if attachment_cache is None:
+        attachment_cache = {}
     if not row.get("views") or not row.get("expressions") or not row.get("references"):
         raise ValueError(f"{name}: missing reference views or expressions")
     for key in ("guide", "brief"):
@@ -267,6 +316,18 @@ def validate_design(root, name, row):
         if not inc.text(calibration.get("basis")) or calibration.get("method") not in (
                 "ratio", "contour", "rgb", "visual", "side"):
             raise ValueError(f"{name}: missing calibration for {axis}")
+        if axis == "head_attachment" and row.get("silhouette_only") is True:
+            if calibration["method"] != "visual":
+                raise ValueError("Keep the independent visual attachment review")
+            for key, ref in row["references"].items():
+                file = reference_file(root, row, ref["path"])
+                # Scope measurement reuse to this one verified roster. Every
+                # file and registration must still match the current inputs.
+                token = inc.digest([ref["sha256"], ref["attachment"]])
+                if token not in attachment_cache:
+                    attachment_cache[token] = attachment(file, ref["attachment"])
+                if attachment_cache[token]["score"] < inc.FLOOR:
+                    raise ValueError(f"{name}/{key}: disconnected or fragile head attachment")
         if calibration["method"] == "side":
             # Lock the intended side for each named view before any asset can
             # inherit a design. Never replace a whole anatomy axis with this test.
@@ -310,13 +371,14 @@ def validate_receipt(root, name, row):
 def references(spec, root):
     root = Path(root).resolve()
     identities = {}
+    attachment_cache = {}
     for name, char in spec["characters"].items():
         result = dict(approved=False, design_verified=False, sheet=sheet(char), omissions=char.get("omissions", {}))
         try:
             if char.get("framing") == "portrait":
                 result["body_gaps"] = body_gaps(char)
                 result["mapped_checks"] = sum(1 for _ in design_checks(char))
-            validate_design(root, name, char)
+            validate_design(root, name, char, attachment_cache=attachment_cache)
             result["design_verified"] = True
             validate_receipt(root, name, char)
             result["approved"] = True
@@ -397,7 +459,11 @@ def visibility(root, spec, stages):
         required.remove(link)
     if required:
         raise ValueError(f"Missing visible identity intervals: {sorted(required)[:3]}")
-    return dict(scan=scope["sha256"], method=scan["method"], exclusions=excluded,
+    # Only a complete, source-pinned partition of every occurrence can
+    # justify the absence of a character at a motion stage.
+    absent = {occ["character"] for occ in expected.values()} - {
+        occ["character"] for key, occ in expected.items() if scan["ranges"][key]["possible"]}
+    return dict(scan=scope["sha256"], method=scan["method"], exclusions=excluded, fully_outside=sorted(absent),
                 occurrences=len(expected), review_windows=len(rows))
 
 
@@ -406,6 +472,8 @@ def check(root, spec, evidence, stage, output=None, previous=None):
     root = Path(root).resolve()
     graph = dict(rubric="identity-v1", evaluator=spec["evaluator"], inputs={}, requirements={})
     issues, raw, observations, identities, covered = [], {}, {}, {}, set()
+    connections = {}
+    connection_cache = {}
     levels = {"asset": ["asset"], "proof": ["asset", "shot"],
               "master": ["asset", "shot", "delivery"], "image": ["asset", "image"]}
     levels.update(rig=["rig"], blocking=["blocking"], shot=["shot"])
@@ -477,6 +545,30 @@ def check(root, spec, evidence, stage, output=None, previous=None):
             file = reference_file(root, char, body["path"]).relative_to(root).as_posix()
             graph["inputs"][label] = dict(path=file)
             body_deps = [label]
+        # Pixel connectivity is additional evidence, independent of the
+        # reviewer's judgment. A good contour score cannot cancel a broken neck.
+        if (row["stage"] == "asset" and char.get("silhouette_only") is True
+                and char["kind"] in ("human", "humanoid")):
+            joint = ident + "/head_connection"
+            graph["requirements"][joint] = dict(
+                applicable=True if valid else None, subject=name, criterion="head_connection",
+                scope="pose", method="deterministic", role=char["role"], style=char["design"],
+                representation=row["representation"], context=inc.digest(row), view=row["view"],
+                location=row["location"], inputs=deps, reference_revision=sheet(char))
+            reusable.pop(joint, None)
+            if "head_connection" in cand.get("ratings", {}):
+                issue(joint, "Only the mask evaluator can supply a connectivity result")
+        if valid and ident + "/head_connection" in graph["requirements"]:
+            try:
+                pin = inc.digest([actual, ref["attachment"]])
+                if pin not in connection_cache:
+                    connection_cache[pin] = attachment(root / path, ref["attachment"])
+                connections[joint] = dict(connection_cache[pin], path=path, sha256=actual)
+                if connections[joint]["score"] < inc.FLOOR:
+                    issue(joint, connections[joint]["observation"])
+            except (OSError, KeyError, TypeError, ValueError) as error:
+                issue(joint, str(error))
+                connections[joint] = dict(score=None, observation=str(error))
         moving = row["stage"] in ("blocking", "shot", "delivery")
         for axis in criteria(char, moving):
             if stage == "asset" and axis in row.get("defer", {}):
@@ -490,7 +582,7 @@ def check(root, spec, evidence, stage, output=None, previous=None):
                 method = None
             applicable = bool(valid and inc.text(calibration.get("basis"))
                               and method in ("visual", "ratio", "contour", "rgb", "side"))
-            if moving and axis in ("gait", "flight", "temporal_identity"):
+            if moving and axis in ("gait", "flight", "body_motion", "temporal_identity"):
                 applicable = applicable and inc.text(row.get("window")) and method == "visual"
             data = graph["requirements"][key] = dict(
                 applicable=True if applicable else None, subject=name, criterion=axis, scope="pose",
@@ -553,12 +645,23 @@ def check(root, spec, evidence, stage, output=None, previous=None):
                     if (view, expression) not in covered_pairs:
                         issue(name, f"Missing isolated asset for {view} / {expression}")
         for level in stages:
+            if level in ("blocking", "shot", "delivery") and name in coverage.get("fully_outside", ()):
+                continue
             if (name, level) not in covered:
                 issue(name, "Missing "+level+" instance")
     if not graph["requirements"]:
         raise ValueError("No identity evidence planned for this stage")
     # Bind the generated measurements to the same request as visual observations.
     base = inc.evaluate(root, graph, {})
+    for key, measurement in connections.items():
+        if measurement["score"] is None:
+            continue
+        # These observations were derived here from the exact pinned pixels.
+        observations[key] = dict(token=base["results"][key]["token"], reviewer="alpha-connectivity-v1",
+                                 location=graph["requirements"][key]["location"],
+                                 observation=measurement["observation"], score=measurement["score"],
+                                 defect=measurement["score"] < inc.FLOOR,
+                                 correction="Connect the head and shoulders inside the joint box")
     # Measurements must be located on this exact revision. Never mint a fresh
     # request token for a stale sample supplied by the caller.
     for key in raw:
@@ -593,7 +696,7 @@ def check(root, spec, evidence, stage, output=None, previous=None):
     raw = {k: v for k, v in raw.items() if k in observations or report["results"][k]["status"] == "reused"}
     packets, routes = grouped.schedule(graph, report)
     deferred = {row["id"]: row["defer"] for row in spec["instances"] if stage == "asset" and row.get("defer")}
-    report.update(visibility=coverage, issues=issues, identities=identities, measurements=raw, routes=routes, deferred=deferred,
+    report.update(visibility=coverage, attachments=connections, issues=issues, identities=identities, measurements=raw, routes=routes, deferred=deferred,
                   packets=[grouped.packet(graph, report, keys, 0) for keys in packets],
                   ready=bool(report["ready"] and not issues), stage=stage)
     return report
