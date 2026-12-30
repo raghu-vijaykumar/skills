@@ -289,7 +289,7 @@ def validate_design(root, name, row, *, attachment_cache=None):
             raise ValueError(f"{name}: stale design source {source}")
 
     gaps = body_gaps(row)
-    cells, inspected = set(), set()
+    cells, inspected, boxes = set(), {}, set()
     for ref in [*row["references"].values(), *row.get("body_references", {}).values()]:
         # A sheet can contain many panels. Never silently reuse the same
         # panel as a second view or an expression change.
@@ -306,8 +306,16 @@ def validate_design(root, name, row, *, attachment_cache=None):
             if inc.fingerprint(file) != ref["sha256"]:
                 raise ValueError(f"{name}: reference bytes changed")
             with Image.open(file) as image:
+                inspected[revision] = image.size
                 image.verify()
-            inspected.add(revision)
+        if "panel_box" in ref:
+            box = ref["panel_box"]
+            w, h = inspected[revision]
+            if (not isinstance(box, list) or len(box) != 4 or not all(type(v) is int for v in box)
+                    or not (0 <= box[0] < box[2] <= w and 0 <= box[1] < box[3] <= h)
+                    or cell[1] == "whole" or (ref["sha256"], tuple(box)) in boxes):
+                raise ValueError(f"{name}: invalid or duplicated panel bounds")
+            boxes.add((ref["sha256"], tuple(box)))
     expected = {(view, exp) for view in row["views"] for exp in row["expressions"]}
     if not expected <= {(r["view"], r["expression"]) for r in row["references"].values()}:
         raise ValueError(f"{name}: missing matched expression view")
@@ -518,6 +526,21 @@ def check(root, spec, evidence, stage, output=None, previous=None):
         cand = candidates.get(ident, {})
         ref = char["references"].get(row.get("reference"))
         match = ref and all(ref.get(k) == row[k] for k in ("view", "expression", "lighting"))
+        # Keep the actual evidence locator in the packet, not just its digest.
+        # A motion guide supplements the matched state on the same sheet.
+        panels = row.get("motion_panels", [])
+        if "motion_panels" in row:
+            if (row["stage"] not in ("blocking", "shot", "delivery")
+                    or not isinstance(panels, list) or not 2 <= len(panels) <= 8
+                    or not all(map(inc.text, panels)) or len(set(panels)) != len(panels)
+                    or row.get("reference") not in panels or not inc.text(row.get("window"))):
+                raise ValueError("Declare an ordered motion panel set including the matched state")
+            for label in panels:
+                guide = char["references"].get(label, {})
+                if (not ref or not guide.get("panel_box")
+                        or any(guide.get(k) != ref.get(k) for k in ("path", "sha256", "view", "lighting"))):
+                    match = False
+                    issue(ident, "Missing matched motion panel or changed guide")
         path = cand.get("path")
         actual = local(path) if path else None
         valid = (identities[name]["approved"] and match and actual and actual == cand.get("sha256")
@@ -590,6 +613,20 @@ def check(root, spec, evidence, stage, output=None, previous=None):
                 style=char["design"], representation=row["representation"], context=inc.digest(row),
                 view=row["view"], location=row["location"], inputs=deps, reference_revision=sheet(char),
                 modality="video" if moving else "image", question=calibration.get("basis"))
+            if ref:
+                data.update(pose=row["pose"], expression=row["expression"], lighting=row["lighting"])
+                if moving:
+                    data.update(window=row.get("window"), frame_range=row.get("frame_range"))
+                for label, panel in (("reference", ref), ("body", body)):
+                    if panel and (label != "body" or axis in BODY | ASSEMBLED or axis == "temporal_identity"):
+                        if label == "reference" and split and axis in BODY:
+                            continue
+                        data[label + "_panel"] = panel.get("panel", "whole")
+                        if "panel_box" in panel:
+                            data[label + "_box"] = panel["panel_box"]
+                if panels and match:
+                    data["motion_panels"] = [dict(id=k, box=char["references"][k]["panel_box"],
+                                                  expression=char["references"][k]["expression"]) for k in panels]
             if split and not body_deps and (axis in BODY | ASSEMBLED or axis == "temporal_identity"):
                 data["applicable"] = None
                 issue(key, "Missing body reference")

@@ -278,6 +278,45 @@ class IdentityTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             identity.attachment(self.root/"asset",reg)
 
+    def test_panel_bounds_and_motion_guides_in_actual_packets(self):
+        char = self.spec["characters"]["x"]
+        side = char["references"]["side"]
+        side.update(panel="first", panel_box=[0,0,32,64])
+        char["references"]["next"] = dict(side, panel="second", panel_box=[32,0,64,64],
+                                           expression="curious")
+        char["calibration"]["eyes"].pop("route")
+        file = self.root/"approval"
+        receipt = inc.parse(file.read_bytes())
+        receipt["ratings"]["next"] = receipt["ratings"]["side"]
+        receipt["sheet"] = identity.sheet(char)
+        preflight.write_json(file, receipt)
+        char["approval"].update(sheet=receipt["sheet"], sha256=inc.fingerprint(file))
+        row = next(r for r in self.spec["instances"] if r["stage"] == "shot")
+        row["motion_panels"] = ["side","next"]
+        self.data = evidence(self.root, self.spec, "proof")
+        del self.data["instances"]["shot"]["ratings"]["eyes"]
+        result = self.check()
+        packet = next(p for p in result["packets"] if p["checks"][0]["key"] == "shot/eyes")
+        self.assertEqual(packet["context"]["reference_box"], [0,0,32,64])
+        self.assertEqual(packet["context"]["reference_panel"], "first")
+        self.assertEqual(packet["context"]["motion_panels"][1]["box"], [32,0,64,64])
+        self.assertEqual(packet["context"]["window"], row["window"])
+        self.assertEqual(len(packet["evidence"]), 2)
+        row["motion_panels"].reverse()
+        self.assertNotEqual(result["results"]["shot/eyes"]["token"],
+                            self.check()["results"]["shot/eyes"]["token"])
+        row["motion_panels"] = ["side","unknown"]
+        self.assertFalse(self.check()["ready"])
+        self.assertEqual(self.check()["results"]["shot/eyes"]["status"],"open")
+        for value in [["side"],["side","side"],[], "side"]:
+            row["motion_panels"] = value
+            with self.assertRaisesRegex(ValueError, "ordered motion"):
+                self.check()
+        for bad in [[0,0,32,64], [32,0,65,64], [42,0,41,64], [True,0,40,64], None]:
+            char["references"]["next"]["panel_box"] = bad
+            with self.assertRaisesRegex(ValueError,"panel bounds"):
+                identity.validate_design(self.root, "x", char)
+
     def test_wrong_face_despite_matching_costume(self):
         self.assertTrue(self.check()["ready"])
         scores = self.data["instances"]["shot"]["ratings"]

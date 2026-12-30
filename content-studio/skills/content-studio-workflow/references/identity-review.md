@@ -29,6 +29,12 @@ Use `silhouette_only: true` for a deliberately faceless, full-body human or huma
 
 At I02 and S01I require an isolated transparent RGBA PNG and `attachment` on each reference. Declare `size` as pixel width and height, `box` as left, top, exclusive right and bottom in registered pixels, and `anchors` as two pixel pairs inside the head and torso. Verify the region excludes neighboring objects and the anchors lie on opposite sides of the joint. At S02A the exact isolated drawing must use the same registration. The gate thresholds alpha at 128 and tests a four-connected path within the box. Separation scores 1. A path lost under a 3 × 3 minimum filter scores 4. Surviving one pixel of erosion scores 5 for connectivity only. Missing anchors, opaque backgrounds, invalid scale and unsupported inputs stay open. Use a scale at which a real connection should span at least three pixels. A separate visual review judges anatomy and motion. A repaired asset must pass both checks without a regression.
 
+## Panel locations and movement
+
+For a sheet with multiple subjects or poses give each reference a named `panel` and native-pixel `panel_box` with left, top, exclusive right and exclusive bottom. Bounds must lie inside the pinned image. Repeating a box under another label in one design is invalid. Review the subject at that location. The software cannot infer which person the panel depicts.
+
+A blocking, shot or delivery instance may list two to eight distinct reference IDs in `motion_panels` in movement order. Include the primary matched pose. All panels must have registered bounds on the same sheet, at the same angle and lighting. Split at direction changes and inspect each distinct movement window. Each packet carries the relevant panel locators, pose, expression, light and time window. Changing the order invalidates that movement. These panels do not establish the quality of a moving image or supply a score.
+
 ## Separate comparison files
 
 For asset, rig, blocking and shot steps, `identity.output` can be a single path or a map from every instance ID at that stage to its draft-relative path. Repeated files are permitted. The workflow checks each candidate path and digest. A repair substitutes the targeted file for every instance using that file and keeps unrelated paths pinned. Provide observations for the affected instances and replay the rest. Direct image, proof and master jobs still require one exact output. Never combine separate excerpts into a delivery verdict.

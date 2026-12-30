@@ -8,7 +8,10 @@ import subprocess
 import incremental as inc
 
 PROMPT = """Inspect the supplied evidence at the specified location and view.
-Return a JSON array with one record per requested key. Include key, token, status,
+Use only the indicated subject and panel in each reference sheet. Boxes use
+native image pixels [left, top, right, bottom] with exclusive right and bottom.
+Use motion panels as ordered pose guides. Inspect the actual time window for
+motion and continuity. Return a JSON array with one record per requested key. Include key, token, status,
 location and a concrete observation unique to the criterion. Use status unresolved
 when ambiguous, too small, missing, unsupported or occluded. Otherwise use status
 rated, score from 1 to 5, and boolean defect. Describe a correction for a problem.
