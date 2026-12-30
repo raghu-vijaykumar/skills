@@ -106,32 +106,75 @@ def inventory(spec, required_parts=()):
         raise ValueError("Missing character instances")
 
 
+def validate_sheet(root, name, row):
+    """Direct calls and workflow intake must verify the same per-panel receipt."""
+    def local(file):
+        path = (root / file).resolve()
+        if Path(file).is_absolute() or not path.is_relative_to(root):
+            raise ValueError("Reference path escapes draft")
+        return path
+
+    cells, inspected = set(), set()
+    for ref in row["references"].values():
+        # A sheet can contain many panels. Never silently reuse the same
+        # panel as a second view or an expression change.
+        cell = (ref["sha256"], ref.get("panel", "whole"))
+        if cell in cells or not inc.text(cell[1]) or not inc.text(ref.get("lighting")):
+            raise ValueError(f"{name}: identify a distinct panel and lighting for each reference")
+        cells.add(cell)
+        from PIL import Image
+        file = local(ref["path"])
+        # Multiple panels can occupy one contact sheet. Inspect its bytes once.
+        revision = (file, ref["sha256"])
+        if revision not in inspected:
+            if inc.fingerprint(file) != ref["sha256"]:
+                raise ValueError(f"{name}: reference bytes changed")
+            with Image.open(file) as image:
+                image.verify()
+            inspected.add(revision)
+    expected = {(view, exp) for view in row["views"] for exp in row["expressions"]}
+    if not expected <= {(r["view"], r["expression"]) for r in row["references"].values()}:
+        raise ValueError(f"{name}: missing matched expression view")
+    for axis in criteria(row, False):
+        calibration = row.get("calibration", {}).get(axis, {})
+        if not inc.text(calibration.get("basis")) or calibration.get("method") not in (
+                "ratio", "contour", "rgb", "visual"):
+            raise ValueError(f"{name}: missing calibration for {axis}")
+        if calibration["method"] != "visual":
+            # Reject invalid calibration even before a first asset exists.
+            grade(0, calibration.get("tolerance"))
+    approval = row["approval"]
+    file = local(approval["record"])
+    if (approval.get("decision") != "approved" or not inc.text(approval.get("reviewer"))
+            or approval.get("sheet") != sheet(row) or inc.fingerprint(file) != approval.get("sha256")):
+        raise ValueError(f"{name}: missing or stale human sheet approval")
+    decision = inc.parse(file.read_bytes())
+    if (decision.get("actor") != "human" or decision.get("decision") != "approved"
+            or decision.get("reviewer") != approval.get("reviewer")
+            or decision.get("sheet") != sheet(row) or not inc.text(decision.get("note"))):
+        raise ValueError(f"{name}: missing explicit human sheet decision")
+    for view in row["references"]:
+        for axis in criteria(row, False):
+            rating = decision.get("ratings", {}).get(view, {}).get(axis, {})
+            score = rating.get("score")
+            if (type(score) not in (int, float) or not 4.5 <= score <= 5
+                    or rating.get("defect") is not False or not inc.text(rating.get("location"))
+                    or not inc.text(rating.get("observation"))):
+                raise ValueError(f"{name}/{view}/{axis}: incomplete or below 4.5")
+
+
 def references(spec, root):
     root = Path(root).resolve()
     identities = {}
-
-    def local(path):
-        f = (root / path).resolve()
-        if Path(path).is_absolute() or not f.is_relative_to(root):
-            raise ValueError("Reference path escapes draft")
-        return inc.fingerprint(f) if f.is_file() else None
-
     for name, char in spec["characters"].items():
-        refs = char["references"]
-        approval = char.get("approval", {})
-        ok = (approval.get("decision") == "approved" and approval.get("sheet") == sheet(char)
-              and inc.text(approval.get("reviewer")) and inc.text(approval.get("record"))
-              and inc.text(approval.get("sha256")) and local(approval["record"]) == approval["sha256"])
-        if not ok:
-            ok = False
-        for ref in refs.values():
-            if not ref.get("sha256") or local(ref["path"]) != ref["sha256"]:
-                ok = False
-        if (not set(char["views"]) <= {x["view"] for x in refs.values()}
-                or not set(char["expressions"]) <= {x["expression"] for x in refs.values()}):
-            ok = False
-        identities[name] = dict(approved=ok, sheet=sheet(char), omissions=char.get("omissions", {}))
-
+        result = dict(approved=False, sheet=sheet(char), omissions=char.get("omissions", {}))
+        try:
+            validate_sheet(root, name, char)
+            result["approved"] = True
+        except (ValueError, OSError, KeyError, TypeError, AttributeError, SyntaxError) as error:
+            # One unreviewed background character must not discard other cast evidence.
+            result["reason"] = str(error)
+        identities[name] = result
     return identities
 
 
@@ -160,10 +203,14 @@ def check(root, spec, evidence, stage, output=None, previous=None):
     identities = references(spec, root)
     for key, value in identities.items():
         if not value["approved"]:
-            issue(key, "Required sheet, reference view or explicit approval missing or stale")
+            issue(key, value["reason"])
 
+    # Exact delivery requires fresh observations. A malformed new submission
+    # must also stay open instead of silently falling back to cached evidence.
+    reusable = dict((previous or {}).get("results", {}))
     candidates = evidence.get("instances", {})
-    expected = {row["id"] for row in spec["instances"] if row["stage"] in stages}
+    by_id = {row["id"]: row for row in spec["instances"] if row["stage"] in stages}
+    expected = set(by_id)
     if set(candidates)-expected:
         raise ValueError("Unexpected identity evidence")
     for row in spec["instances"]:
@@ -212,6 +259,8 @@ def check(root, spec, evidence, stage, output=None, previous=None):
                 modality="video" if moving else "image", question=calibration.get("basis"))
             if not applicable:
                 continue
+            if row["stage"] == "delivery" or axis in cand.get("ratings", {}):
+                reusable.pop(key, None)
             observed = cand.get("ratings", {}).get(axis, {})
             if method == "visual":
                 # AI responses must pass the packet validator. Located human
@@ -233,9 +282,13 @@ def check(root, spec, evidence, stage, output=None, previous=None):
     for name in identities:
         # Every required reference angle and expression needs a matching isolated asset.
         assets = [row for row in spec["instances"] if row["character"] == name and row["stage"] == "asset"]
-        for field in ("view", "expression"):
-            if "asset" in stages and not set(spec["characters"][name][field+"s"]) <= {row[field] for row in assets}:
-                issue(name, "Incomplete isolated asset " + field + " coverage")
+        if "asset" in stages:
+            char = spec["characters"][name]
+            covered_pairs = {(r["view"], r["expression"]) for r in assets}
+            for view in char["views"]:
+                for expression in char["expressions"]:
+                    if (view, expression) not in covered_pairs:
+                        issue(name, f"Missing isolated asset for {view} / {expression}")
         for level in stages:
             if (name, level) not in covered:
                 issue(name, "Missing "+level+" instance")
@@ -248,7 +301,33 @@ def check(root, spec, evidence, stage, output=None, previous=None):
     for key in raw:
         if observations[key].get("token") != base["results"][key].get("token"):
             issue(key, "Measurement belongs to a different identity revision")
-    report = inc.evaluate(root, graph, observations, previous)
+    # Keep the original anchors with valid reused measurements. Recompute
+    # the score from them before allowing any deterministic cache hit.
+    for key, data in graph["requirements"].items():
+        if key not in reusable or data["method"] != "deterministic":
+            continue
+        cached = reusable[key]
+        measurement = (previous or {}).get("measurements", {}).get(key, {})
+        observed = cached.get("observation", {})
+        ident, axis = key.split("/", 1)
+        char = spec["characters"][data["subject"]]
+        calibration = char.get("calibration", {}).get(axis, {})
+        if not data["applicable"] or cached.get("token") != base["results"][key].get("token"):
+            reusable.pop(key)
+            continue
+        try:
+            ref = char["references"][by_id[ident]["reference"]]["landmarks"][axis]
+            method = calibration["method"]
+            metrics = measure(method, ref, observed["sample"])
+            if (measurement.get("sample") != observed["sample"]
+                    or observed.get("score") != grade(metrics[2], calibration["tolerance"])):
+                raise ValueError("Invalid cached measurement")
+            raw[key] = dict(method=method, metrics=metrics, tolerance=calibration["tolerance"],
+                            sample=observed["sample"], reference=ref)
+        except (KeyError, TypeError, ValueError, ArithmeticError):
+            reusable.pop(key)
+    report = inc.evaluate(root, graph, observations, dict(results=reusable))
+    raw = {k: v for k, v in raw.items() if k in observations or report["results"][k]["status"] == "reused"}
     packets, routes = grouped.schedule(graph, report)
     deferred = {row["id"]: row["defer"] for row in spec["instances"] if stage == "asset" and row.get("defer")}
     report.update(issues=issues, identities=identities, measurements=raw, routes=routes, deferred=deferred,

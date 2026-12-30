@@ -434,45 +434,10 @@ def design_evidence(root, plan, phase):
         for field in ("kind", "design", "role", "version", "views", "expressions"):
             if row[field] != intent[field]:
                 raise ValueError(f"{name}: changed reference scope")
-        cells = set()
-        for ref in row["references"].values():
-            # A sheet can contain many panels. Never silently reuse the same
-            # panel as a second view or an expression change.
-            cell = (ref["sha256"], ref.get("panel", "whole"))
-            if cell in cells or not ar.TEXT(cell[1]) or not ar.TEXT(ref.get("lighting")):
-                raise ValueError(f"{name}: identify a distinct panel and lighting for each reference")
-            cells.add(cell)
-            from PIL import Image
-            with Image.open(local(root, ref["path"])) as image:
-                image.verify()
-        expected = {(view, exp) for view in row["views"] for exp in row["expressions"]}
-        if not expected <= {(r["view"], r["expression"]) for r in row["references"].values()}:
-            raise ValueError(f"{name}: missing matched expression view")
-        for axis in identity.criteria(row, False):
-            calibration = row.get("calibration", {}).get(axis, {})
-            if not ar.TEXT(calibration.get("basis")) or calibration.get("method") not in (
-                    "ratio", "contour", "rgb", "visual"):
-                raise ValueError(f"{name}: missing calibration for {axis}")
-            if calibration["method"] != "visual":
-                # Reject invalid calibration even before a first asset exists.
-                identity.grade(0, calibration.get("tolerance"))
-        approval = row["approval"]
-        decision = identity.inc.parse(local(root, approval["record"]).read_bytes())
-        if (decision.get("actor") != "human" or decision.get("decision") != "approved"
-                or decision.get("reviewer") != approval.get("reviewer")
-                or decision.get("sheet") != identity.sheet(row) or not ar.TEXT(decision.get("note"))):
-            raise ValueError(f"{name}: missing explicit human sheet decision")
-        for view in row["references"]:
-            for axis in identity.criteria(row, False):
-                rating = decision.get("ratings", {}).get(view, {}).get(axis, {})
-                score = rating.get("score")
-                if (type(score) not in (int, float) or not 4.5 <= score <= 5
-                        or rating.get("defect") is not False or not ar.TEXT(rating.get("location"))
-                        or not ar.TEXT(rating.get("observation"))):
-                    raise ValueError(f"{name}/{view}/{axis}: incomplete or below 4.5")
     refs = identity.references(dict(characters=roster), root)
-    if not all(row["approved"] for row in refs.values()):
-        raise ValueError("Unapproved or changed reference sheets")
+    for result in refs.values():
+        if not result["approved"]:
+            raise ValueError(result["reason"])
     return identity.inc.digest(roster)
 
 

@@ -16,6 +16,8 @@ def fixture(root, species="human"):
     for filename in ["approval", "sheet", "asset", "proof.mp4", "master.mp4"]:
         if not (root / filename).exists():
             (root / filename).write_text(filename)
+    from PIL import Image
+    Image.new("RGB", (64, 64), "navy").save(root/"sheet", format="PNG")
     view = dict(view="side", lighting="neutral", expression="calm")
     ref = dict(view, path="sheet", sha256=inc.fingerprint(root/"sheet"),
                landmarks={"face_proportions": [[0,0],[5,0],[0,0],[0,10]]})
@@ -24,6 +26,10 @@ def fixture(root, species="human"):
     char["calibration"] = {k: dict(method="visual", route="human", basis=f"Compare {k} to fixture")
                            for k in identity.criteria(char, True)}
     char["calibration"]["face_proportions"] = dict(method="ratio", basis="eye ratio", tolerance=.05)
+    ratings = {axis: dict(score=4.5, location="side panel", observation="reviewed "+axis, defect=False)
+               for axis in identity.criteria(char, False)}
+    preflight.write_json(root/"approval", dict(actor="human", decision="approved", note="fixture",
+        reviewer="fixture", sheet=identity.sheet(char), ratings=dict(side=ratings)))
     char["approval"] = dict(decision="approved", reviewer="fixture", sheet=identity.sheet(char),
                             record="approval", sha256=inc.fingerprint(root/"approval"))
     rows = [dict(view, id=stage, stage=stage, shot="close", character="x", representation="2d",
@@ -138,6 +144,50 @@ class IdentityTests(unittest.TestCase):
         (root/"asset").write_bytes(b"new")
         with self.assertRaisesRegex(ValueError,"changed"):
             run("verify","--phase","complete")
+
+    def test_direct_receipt_requires_actual_panel_judgments(self):
+        char = self.spec["characters"]["x"]
+        file = self.root / "approval"
+        receipt = inc.parse(file.read_bytes())
+        for actor, score in (("machine", 5), ("human", 4.49), ("human", True), ("human", 4.5)):
+            receipt["actor"] = actor
+            receipt["ratings"]["side"]["eyes"]["score"] = score
+            preflight.write_json(file, receipt)
+            char["approval"]["sha256"] = inc.fingerprint(file)
+            self.assertEqual(self.check()["ready"], actor == "human" and score == 4.5)
+        file.write_text("approved")
+        char["approval"]["sha256"] = inc.fingerprint(file)
+        self.assertFalse(self.check()["ready"])
+
+    def test_diagonal_coverage_cannot_replace_each_required_pair(self):
+        char = self.spec["characters"]["x"]
+        char.update(views=["side", "front"], expressions=["calm", "question"])
+        char["references"]["other"] = dict(char["references"]["side"], panel="other",
+                                            view="front", expression="question")
+        self.spec["instances"].append(dict(self.spec["instances"][0], id="other",
+            view="front", expression="question", reference="other"))
+        result = self.check()
+        self.assertIn("missing matched expression view", result["identities"]["x"]["reason"])
+        self.assertIn("Missing isolated asset for side / question", [i["reason"] for i in result["issues"]])
+
+    def test_reuse_keeps_anchors_but_never_delivery_or_invalid_replacements(self):
+        out = inc.fingerprint(self.root / "master.mp4")
+        full = evidence(self.root, self.spec, "master")
+        baseline = identity.check(self.root, self.spec, full, "master", out)
+        for name in ("asset", "delivery"):
+            del full["instances"][name]["ratings"]["face_proportions"]
+        result = identity.check(self.root, self.spec, full, "master", out, baseline)
+        self.assertEqual(result["results"]["delivery/face_proportions"]["status"], "open")
+        key = "asset/face_proportions"
+        self.assertEqual(result["results"][key]["status"], "reused")
+        self.assertEqual(result["measurements"][key], baseline["measurements"][key])
+        full["instances"]["asset"]["ratings"]["face_proportions"] = {}
+        self.assertEqual(identity.check(self.root, self.spec, full, "master", out, baseline)
+                         ["results"][key]["status"], "open")
+        del full["instances"]["asset"]["ratings"]["face_proportions"]
+        baseline["measurements"][key]["sample"] = []
+        self.assertEqual(identity.check(self.root, self.spec, full, "master", out, baseline)
+                         ["results"][key]["status"], "open")
 
     def test_master_needs_fresh_evidence(self):
         out = inc.fingerprint(self.root/"master.mp4")

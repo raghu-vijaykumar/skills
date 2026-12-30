@@ -9,6 +9,10 @@ When approved sheets do not exist, run a separate `preflight.py --folder D init 
 1. I01 verifies the original guides and briefs. Confirm source rights.
 2. I02 uses the character-prompt method for bounded studies. The `reference_record` is a JSON map from identity to the character records described below. Supply each view and expression pair with matched lighting, SHA-256 and a distinct panel label when sharing a file. Attach a human decision file with actor `human`, reviewer, note, decision `approved`, sheet digest and `ratings[reference_id][criterion]` containing score, observation, location and defect. Each applicable score must reach 4.5. A generated study alone cannot pass. Design intake cannot dispatch film work. Transfer verified records into the production plan and verify them again at S01I.
 
+Direct identity checks replay the same per-panel decision and verify each sheet image once per character revision. Every required angle must include every required expression in both the sheet and isolated comparison. A file hash by itself establishes only which bytes were supplied. The workflow trusts the recorded reviewer identity and does not authenticate the person externally.
+
+For unchanged deterministic checks, carry forward the measured anchors and recompute the score against the current reference and tolerance. A replacement observation invalidates the cached judgment even when the replacement is empty. Delivery always requires fresh observations on the exact output.
+
 ## Execution order
 
 Each row requires all earlier applicable rows. A missing, changed, unreviewed or unresolved result blocks the next row. **Every applicable criterion must independently reach 4.5/5** with located evidence, no defect and any required human decision. The minimum governs. A scan verifies only what it measures.
