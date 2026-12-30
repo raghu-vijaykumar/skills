@@ -229,6 +229,35 @@ def step_review(root, step, write, prior=None, *, submission=False, plan_hash=No
     return stamp
 
 
+def evaluate_repair(root, config, item, baseline, module):
+    """Replay evidence without executing the repair or trusting the journal verdict."""
+    evidence = module.parse(local(root, item["observations"]).read_text("utf-8-sig"))
+    if "cast" in config:
+        revised = module.fingerprint(local(root, item["paths"]["output"]))
+        if revised == module.fingerprint(local(root, config["output"])):
+            raise ValueError("Identical asset cannot correct an identity defect")
+        return engine().identity.check(root, config["cast"], evidence, config["stage"], revised, baseline)
+
+    # A different pathname changes a cache token even if the defect is untouched.
+    # Require a real byte change in the target's dependency chain, not a sibling.
+    nodes = config["inputs"]
+    pending = list(config["requirements"][item["target"]]["inputs"])
+    relevant = set()
+    while pending:
+        key = pending.pop()
+        if key not in relevant:
+            relevant.add(key)
+            pending.extend(nodes[key].get("depends", []))
+    for path, expected in baseline["files"].items():
+        if expected and module.fingerprint(local(root, path)) != expected:
+            raise ValueError("Baseline changed during repair")
+    if not any(module.fingerprint(local(root, path)) != baseline["files"][nodes[key]["path"]]
+               for key, path in item["paths"].items() if key in relevant):
+        raise ValueError("Identical target evidence cannot prove a repair")
+    revised = {k: dict(v, path=item["paths"].get(k, v["path"])) for k, v in nodes.items()}
+    return module.evaluate(root, dict(config, inputs=revised), evidence, baseline)
+
+
 def attempt_step(root, config, name, baseline, write, plan_hash):
     """Run only an explicitly approved alternate graph, never mutate the baseline."""
     module = engine().incremental
@@ -240,9 +269,16 @@ def attempt_step(root, config, name, baseline, write, plan_hash):
             continue
         journal = local(directory, f"{name}-evidence-{index}.json")
         if journal.exists():
-            if json.loads(journal.read_text())["action"] == "review_candidate":
+            record = module.parse(journal.read_text("utf-8-sig"))
+            if record["action"] == "review_candidate":
+                current = evaluate_repair(root, config, item, baseline, module)
+                if (record.get("baseline") != module.digest(baseline)
+                        or record.get("candidate") != module.digest(current)
+                        or module.compare(baseline, current, target)["action"] != "review_candidate"):
+                    raise ValueError("REVIEW: stale candidate. Baseline retained.")
                 raise ValueError("Candidate awaits human approval")
             continue
+        candidate = None
         file = local(root, item["observations"])
         if file.exists() or any(local(root, path).exists() for path in item["paths"].values()):
             raise ValueError("Use fresh versioned paths for repairs")
@@ -253,21 +289,13 @@ def attempt_step(root, config, name, baseline, write, plan_hash):
                 subprocess.run(item["command"], cwd=root, check=True, timeout=item["timeout"],
                                stdout=log, stderr=subprocess.STDOUT,
                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-            evidence = module.parse(file.read_text("utf-8-sig"))
-            if "cast" in config:
-                revised = module.fingerprint(local(root, item["paths"]["output"]))
-                if revised == module.fingerprint(local(root, config["output"])):
-                    raise ValueError("Identical asset cannot correct an identity defect")
-                candidate = engine().identity.check(root, config["cast"], evidence,
-                                                    config["stage"], revised, baseline)
-            else:
-                nodes = {k: dict(v, path=item["paths"].get(k, v["path"])) for k, v in config["inputs"].items()}
-                candidate = module.evaluate(root, dict(config, inputs=nodes), evidence, baseline)
+            candidate = evaluate_repair(root, config, item, baseline, module)
             write(journal.with_suffix(".report.json"), candidate)
             decision = module.compare(baseline, candidate, target)
         except (ValueError, OSError, KeyError, TypeError, subprocess.SubprocessError) as error:
             decision = {"action": "retain_baseline", "reason": str(error)}
         write(journal, dict(decision, change=item["change"], baseline=module.digest(baseline),
+                            candidate=module.digest(candidate) if candidate else None,
                             target=target, finding=baseline["results"][target].get("observation"),
                             evidence=str(journal.with_suffix(".report.json").relative_to(root))))
         if decision["action"] == "review_candidate":

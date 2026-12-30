@@ -110,6 +110,41 @@ class EvidenceTests(unittest.TestCase):
         (self.root / "film").unlink()
         self.assertGreater(inc.evaluate(self.root, self.spec, data)["open"], 0)
 
+    def test_repair_rejects_renames_and_replays_changed_inputs(self):
+        data = self.observe()
+        data["pose"]["score"] = 3
+        before = inc.evaluate(self.root, self.spec, data)
+        item = dict(target="pose", paths={"rig": "new-rig", "sound": "new-sound"},
+                    observations="new.json", change="correct elbow", command=["unused"], timeout=1)
+        self.spec["repairs"] = [item]
+        revised = dict(self.spec, inputs={k: dict(v, path=item["paths"].get(k, v["path"]))
+                                         for k, v in self.spec["inputs"].items()})
+
+        def candidate(value):
+            (self.root / "new-rig").write_text(value)
+            (self.root / "new-sound").write_text("different unrelated voice")
+            preflight.write_json(self.root / "new.json", self.observe(revised))
+
+        candidate("rig")
+        with self.assertRaisesRegex(ValueError, "Identical target"):
+            gate["evaluate_repair"](self.root, self.spec, item, before, inc)
+        candidate("fixed")
+        result = gate["evaluate_repair"](self.root, self.spec, item, before, inc)
+        self.assertEqual(inc.compare(before, result, "pose")["action"], "review_candidate")
+        journal = self.root / preflight.PLAN_DIR / "reviews/example/S02-evidence-1.json"
+        journal.parent.mkdir(parents=True, exist_ok=True)
+        preflight.write_json(journal, dict(action="review_candidate", baseline=inc.digest(before),
+                                           candidate=inc.digest(result)))
+        args = (self.root, self.spec, "S02", before, preflight.write_json, "example")
+        with self.assertRaisesRegex(ValueError, "awaits"):
+            gate["attempt_step"](*args)
+        candidate("different revision with fresh ratings")
+        with self.assertRaisesRegex(ValueError, "stale"):
+            gate["attempt_step"](*args)
+        (self.root / "rig").write_text("unexpected change")
+        with self.assertRaisesRegex(ValueError, "Baseline changed"):
+            gate["evaluate_repair"](self.root, self.spec, item, before, inc)
+
     def test_workflow_replay_and_exhaustion(self):
         self.spec.update(observations="rows.json", auto_repair=True, repairs=[
             dict(command=[sys.executable, "-c", "raise SystemExit(1)"], paths={"sound": "candidate"},
