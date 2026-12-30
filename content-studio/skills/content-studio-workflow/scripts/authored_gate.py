@@ -466,13 +466,18 @@ def design_evidence(root, plan, phase):
         raise ValueError("Incomplete reference roster")
     for name, row in roster.items():
         intent = plan["designs"][name]
+        if any(row.get("design_sources", {}).get(path) != digest
+               for path, digest in intent.get("design_sources", {}).items()):
+            raise ValueError(f"{name}: changed design source")
         if "framing" in intent and row.get("framing") != intent["framing"]:
             raise ValueError(f"{name}: changed reference framing")
+        # A submitted sheet cannot drop its original guide, change an insert
+        # into another occurrence, or silently change a planned exclusion.
         for field in ("kind", "design", "role", "version", "views", "expressions",
-                      "guide", "guide_sha256", "brief", "brief_sha256"):
-            if field in ("guide", "guide_sha256", "brief", "brief_sha256") and field not in row:
-                continue
-            if row[field] != intent[field]:
+                      "guide", "guide_sha256", "brief", "brief_sha256", "insert_shot",
+                      "insert_frames", "silhouette_only", "locomotion", "features", "omissions"):
+            if (field in intent or field in ("insert_shot", "insert_frames", "silhouette_only")) and (
+                    row.get(field) != intent.get(field)):
                 raise ValueError(f"{name}: changed reference scope")
     refs = identity.references(dict(characters=roster), root)
     for result in refs.values():

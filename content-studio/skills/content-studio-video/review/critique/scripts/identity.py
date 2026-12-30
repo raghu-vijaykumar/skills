@@ -336,8 +336,10 @@ def anchor_for(char, ref, axis, instance):
     return ref
 
 
-def validate_design(root, name, row, *, attachment_cache=None):
+def validate_design(root, name, row, *, attachment_cache=None, measurements=None):
     """Verify the pinned drawing inputs and panels even before a human decision."""
+    if measurements is None:
+        measurements = []
     if attachment_cache is None:
         attachment_cache = {}
     if not row.get("views") or not row.get("expressions") or not row.get("references"):
@@ -410,8 +412,11 @@ def validate_design(root, name, row, *, attachment_cache=None):
                 # Scope measurement reuse to this one verified roster. Every
                 # file and registration must still match the current inputs.
                 token = inc.digest([ref["sha256"], ref["attachment"]])
-                if token not in attachment_cache:
+                reused = token in attachment_cache
+                if not reused:
                     attachment_cache[token] = attachment(file, ref["attachment"])
+                measurements.append(dict(panel=key, criterion="head_connection", token=token,
+                                         reused=reused, result=attachment_cache[token]))
                 if attachment_cache[token]["score"] < inc.FLOOR:
                     raise ValueError(f"{name}/{key}: disconnected or fragile head attachment")
         if calibration["method"] == "side":
@@ -422,8 +427,16 @@ def validate_design(root, name, row, *, attachment_cache=None):
                 raise ValueError(f"{name}/{axis}: require a separate calibrated side feature")
             for key, ref in row["references"].items():
                 expected_side = calibration["sides"][key]
-                if (type(expected_side) is not int or expected_side not in (-1, 1)
-                        or side(ref["landmarks"][axis], calibration["uncertainty"]) != expected_side):
+                points = ref["landmarks"][axis]
+                observed = side(points, calibration["uncertainty"])
+                if type(expected_side) is not int or expected_side not in (-1, 1):
+                    raise ValueError(f"{name}/{key}/{axis}: invalid expected side")
+                measurements.append(dict(panel=key, criterion=axis, reused=False,
+                    token=inc.digest([ref["sha256"], points, calibration, expected_side]),
+                    result=dict(expected=expected_side, observed=observed, landmarks=points,
+                                uncertainty=calibration["uncertainty"],
+                                score=grade(int(observed != expected_side), calibration["tolerance"]))))
+                if observed != expected_side:
                     raise ValueError(f"{name}/{key}/{axis}: wrong reference side")
         if calibration["method"] != "visual":
             # Reject invalid calibration even before a first asset exists.
@@ -432,7 +445,71 @@ def validate_design(root, name, row, *, attachment_cache=None):
         raise ValueError(f"{name}: incomplete matched body evidence for {', '.join(gaps)}")
 
 
-def validate_receipt(root, name, row):
+def drawing_revision(name, char, implementation):
+    """Only an identical anonymous background drawing can share static observations."""
+    shared = char.get("role") == "background" and char.get("silhouette_only") is True
+    design = {k: v for k, v in char.items() if k != "approval" and not (shared and k == "parts")}
+    return inc.digest(["sheet-inspection-v1", implementation, None if shared else name, design])
+
+
+def inspection_queue(roster, identities):
+    """Map all I02 decisions to exact drawings. Do not deduplicate actors in production."""
+    implementation = inc.version()
+    drawings, decisions, missing = {}, {}, {}
+    total = 0
+    for name, char in roster.items():
+        state = identities[name]
+        if not state["design_verified"]:
+            missing[name] = state["reason"]
+            continue
+        revision = drawing_revision(name, char, implementation)
+        decisions[name] = dict(sheet=sheet(char), revision=revision, approved=state["approved"])
+        if revision not in drawings:
+            panels = {}
+            for key, axis in design_checks(char):
+                ref = char["references"].get(key) or char["body_references"][key]
+                if key not in panels:
+                    panels[key] = dict(reference=ref, criteria={})
+                panels[key]["criteria"][axis] = char["calibration"][axis]["basis"]
+            drawings[revision] = dict(design=char["design"], identities=[], panels=panels,
+                                      reference_root=char.get("reference_root", "."))
+        drawings[revision]["identities"].append(name)
+        total += sum(len(panel["criteria"]) for panel in drawings[revision]["panels"].values())
+    count = sum(len(panel["criteria"]) for d in drawings.values() for panel in d["panels"].values())
+    measured = [obs for item in identities.values() for obs in item.get("measurements", [])]
+    return dict(implementation=implementation, mapped=total, distinct=count, duplicate_mappings=total-count,
+                deterministic=sum(not m["reused"] for m in measured), reused=sum(m["reused"] for m in measured),
+                ai_calls=0,
+                decisions=decisions, drawings=drawings, missing=missing)
+
+
+def shared_ratings(root, name, char, decision, implementation, cache):
+    """Read one reviewed drawing without transferring a decision to its other wearers."""
+    link = decision["inspection"]
+    if ("ratings" in decision or decision.get("identity") != name
+            or char.get("role") != "background" or char.get("silhouette_only") is not True):
+        raise ValueError(f"{name}: require an individual decision for a background silhouette")
+    path = reference_file(root, char, link["path"])
+    revision = drawing_revision(name, char, implementation)
+    token = (path, link["sha256"], revision)
+    if token not in cache:
+        if inc.fingerprint(path) != link["sha256"]:
+            raise ValueError(f"{name}: stale drawing inspection")
+        record = inc.parse(path.read_bytes())
+        if (record.get("actor") != "human" or not inc.text(record.get("reviewer"))
+                or record.get("revision") != revision):
+            raise ValueError(f"{name}: wrong reviewer, drawing or evaluation revision")
+        ratings = record["ratings"]
+        required = set(design_checks(char))
+        if (not isinstance(ratings, dict) or any(not isinstance(v, dict) or not v for v in ratings.values())
+                or {(panel, axis) for panel in ratings for axis in ratings[panel]} != required):
+            raise ValueError(f"{name}: incomplete or unexpected drawing judgments")
+        validate_ratings(name, char, ratings)
+        cache[token] = ratings
+    return cache[token]
+
+
+def validate_receipt(root, name, row, *, implementation=None, inspections=None):
     approval = row.get("approval", {})
     if not approval.get("record"):
         raise ValueError(f"{name}: missing explicit human sheet decision")
@@ -445,18 +522,33 @@ def validate_receipt(root, name, row):
             or decision.get("reviewer") != approval.get("reviewer")
             or decision.get("sheet") != sheet(row) or not inc.text(decision.get("note"))):
         raise ValueError(f"{name}: missing explicit human sheet decision")
+    if "inspection" in decision:
+        shared_ratings(root, name, row, decision, implementation or inc.version(),
+                       {} if inspections is None else inspections)
+        return
+    validate_ratings(name, row, decision.get("ratings", {}))
+
+
+def validate_ratings(name, row, ratings):
+    seen = set()
     for view, axis in design_checks(row):
-        rating = decision.get("ratings", {}).get(view, {}).get(axis, {})
+        rating = ratings.get(view, {}).get(axis, {})
         score = rating.get("score")
         if (type(score) not in (int, float) or not 4.5 <= score <= 5
                 or rating.get("defect") is not False or not inc.text(rating.get("location"))
                 or not inc.text(rating.get("observation"))):
             raise ValueError(f"{name}/{view}/{axis}: incomplete or below 4.5")
+        # A panel can serve several questions. One copied opinion cannot.
+        note = (view, " ".join(rating["observation"].casefold().split()))
+        if note in seen:
+            raise ValueError(f"{name}/{view}/{axis}: blanket judgment")
+        seen.add(note)
 
 
 def references(spec, root):
     root = Path(root).resolve()
     identities = {}
+    implementation, inspections = inc.version(), {}
     attachment_cache = {}
     for name, char in spec["characters"].items():
         result = dict(approved=False, design_verified=False, sheet=sheet(char), omissions=char.get("omissions", {}))
@@ -464,9 +556,11 @@ def references(spec, root):
             if char.get("framing") == "portrait":
                 result["body_gaps"] = body_gaps(char)
                 result["mapped_checks"] = sum(1 for _ in design_checks(char))
-            validate_design(root, name, char, attachment_cache=attachment_cache)
+            result["measurements"] = []
+            validate_design(root, name, char, attachment_cache=attachment_cache,
+                            measurements=result["measurements"])
             result["design_verified"] = True
-            validate_receipt(root, name, char)
+            validate_receipt(root, name, char, implementation=implementation, inspections=inspections)
             result["approved"] = True
         except (ValueError, OSError, KeyError, TypeError, AttributeError, SyntaxError) as error:
             # One unreviewed background character must not discard other cast evidence.
@@ -836,7 +930,7 @@ def main():
         if not roster:
             cli.error("Provide the design roster")
         identities = references(dict(characters=roster), args.root)
-        report = dict(stage="design", identities=identities,
+        report = dict(stage="design", identities=identities, inspection=inspection_queue(roster, identities),
                       ready=all(result["approved"] for result in identities.values()))
     else:
         report = check(args.root, load(args.spec), load(args.evidence), args.stage,

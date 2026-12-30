@@ -251,7 +251,7 @@ class IdentityTests(unittest.TestCase):
         rating = dict(score=5, location="side panel", observation="Observed fixture", defect=False)
         file = self.root/"approval"
         receipt = inc.parse(file.read_bytes())
-        receipt.update(sheet=identity.sheet(char), ratings={"side":{a:rating for a in identity.criteria(char,False)}})
+        receipt.update(sheet=identity.sheet(char), ratings={"side":{a:dict(rating, observation="Compare "+a) for a in identity.criteria(char,False)}})
         preflight.write_json(file, receipt)
         char["approval"].update(sheet=receipt["sheet"],sha256=inc.fingerprint(file))
         def run(width):
@@ -326,6 +326,73 @@ class IdentityTests(unittest.TestCase):
         self.assertFalse(result["ready"])
         self.assertEqual(result["results"]["shot/accessories"]["status"], "verified")
         self.assertEqual(result["measurements"]["shot/face_proportions"]["tolerance"], .05)
+
+    def test_shared_reference_preserves_each_decision_and_rejects_stale_ratings(self):
+        from PIL import Image, ImageDraw
+        from unittest.mock import patch
+        img = Image.new("RGBA", (64,64))
+        ImageDraw.Draw(img).rectangle((24,0,40,63), fill="white")
+        img.save(self.root/"sheet","PNG")
+        char = self.spec["characters"]["x"]
+        char.update(silhouette_only=True, design_basis="Anonymous paper figure",
+                    locomotion="walking", design_sources={"asset":inc.fingerprint(self.root/"asset")})
+        char["references"]["side"].update(sha256=inc.fingerprint(self.root/"sheet"),
+            attachment=dict(size=[64,64], box=[0,0,64,64], anchors=[[32,16],[32,48]]))
+        for axis in ("head_attachment", "head_contour"):
+            char["calibration"][axis] = dict(method="visual", basis=axis)
+        other = self.spec["characters"]["y"] = dict(char, parts=["other"])
+        roster = self.spec["characters"]
+        q = identity.inspection_queue(roster, identity.references(self.spec, self.root))
+        self.assertEqual(q["mapped"], 2*q["distinct"])
+        self.assertEqual((q["deterministic"], q["reused"], q["ai_calls"]), (1, 1, 0))
+        self.assertEqual(len(q["drawings"]), 1)
+        revision = q["decisions"]["x"]["revision"]
+        self.assertEqual(q["decisions"]["y"]["revision"], revision)
+        self.assertNotEqual(q["decisions"]["x"]["sheet"], q["decisions"]["y"]["sheet"])
+        grades = {a:dict(score=4.5, defect=False, location="side", observation="Compare "+a)
+                  for a in identity.criteria(char,False)}
+        def submit():
+            preflight.write_json(self.root/"review", dict(actor="human", reviewer="test",
+                revision=revision, ratings=dict(side=grades)))
+            for name, row in roster.items():
+                path = self.root/name
+                preflight.write_json(path, dict(identity=name, actor="human", reviewer="test",
+                    sheet=identity.sheet(row), decision="approved", note="fixture",
+                    inspection=dict(path="review", sha256=inc.fingerprint(self.root/"review"))))
+                row["approval"] = dict(record=name, reviewer="test", decision="approved",
+                    sheet=identity.sheet(row), sha256=inc.fingerprint(path))
+        def refs():
+            return identity.references(self.spec, self.root)
+        submit()
+        with patch.object(identity, "validate_ratings", wraps=identity.validate_ratings) as replay:
+            self.assertTrue(all(v["approved"] for v in refs().values()))
+            self.assertEqual(replay.call_count, 1)
+        other["approval"] = char["approval"]
+        self.assertFalse(refs()["y"]["approved"])
+        self.assertTrue(refs()["x"]["approved"])
+        grades["eyes"]["score"] = 4.49
+        submit()
+        self.assertFalse(any(v["approved"] for v in refs().values()))
+        grades["eyes"]["score"] = 4.5
+        other["version"] = "redrawn"
+        submit()
+        self.assertFalse(refs()["y"]["approved"])
+        self.assertEqual(len(identity.inspection_queue(roster, refs())["drawings"]), 2)
+        (self.root/"review").write_text("{}")
+        self.assertFalse(refs()["x"]["approved"])
+
+    def test_principal_drawings_and_blanket_decisions_stay_separate(self):
+        roster = self.spec["characters"]
+        roster["y"] = dict(roster["x"], parts=["other"])
+        for char in roster.values():
+            char["role"] = "principal"
+        queue = identity.inspection_queue(roster, identity.references(self.spec,self.root))
+        self.assertEqual(len(queue["drawings"]), 2)
+        data = preflight.read_json(self.root/"approval")
+        panel = data["ratings"]["side"]
+        panel["eyes"]["observation"] = panel["nose"]["observation"].upper()
+        with self.assertRaisesRegex(ValueError, "blanket"):
+            identity.validate_ratings("x", roster["x"], data["ratings"])
 
     def eye_insert(self):
         char = self.spec["characters"]["x"]
@@ -621,6 +688,7 @@ class IdentityTests(unittest.TestCase):
                     steps=preflight.default_steps("design"), reference_record="references.json",
                     designs=dict(x=dict(data, guide="asset", brief="asset",
                         guide_sha256=inc.fingerprint(root/"asset"), brief_sha256=inc.fingerprint(root/"asset"))))
+        data.update(plan["designs"]["x"])
         preflight.write_json(root/preflight.PLAN_DIR/"plan.json",plan)
         def run(*args):
             return preflight.main(["--folder",str(root),*args])
@@ -645,6 +713,10 @@ class IdentityTests(unittest.TestCase):
             submit("machine",5)
         with self.assertRaisesRegex(ValueError,"eyes"):
             submit("human",4.49)
+        guide = data.pop("guide")
+        with self.assertRaisesRegex(ValueError,"changed reference scope"):
+            submit("human",4.5)
+        data["guide"] = guide
         submit("human",4.5)
         run("verify","--phase","complete")
         (root/"asset").write_bytes(b"new")

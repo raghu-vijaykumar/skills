@@ -13,6 +13,14 @@ Direct identity checks replay the same per-panel decision and verify each sheet 
 
 For unchanged deterministic checks, carry forward the measured anchors and recompute the score against the current reference and tolerance. A replacement observation invalidates the cached judgment even when the replacement is empty. Delivery always requires fresh observations on the exact output.
 
+### Shared background drawing inspections
+
+Run `identity.py --stage design --root D --spec roster.json --out report.json` before I02. Supply the character map without the surrounding production manifest. Resolve any entries in `inspection.missing`. The report maps each identity to its sheet digest and drawing revision. Compare `mapped` with `distinct` for the number of required static judgments. Duplicate mappings are potential savings. Only `reused` counts deterministic measurements actually shared within the replay. Side and connection measurements remain supplementary.
+
+Only source-bound background silhouettes with identical design records apart from part IDs and approval records may share static inspection work. The revision includes the evaluator implementation. Other roles stay independent. Recheck changes in sources, panels, criteria and design versions. Never transfer part, rig, motion or rendered appearance scores.
+
+For a shared inspection, the human reviewer records `actor` as `human`, `reviewer`, the exact drawing `revision` and complete `ratings[panel][criterion]` in a local JSON file. Each rating requires its own observation, location, score of at least 4.5 and no defect. I02 rejects blanket statements repeated within a panel. Each character still needs a separate human decision with its own sheet digest, note and reviewer. Include `identity` matching the roster key and `inspection` containing the local path and SHA-256 (`path`, `sha256`) in place of inline ratings. Replaying the report never signs a decision.
+
 ## Portrait and body coverage
 
 Declare `framing` as `full-body` for complete views or `portrait` for cropped sheets, including on new study plans. Older records without framing remain on disk and require classification and a decision bound to the classified sheet before reuse. A declared crop is a reviewer assertion. The software checks file integrity and matching labels. It cannot infer actual framing from those labels.
