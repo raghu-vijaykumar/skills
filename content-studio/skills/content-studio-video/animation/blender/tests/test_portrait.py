@@ -22,9 +22,14 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 colors = 'skin ink white iris glint shade lip light'.split()
 design = dict(palette={{k:['111122','bbbbcc','ffeedd'] for k in colors}},
     skull=[[0,.15,-.9,-.5],[.7,.91,-1,.6],[1.65,1,-1,1],[2.5,.92,-.85,.92],[3.04,.03,0,.1]],
-    profile=[[0,0,.11],[.9,.24,.13],[1.8,0,.16]],
+    surface_ink=True, profile=[[0,0,.11],[.9,.24,.13],[1.8,0,.16]],
     eye=[.18,.78,1.4,.06,.14],brow=[[.16,1.65],[.3,1.68],[.5,1.7],[.7,1.72],[.88,1.65]])
 portrait = Portrait(design).build()
+for name in ("Brow.R", "Brow.L", "Upper lip", "Lower lip", "Lip seam"):
+    for v in bpy.data.objects[name].data.vertices:
+        x,y,z=v.co
+        ok,surface,_,_=portrait.surface.ray_cast((x,-4,z),(0,1,0),distance=8)
+        assert ok and 0 < surface.y-y < .007
 assert portrait.depth(0,.9) < portrait.depth(.15,.9)
 assert sample(design['profile'],.9)==[.24,.13]
 bpy.ops.wm.save_as_mainfile(filepath=__import__('os').path.abspath('test.blend'))

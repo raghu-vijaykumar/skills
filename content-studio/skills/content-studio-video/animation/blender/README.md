@@ -347,3 +347,11 @@ For a saved isolated study, run the following from this directory with a new rep
 ```
 
 The command reopens the saved geometry, records its digest, checks connectivity, manifold edges, winding, degenerate faces and named feature presence. Review geometry, attachment, stable identity and the actual profile independently. This diagnostic does not check intersections, animation loops, skin weights, rig controls, or likeness. Use separate checks at S02A and S02R before any motion. Set BLENDER_EXE to run the integration test.
+
+### Matching an isolated view
+
+Use [portrait_view.py](scripts/portrait_view.py) to estimate an orthographic camera on a saved, fixed mesh. Call `fit(model, guide, anchors, yaw, elevation)` with named model XYZ and guide XY points, at least four distinct visible anchor names, and bounded pairs of integer degrees. Screen coordinates run right and down. The head faces negative Y with Z up. The output gives yaw, elevation, clockwise roll, pixels per model unit and image origin. Rotate the camera around its local Z by the returned roll. Verify the projected landmarks against Blender before interpreting residuals.
+
+Keep the disputed feature outside the anchor set. Repeat with a second anchor set to detect sensitivity. Keep a result open if the fit hits a search limit, anchor correspondence is uncertain, or camera estimates disagree. An illustration may have no single physical camera. Never adjust an approved model solely to reduce a projection residual. See [synthetic camera tests](tests/test_portrait_view.py).
+
+Set `surface_ink` to true in a portrait design for surface-fitted brows, a sculpted lip region and lip patches. This authoring option changes the model revision. Reopen the model for topology review and check both profile and face-on views. Neutral attachments still need rig-specific deformation checks. See [the mesh tests](tests/test_portrait.py).

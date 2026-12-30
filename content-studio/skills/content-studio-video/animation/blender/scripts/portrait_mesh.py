@@ -3,9 +3,8 @@
 The face is one continuous surface in local head coordinates. The eyes, ink
 and brows are separate editable patches for later performance controls.
 """
-from math import atan2, cos, exp, pi, sin, sqrt
+from math import cos, exp, pi, sin, sqrt
 import bpy
-from mathutils import Vector
 
 
 def rgb(hex_color):
@@ -174,7 +173,8 @@ class Portrait:
         # must not become two coincident rings when converted to float32.
         levels = sorted({round(p[0], 6) for p in self.head} |
                         {i/40 for i in range(1, 1+int(self.head[-1][0]*40)) if i/40 < self.head[-1][0]})
-        rings('Head.surface', levels, 192, vertex, self.m['skin'])
+        self.surface = rings('Head.surface', levels, 192, vertex, self.m['skin'])
+        bpy.context.view_layer.update()
         for sign in (-1,1):
             self.eye(sign)
             self.ear(sign)
@@ -220,8 +220,18 @@ class Portrait:
             stroke(name+side,pts,width,m['ink'],[.13,.41,.62,.78,.9,1,1,1,1,.95,.9,.7,.32])
         self.ink('Lid crease'+side,[(sign*x,z+.062) for x,z in
                  [coord(t,1) for t in (.06,.27,.53,.77,.93)]],.012,'shade',.025,[.05,.78,1,.75,.08])
-        self.ink('Brow'+side,[(sign*x,z) for x,z in self.design['brow']],.065,
-                 'ink',.028,[.29,.91,1,.77,.08])
+        if self.design.get('surface_ink'):
+            # Sweep a flattened ribbon along the brow. A round bevel here
+            # projects a false second brow outside the face in profile.
+            shape = [(x,z,r) for (x,z), r in zip(self.design['brow'],[.24,.91,1,.72,.01])]
+            def brow(u,v):
+                x = shape[0][0]+u*(shape[-1][0]-shape[0][0])
+                z, radius = sample(shape, x)
+                return self.on_skin(sign*x, z+(v-.5)*.116*radius)
+            patch('Brow'+side, 7, 64, brow, m['ink'])
+        else:
+            self.ink('Brow'+side,[(sign*x,z) for x,z in self.design['brow']],.065,
+                     'ink',.028,[.29,.91,1,.77,.08])
         self.ink('Nostril'+side,[(sign*x,z) for x,z in [(.045,.82),(.092,.837),(.134,.85),(.16,.838)]],
                  .012,'ink',.014,[.12,.85,.66,.05])
 
@@ -232,7 +242,47 @@ class Portrait:
         stroke('Ear fold'+side,[(sign*x,-.229,z) for x,z in [(1.01,1.18),(1.035,1.32),(1.11,1.396)]],
                .026,self.m['skin'],[.31,1,.12])
 
+    def on_skin(self, x, z, gap=.002):
+        """Follow the triangulated cheek or forehead even at grazing angles."""
+        hit, co, _, _ = self.surface.ray_cast((x, -4, z), (0, 1, 0), distance=8)
+        if not hit:
+            raise ValueError("Ink falls outside the head")
+        return x, co.y-gap, z
+
+    def surface_mouth(self):
+        # Give the lips depth in the connected skin instead of floating tubes.
+        for vertex in self.surface.data.vertices:
+            x, y, z = vertex.co
+            if .28 < z < .78 and y < -.62:
+                relief = (.037*exp(-((z-.594)/.044)**2)
+                          + .046*exp(-((z-.498)/.051)**2)
+                          - .014*exp(-((z-.551)/.021)**2))
+                vertex.co.y -= relief*exp(-(x/.259)**4)
+        self.surface.data.update()
+        bpy.context.view_layer.update()
+        def lip(u,v,part):
+            t = u*2-1
+            edge = max(.003,1-t*t)
+            line = .55+.013*exp(-((abs(t)-.21)/.16)**2)+.005*t*t
+            if part == "Upper lip":
+                z = line+v*edge*(.042+.021*exp(-((abs(t)-.23)/.20)**2))
+            elif part == "Lower lip":
+                z = line-v*.085*edge**1.68
+            else:
+                z = line+(v-.5)*.024*(.56+.44*edge)
+            return self.on_skin(.334*t,z,.006 if part=="Lip seam" else .002)
+        for part in ("Upper lip","Lower lip","Lip seam"):
+            patch(part,8,64,lambda u,v:lip(u,v,part),self.m['ink' if part=="Lip seam" else 'lip'])
+        for label,z,x0,w,h,mat in [('Lip light',.495,-.039,.097,.009,'light'),
+                                   ('Chin plane',.374,0,.142,.014,'shade')]:
+            def mark(u,v):
+                t = 2*u-1
+                return self.on_skin(x0+w*t,z+.013*t*t+(v-.5)*2*h*max(.001,1-t*t),.005)
+            patch(label,3,32,mark,self.m[mat])
+
     def mouth(self):
+        if self.design.get('surface_ink'):
+            return self.surface_mouth()
         pts=[(-.327,.554),(-.21,.555),(-.06,.568),(0,.561),(.06,.568),(.21,.555),(.327,.554)]
         self.ink('Upper lip',[(x,z+.019) for x,z in pts],.027,'lip',.023,[.01,.6,1,.76,1,.6,.01])
         self.ink('Lower lip',[(-.24,.53),(0,.487),(.24,.53)],.038,'lip',.019,[.03,1,.03])
