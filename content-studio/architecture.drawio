@@ -65,7 +65,7 @@
         <mxCell id="titled" value="04    DECISION    /    Hold or proceed" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=none;fontColor=#78400C;fontFamily=Helvetica;fontSize=15;fontStyle=1;align=left;spacingLeft=4;" vertex="1" parent="1">
           <mxGeometry x="36" y="594" width="1065" height="31" as="geometry" />
         </mxCell>
-        <mxCell id="d0" value="Hold and repair&#10;Retest, roll back or escalate" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=#FCEAD3;fontColor=#78400C;fontFamily=Helvetica;fontSize=17;fontStyle=1;align=center;spacingLeft=4;" vertex="1" parent="1">
+        <mxCell id="d0" value="Guard repair ranges&#10;Retest, roll back or escalate" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=#FCEAD3;fontColor=#78400C;fontFamily=Helvetica;fontSize=17;fontStyle=1;align=center;spacingLeft=4;" vertex="1" parent="1">
           <mxGeometry x="40" y="636" width="320" height="82" as="geometry" />
         </mxCell>
         <mxCell id="d1" value="S04–S08   Proof and review&#10;Playback, picture and audio" style="rounded=1;arcSize=12;whiteSpace=wrap;html=0;strokeColor=none;fillColor=#FCEAD3;fontColor=#78400C;fontFamily=Helvetica;fontSize=17;fontStyle=1;align=center;spacingLeft=4;" vertex="1" parent="1">

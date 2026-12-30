@@ -110,6 +110,72 @@ class EvidenceTests(unittest.TestCase):
         (self.root / "film").unlink()
         self.assertGreater(inc.evaluate(self.root, self.spec, data)["open"], 0)
 
+    def approve_repairs(self):
+        # Exercise the real preview guard even with synthetic repair commands.
+        steps = preflight.default_steps("edited", "edited-render")
+        steps[1]["evaluation"] = self.spec
+        self.spec.setdefault("observations", "rows.json")
+        windows = []
+        for item in self.spec["repairs"]:
+            item["preview"] = dict(start=1, stop=2)
+            windows.append(dict(item["preview"], target=item["target"], reason=item["change"]))
+        plan = dict(schema_version=1, kind="edited", goal="repair", inputs=["actor"],
+                    deliverables=["film"], system_profile={"profile":"test"}, steps=steps,
+                    render_policy=dict(frames=8, previews=windows))
+        path = self.root / preflight.PLAN_DIR / "plan.json"
+        preflight.write_json(path, plan)
+        preflight.main(["--folder", str(self.root), "approve", "--note", "test fixture"])
+        return preflight.plan_hash(path)
+
+    def test_repair_dispatch_binds_target_command_and_hold(self):
+        item = dict(command=[sys.executable, "-c", "raise AssertionError"], paths={"sound": "candidate"},
+                    target="audio", change="test", timeout=5, observations="later.json")
+        self.spec.update(observations="rows.json", auto_repair=True, repairs=[item])
+        digest = self.approve_repairs()
+        args = (self.root, digest, "S02", 1)
+        gate["authorize_repair"](*args, item, "evaluation")
+        for changed in (dict(command=["other"]), dict(target="pose"), dict(preview=dict(start=0, stop=8))):
+            with self.assertRaisesRegex(ValueError, "differs"):
+                gate["authorize_repair"](*args, dict(item, **changed), "evaluation")
+        with self.assertRaisesRegex(ValueError, "changed repair plan"):
+            gate["authorize_repair"](self.root, "stale", "S02", 1, item, "evaluation")
+        plan = json.loads((self.root / preflight.PLAN_DIR / "plan.json").read_bytes())
+        for bad in (dict(target="pose"), dict(preview=None), dict(preview=dict(start=0,stop=8)),
+                    dict(preview=dict(start=True,stop=2))):
+            with self.assertRaisesRegex(ValueError, "preview"):
+                gate["repair_window"](plan, dict(item, **bad))
+        preflight.write_json(self.root / preflight.PLAN_DIR / "render-hold.json", {})
+        report = dict(results=dict(audio=dict(status="failing")))
+        for name, spec in [("S02", self.spec), ("S02-identity", dict(self.spec, cast={}))]:
+            with self.assertRaisesRegex(ValueError, "active hold"):
+                gate["attempt_step"](self.root, spec, name, report, preflight.write_json, digest)
+        self.assertFalse(list(self.root.rglob("*.log")))
+        self.assertFalse(list(self.root.rglob("*-evidence-1.json")))
+
+    def test_identity_repair_uses_signed_step_window(self):
+        from test_identity import fixture
+        steps = preflight.default_steps("edited", "edited-render")
+        item = dict(target="asset/eyes", change="eye placement", command=["fixture-only"],
+                    timeout=1, paths=dict(output="new.png"), observations="retry.json",
+                    preview=dict(start=2, stop=3))
+        steps[1]["identity"] = dict(stage="asset", cast=fixture(self.root), output="asset",
+                                     evidence="observations.json", auto_repair=True, repairs=[item])
+        window = dict(start=1, stop=4, target="other/eyes", reason="eyes")
+        plan = dict(schema_version=1, kind="edited", goal="isolated eye review", inputs=["asset"],
+                    deliverables=["film"], system_profile={"profile":"test"}, steps=steps,
+                    render_policy=dict(frames=8, previews=[window]))
+        with self.assertRaisesRegex(ValueError, "this target"):
+            gate["validate_steps"](self.root, plan)
+        window["target"] = item["target"]
+        path = self.root / preflight.PLAN_DIR / "plan.json"
+        preflight.write_json(path, plan)
+        preflight.main(["--folder", str(self.root), "approve", "--note", "test fixture"])
+        args = (self.root, preflight.plan_hash(path), "S02-identity", 1, item, "identity")
+        gate["authorize_repair"](*args)
+        preflight.write_json(path.with_name("render-hold.json"), {})
+        with self.assertRaisesRegex(ValueError, "active hold"):
+            gate["authorize_repair"](*args)
+
     def test_repair_rejects_renames_and_replays_changed_inputs(self):
         data = self.observe()
         data["pose"]["score"] = 3
@@ -117,6 +183,7 @@ class EvidenceTests(unittest.TestCase):
         item = dict(target="pose", paths={"rig": "new-rig", "sound": "new-sound"},
                     observations="new.json", change="correct elbow", command=["unused"], timeout=1)
         self.spec["repairs"] = [item]
+        digest = self.approve_repairs()
         revised = dict(self.spec, inputs={k: dict(v, path=item["paths"].get(k, v["path"]))
                                          for k, v in self.spec["inputs"].items()})
 
@@ -131,11 +198,11 @@ class EvidenceTests(unittest.TestCase):
         candidate("fixed")
         result = gate["evaluate_repair"](self.root, self.spec, item, before, inc)
         self.assertEqual(inc.compare(before, result, "pose")["action"], "review_candidate")
-        journal = self.root / preflight.PLAN_DIR / "reviews/example/S02-evidence-1.json"
+        journal = self.root / preflight.PLAN_DIR / "reviews" / digest / "S02-evidence-1.json"
         journal.parent.mkdir(parents=True, exist_ok=True)
         preflight.write_json(journal, dict(action="review_candidate", baseline=inc.digest(before),
                                            candidate=inc.digest(result)))
-        args = (self.root, self.spec, "S02", before, preflight.write_json, "example")
+        args = (self.root, self.spec, "S02", before, preflight.write_json, digest)
         with self.assertRaisesRegex(ValueError, "awaits"):
             gate["attempt_step"](*args)
         candidate("different revision with fresh ratings")
@@ -151,6 +218,7 @@ class EvidenceTests(unittest.TestCase):
                  target="audio", change="lower harsh consonants", timeout=5, observations="later.json")])
         step = dict(id="S02", required=True, evaluation=self.spec)
         gate["validate_steps"](self.root, dict(steps=[step]))
+        digest = self.approve_repairs()
         data = self.observe()
         preflight.write_json(self.root / "rows.json", data)
         run = gate["step_review"]
@@ -161,7 +229,7 @@ class EvidenceTests(unittest.TestCase):
             run(self.root, step, preflight.write_json, dict(evaluation=stamp))
         for _ in range(2):
             with self.assertRaisesRegex(ValueError, "no further"):
-                run(self.root, step, preflight.write_json, submission=True, plan_hash="abc")
+                run(self.root, step, preflight.write_json, submission=True, plan_hash=digest)
         self.assertEqual(len(list(self.root.rglob("*.log"))), 1)
         self.assertEqual((self.root / "sound").read_text(), "sound")
 

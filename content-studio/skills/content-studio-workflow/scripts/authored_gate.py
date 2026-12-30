@@ -293,6 +293,52 @@ def evaluate_repair(root, config, item, baseline, module):
     return module.evaluate(root, dict(config, inputs=revised), evidence, baseline)
 
 
+def repair_window(plan, item):
+    """A repair may use a subset of its own approved diagnostic window only."""
+    if not (applies(plan) or plan.get("kind") == "edited" or "render_policy" in plan):
+        return None
+    policy = plan.get("render_policy", {})
+    window = item.get("preview")
+    if not isinstance(window, dict) or not isinstance(policy, dict):
+        raise ValueError("Film repair requires a bounded preview")
+    start, stop = window.get("start"), window.get("stop")
+    if (type(start) is not int or type(stop) is not int or start >= stop
+            or not any(p.get("target") == item["target"] and p["start"] <= start and stop <= p["stop"]
+                       for p in policy.get("previews", []))):
+        raise ValueError("Repair outside the preview for this target")
+    return start, stop, policy["frames"]
+
+
+def authorize_repair(root, digest, name, index, item, route):
+    """Re-read the approved plan immediately before claiming or resuming a repair."""
+    import runpy
+    pf = root / ".content-studio/preflight"
+    path = pf / "plan.json"
+    if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+        raise ValueError("Missing or changed repair plan")
+    guard = runpy.run_path(str(Path(__file__).with_name("render_guard.py")))
+    plan = guard["read"](path)
+    # A legacy hold always wins, including plans without preview fields.
+    if (pf / "render-hold.json").exists():
+        raise ValueError("Render blocked: active hold forbids new repair jobs")
+    if route in ("proof", "master"):
+        settings = plan.get("authored_review", {}).get(route, {})
+    else:
+        step_id = name.removesuffix("-identity") if route == "identity" else name
+        settings = next((s.get(route, {}) for s in plan["steps"] if s["id"] == step_id), {})
+    repairs = settings.get("repairs", [])
+    if not (1 <= index <= len(repairs) <= 2 and engine().incremental.digest(repairs[index-1]) == engine().incremental.digest(item)):
+        raise ValueError("Repair command or target differs from approved plan")
+    window = repair_window(plan, item)
+    if window:
+        guard["dispatch"](root, "preview", *window)
+    else:
+        api = runpy.run_path(str(Path(__file__).with_name("preflight.py")))
+        api["approved"](root)
+    if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+        raise ValueError("Repair plan changed during dispatch")
+
+
 def attempt_step(root, config, name, baseline, write, plan_hash):
     """Run only an explicitly approved alternate graph, never mutate the baseline."""
     module = engine().incremental
@@ -302,6 +348,8 @@ def attempt_step(root, config, name, baseline, write, plan_hash):
         target = item["target"]
         if baseline["results"].get(target, {}).get("status") != "failing":
             continue
+        route = "identity" if "cast" in config else "evaluation"
+        authorize_repair(root, plan_hash, name, index, item, route)
         journal = local(directory, f"{name}-evidence-{index}.json")
         if journal.exists():
             record = module.parse(journal.read_text("utf-8-sig"))
@@ -625,6 +673,17 @@ def prerequisites(root, plan, checklist, write, target=None):
 
 def validate_steps(root, plan):
     phases = phase_plan(plan)
+    # Fail before approval instead of discovering an unscoped command on a defect.
+    sections = [plan.get("authored_review", {}).get(k, {}) for k in ("proof", "master")]
+    sections.extend(step.get(k, {}) for step in plan["steps"] for k in ("evaluation", "identity"))
+    bounded = False
+    for section in sections:
+        for item in section.get("repairs", []):
+            if repair_window(plan, item):
+                bounded = True
+    if bounded:
+        import runpy
+        runpy.run_path(str(Path(__file__).with_name("render_guard.py")))["windows"](plan["render_policy"])
     if plan.get("kind") == "design":
         local(root, plan["reference_record"])
         design_evidence(root, plan, "guides")
@@ -745,27 +804,31 @@ def repair(root, plan, digest, stage, write, baseline=None):
     directory = root / ".content-studio/preflight/reviews" / digest
     directory.mkdir(parents=True, exist_ok=True)
     for index, candidate in enumerate(spec.get("repairs", []), 1):
-        # Full render repair is forbidden. Require a planned, limited comparison.
-        if (root/".content-studio/preflight/approval.json").exists():
-            import runpy
-            window = candidate.get("preview", {})
-            guard = runpy.run_path(str(Path(__file__).with_name("render_guard.py")))
-            guard["dispatch"](root, "preview", window.get("start"), window.get("stop"),
-                              plan["render_policy"]["frames"])
         target = candidate["target"]
         defects = set(baseline["failed_keys"])
         if target not in defects:
             continue
+        authorize_repair(root, digest, stage, index, candidate, stage)
         # An exclusive claim survives crashes, reruns and concurrent invocations.
         journal = directory / f"{stage}-{index}.json"
         if journal.exists():
-            if json.loads(journal.read_text())["action"] == "review_candidate":
+            record = engine().incremental.parse(journal.read_bytes())
+            if record["action"] == "review_candidate":
+                # A cached verdict cannot vouch for a replaced render, ledger or baseline.
+                current = run_review(root, config, stage, candidate, write, f"-candidate-{index}")
+                if (record.get("baseline") != baseline["render_sha256"]
+                        or record.get("baseline_ledger") != baseline["ledger_sha256"]
+                        or record.get("candidate") != current["render_sha256"]
+                        or record.get("candidate_ledger") != current["ledger_sha256"]
+                        or engine().compare(baseline, current, target)["action"] != "review_candidate"):
+                    raise ValueError("REVIEW: stale repair evidence. Baseline retained.")
                 return "Candidate already waiting for human review"
             continue
         if any(local(root, candidate[k]).exists() for k in ("render", "ledger")):
             raise ValueError("Repair requires fresh candidate paths")
         with journal.open("x", encoding="utf-8") as out:
             json.dump({"action": "attempt_claimed"}, out)
+        new = {}
         try:
             with journal.with_suffix(".log").open("xb") as log:
                 subprocess.run(candidate["command"], cwd=root, timeout=candidate["timeout"],
@@ -777,7 +840,9 @@ def repair(root, plan, digest, stage, write, baseline=None):
             outcome = engine().compare(baseline, new, target)
         except (ValueError, OSError, subprocess.SubprocessError) as error:
             outcome = {"action": "retain_baseline", "reason": str(error)}
-        write(journal, {**outcome, "change": candidate["change"], "baseline": baseline["render_sha256"]})
+        write(journal, dict(outcome, change=candidate["change"], baseline=baseline["render_sha256"],
+                            baseline_ledger=baseline["ledger_sha256"], candidate=new.get("render_sha256"),
+                            candidate_ledger=new.get("ledger_sha256")))
         if outcome["action"] == "review_candidate":
             return "Candidate ready for human review. New approval required to change the pinned render."
     raise ValueError("REVIEW: no further approved repairs. Baseline retained.")

@@ -413,11 +413,18 @@ class Authored(unittest.TestCase):
                    "pathlib.Path(n+'.mp4').write_bytes(n.encode()); "
                    "pathlib.Path(n+'.input').rename(n+'.json')", name]
             self.cfg["proof"].setdefault("repairs", []).append(dict(target=target, change="adjust bridge",
-                timeout=10, command=cmd, render=name+".mp4", ledger=name+".json"))
+                timeout=10, command=cmd, render=name+".mp4", ledger=name+".json", preview=dict(start=1, stop=2)))
+        from test_identity import fixture
+        self.inv["cast"] = fixture(self.root)
+        self.plan_gates(self.inv["cast"])
+        self.plan["render_policy"]["previews"] = [dict(start=1, stop=2, target=target, reason="nose")]
+        preflight.write_json(self.plan_file, self.plan)
+        self.call("approve", "--note", "test only")
+        digest = preflight.plan_hash(self.plan_file)
         for _ in range(2):
             with self.assertRaisesRegex(ValueError, "Baseline retained"):
-                gate["repair"](self.root, self.plan, "test", "proof", preflight.write_json)
-        folder = self.root/preflight.PLAN_DIR/"reviews/test"
+                gate["repair"](self.root, self.plan, digest, "proof", preflight.write_json)
+        folder = self.root/preflight.PLAN_DIR/"reviews"/digest
         self.assertEqual(len(list(folder.glob("*.json"))), 2)
         self.assertEqual(json.loads((folder/"proof-1.json").read_text())["regressions"],
                          ["hero/reach/detail/mouth"])
@@ -460,6 +467,11 @@ class Authored(unittest.TestCase):
             self.assertEqual((self.root/"proof.mp4").read_bytes(), b"proof")
             with self.assertRaisesRegex(ValueError, "review open"):
                 self.call("set", "--id", "S06", "--status", "done", "--evidence", "new.json")
+            # Even an equivalent ledger reserialization invalidates the exact handoff.
+            with (self.root / "new.json").open("a") as stream:
+                stream.write(" ")
+            with self.assertRaisesRegex(ValueError, "stale repair evidence"):
+                self.call("repair", "--stage", "proof")
 
     def test_omitted_profile_and_over_budget_plan(self):
         self.cfg["proof"]["repairs"] = [{}] * 3

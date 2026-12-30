@@ -63,6 +63,10 @@ The workflow writes a report under `.content-studio/preflight/reviews` and check
 
 Keep the original files. Compare a bounded alternate using `--previous` and `--target`. A changed dependency invalidates downstream interactions. An unchanged or missing target, an incomplete candidate or any regression retains the baseline. A successful comparison still requires human review.
 
+For edited and authored films, bind every repair to a `preview` object with integer `start` and exclusive `stop`. The range must fit inside one `render_policy.previews` entry for the same `target`. This includes identity, specialist, proof and master repairs. A hold forbids new repair jobs. Before an attempt or replay, the runtime checks the plan hash, step, route, attempt index, exact repair record and current preview permission. The approved command must use the same range and invoke the guarded renderer. Arbitrary external programs are not sandboxed by the dispatcher.
+
+A pending proof or master candidate requires replay against the current baseline and candidate render and ledger hashes. Missing old receipt fields require review. Preserve the incumbent and the exhausted attempt journal.
+
 For automatic retries on a step, preapprove `auto_repair: true` with one or two `repairs`. Each has a `target`, `change`, exact `command` argument array, `timeout` in seconds, new `observations` path and `paths` mapping changed input names to new output paths. The approved worker must write only those alternate files. Only explicit step submission can launch a repair. A failed claim consumes its attempt. Inspect the journal on exhaustion. Hold unresolved checks for review. [Authored proof and master repairs](authored-review.md) keep their separate render and ledger commands.
 
 Use this graph alongside the specialist's native validator. It verifies submitted evidence and dependencies. It does not generate subjective ratings, replace the storyboard decision or authorize delivery.
