@@ -18,7 +18,7 @@
 
 ## 2. Write, voice and animate
 
-- Follow the [stage gates](../skills/content-studio-workflow/references/identity-review.md). Use a separate `--kind design` study for missing references. Get approved design sheets for every character at intake. Check the first comparable redraw, 2.5D assembly or 3D blockout before rigging.
+- Follow the [stage gates](../skills/content-studio-workflow/references/identity-review.md). Use a separate `--kind design` study for missing references. Pin editable drawings and linked artwork with each sheet. Verify the files and the human decision separately at intake. Check the first comparable redraw, 2.5D assembly or 3D blockout before rigging.
 - Recheck expressions, motion, contacts and shots as evidence appears. Use small diagnostic ranges. Block full renders and resumed workers until each applicable prerequisite passes 4.5/5.
 
 - Write an original screenplay. Fact-check it and apply the [narration rubric](../skills/content-studio-video/review/critique/references/narration-scoring.md). Generate [multi-panel sheets](../skills/content-studio-video/planning/styles/SKILL.md#multi-panel-storyboard-sheets) by default, with three successive views per scene and up to four related scenes per image. Show me the exact dialogue and unspoken directions beside the individual frames in [one storyboard PDF](../skills/content-studio-video/planning/styles/SKILL.md#illustrated-storyboard). Show the changes within each scene using [timed frames](../skills/content-studio-video/planning/styles/SKILL.md#show-the-change-between-frames), camera direction, the transition to the next scene, and proposed sound effects with start and end times beside the dialogue.

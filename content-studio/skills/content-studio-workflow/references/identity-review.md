@@ -13,6 +13,12 @@ Direct identity checks replay the same per-panel decision and verify each sheet 
 
 For unchanged deterministic checks, carry forward the measured anchors and recompute the score against the current reference and tolerance. A replacement observation invalidates the cached judgment even when the replacement is empty. Delivery always requires fresh observations on the exact output.
 
+## Editable drawings and transfer
+
+At I02, list linked source files in each character’s `design_sources` map using study-relative paths and SHA-256 values. Include the editable drawing and its linked plates. Keep the guide and brief hashes from the intake plan. Declare production part IDs before review. Inspect the roster before signing with `identity.py --stage design --root STUDY --spec STUDY/references.json --out REPORT`. The report separates file and calibration validation (`design_verified`) from human acceptance (`approved`). Exit 2 leaves the gate open. The file check alone cannot establish visual quality or that the exported pixels match a drawing.
+
+For production inside the same draft, retain the record and set `reference_root` to the relative study folder. Only this folder prefix and the approval envelope are external to the design digest. All reference paths, editable dependencies and the decision record must resolve inside that folder. S01I and subsequent checks re-read the files. Updating a linked drawing while keeping its old PNG or changing the expected hash requires a fresh review of the affected character.
+
 ## Asymmetric features
 
 For each visible unilateral feature, add a named entry such as `stud_side` to the character's `features` list. Its own calibration uses method `side`, a basis, positive per-coordinate uncertainty in the chosen units, tolerance 0.5 and a `sides` map keyed by reference ID. Record expected screen left as -1 and screen right as 1. Declare the intended orientation separately for each matched view, including any designed reflection. A missing or occluded mark stays open.

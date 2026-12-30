@@ -10,6 +10,8 @@ The diagram follows the [executable stage order](content-studio/skills/content-s
 
 At blocking, a camera scan can exclude fully offscreen or undrawn ranges. The [identity evaluator](content-studio/skills/content-studio-video/review/critique/scripts/identity.py) checks source fingerprints and accounts for every frame of each declared occurrence. Every possible re-entry requires its own blocking, shot and delivery evidence. Render dispatch replays the scan prerequisites, including on worker resume.
 
+Transfer reviewed artwork from design intake to production with a draft-local study folder. The same character design digest follows the sheet, its calibrated features and its editable source hashes. Source integrity and the human decision are separate checks. Changing a linked drawing blocks reuse even if the export was left untouched.
+
 ## Implemented review gates
 
 When reference sheets are missing, the [design intake](content-studio/skills/content-studio-workflow/references/identity-review.md#first-reference-study) verifies source guides at I01 and separately scores each view and expression at I02. The approved sheet feeds S01I. Intake alone grants no rendering permission.

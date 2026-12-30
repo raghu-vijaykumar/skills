@@ -50,7 +50,7 @@ def criteria(character, moving):
 def sheet(character):
     # Scope approval to the design, views, expressions and tolerances. Approval
     # is an explicit human record, never inferred from a generated picture.
-    return inc.digest({k: v for k, v in character.items() if k != "approval"})
+    return inc.digest({k: v for k, v in character.items() if k not in ("approval", "reference_root")})
 
 
 def side(points, uncertainty):
@@ -151,13 +151,32 @@ def inventory(spec, required_parts=()):
         raise ValueError("Missing character instances")
 
 
-def validate_sheet(root, name, row):
-    """Direct calls and workflow intake must verify the same per-panel receipt."""
-    def local(file):
-        path = (root / file).resolve()
-        if Path(file).is_absolute() or not path.is_relative_to(root):
-            raise ValueError("Reference path escapes draft")
-        return path
+def reference_file(root, row, file):
+    """Resolve a study-local source without allowing either boundary to escape."""
+    folder = Path(row.get("reference_root", "."))
+    base = (root / folder).resolve()
+    path = (base / file).resolve()
+    if (folder.is_absolute() or Path(file).is_absolute() or not base.is_relative_to(root)
+            or not path.is_relative_to(base)):
+        raise ValueError("Reference path escapes study or draft")
+    return path
+
+
+def validate_design(root, name, row):
+    """Verify the pinned drawing inputs and panels even before a human decision."""
+    if not row.get("views") or not row.get("expressions") or not row.get("references"):
+        raise ValueError(f"{name}: missing reference views or expressions")
+    for key in ("guide", "brief"):
+        if key in row or key + "_sha256" in row:
+            path = reference_file(root, row, row[key])
+            if inc.fingerprint(path) != row.get(key + "_sha256"):
+                raise ValueError(f"{name}: {key} changed")
+    # A raster export can outlive an edit to the SVG, rig or linked base plate.
+    # Keep the source dependencies local to this character's design revision.
+    for source, digest in row.get("design_sources", {}).items():
+        path = reference_file(root, row, source)
+        if inc.fingerprint(path) != digest:
+            raise ValueError(f"{name}: stale design source {source}")
 
     cells, inspected = set(), set()
     for ref in row["references"].values():
@@ -168,7 +187,7 @@ def validate_sheet(root, name, row):
             raise ValueError(f"{name}: identify a distinct panel and lighting for each reference")
         cells.add(cell)
         from PIL import Image
-        file = local(ref["path"])
+        file = reference_file(root, row, ref["path"])
         # Multiple panels can occupy one contact sheet. Inspect its bytes once.
         revision = (file, ref["sha256"])
         if revision not in inspected:
@@ -199,8 +218,13 @@ def validate_sheet(root, name, row):
         if calibration["method"] != "visual":
             # Reject invalid calibration even before a first asset exists.
             grade(0, calibration.get("tolerance"))
-    approval = row["approval"]
-    file = local(approval["record"])
+
+
+def validate_receipt(root, name, row):
+    approval = row.get("approval", {})
+    if not approval.get("record"):
+        raise ValueError(f"{name}: missing explicit human sheet decision")
+    file = reference_file(root, row, approval["record"])
     if (approval.get("decision") != "approved" or not inc.text(approval.get("reviewer"))
             or approval.get("sheet") != sheet(row) or inc.fingerprint(file) != approval.get("sha256")):
         raise ValueError(f"{name}: missing or stale human sheet approval")
@@ -223,9 +247,11 @@ def references(spec, root):
     root = Path(root).resolve()
     identities = {}
     for name, char in spec["characters"].items():
-        result = dict(approved=False, sheet=sheet(char), omissions=char.get("omissions", {}))
+        result = dict(approved=False, design_verified=False, sheet=sheet(char), omissions=char.get("omissions", {}))
         try:
-            validate_sheet(root, name, char)
+            validate_design(root, name, char)
+            result["design_verified"] = True
+            validate_receipt(root, name, char)
             result["approved"] = True
         except (ValueError, OSError, KeyError, TypeError, AttributeError, SyntaxError) as error:
             # One unreviewed background character must not discard other cast evidence.
@@ -362,8 +388,9 @@ def check(root, spec, evidence, stage, output=None, previous=None):
         if not valid:
             issue(ident, "Unapproved sheet, missing evidence, mismatched view, light, identity or exact output")
         deps = []
-        if path and ref:
-            for label, file in (("ref", ref["path"]), ("candidate", path)):
+        if path and ref and identities[name]["design_verified"]:
+            reference = reference_file(root, char, ref["path"]).relative_to(root).as_posix()
+            for label, file in (("ref", reference), ("candidate", path)):
                 key = ident + "/" + label
                 deps.append(key)
                 graph["inputs"][key] = dict(path=file)
@@ -472,7 +499,7 @@ def main():
     cli.add_argument("--root", type=Path, required=True)
     cli.add_argument("--spec", type=Path, required=True)
     cli.add_argument("--evidence", type=Path)
-    cli.add_argument("--stage", choices=("asset", "rig", "blocking", "shot", "proof", "master", "image"), required=True)
+    cli.add_argument("--stage", choices=("design", "asset", "rig", "blocking", "shot", "proof", "master", "image"), required=True)
     cli.add_argument("--output", type=Path)
     cli.add_argument("--previous", type=Path)
     cli.add_argument("--out", type=Path, required=True)
@@ -481,8 +508,16 @@ def main():
     def load(path):
         return inc.parse(path.read_bytes()) if path else {}
 
-    report = check(args.root, load(args.spec), load(args.evidence), args.stage,
-                   inc.fingerprint(args.output) if args.output else None, load(args.previous))
+    if args.stage == "design":
+        roster = load(args.spec)
+        if not roster:
+            cli.error("Provide the design roster")
+        identities = references(dict(characters=roster), args.root)
+        report = dict(stage="design", identities=identities,
+                      ready=all(result["approved"] for result in identities.values()))
+    else:
+        report = check(args.root, load(args.spec), load(args.evidence), args.stage,
+                       inc.fingerprint(args.output) if args.output else None, load(args.previous))
     with args.out.open("x", encoding="utf8") as fp:
         json.dump(report, fp, indent=2)
     if not report["ready"]:

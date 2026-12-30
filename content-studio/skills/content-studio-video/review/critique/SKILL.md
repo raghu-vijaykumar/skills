@@ -9,7 +9,7 @@ Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for di
 
 # Content Studio video critique
 
-Follow the [identity and render gates](../../../content-studio-workflow/references/identity-review.md). Approve every character design at intake and compare the first asset before rigging. Require 4.5/5 on every applicable prerequisite before full rendering or resume. Use only affected views and ranges for evaluation and repairs. Bind camera-based exclusions to the original cast occurrences and the source-pinned visibility scan at blocking. Keep uncertain intervals open. For unilateral identity features, check side independently using matched landmarks and declared uncertainty.
+Follow the [identity and render gates](../../../content-studio-workflow/references/identity-review.md). Pin the editable sources and run the design check before review. Approve every character design at intake and compare the first asset before rigging. Require 4.5/5 on every applicable prerequisite before full rendering or resume. Use only affected views and ranges for evaluation and repairs. Bind camera-based exclusions to the original cast occurrences and the source-pinned visibility scan at blocking. Keep uncertain intervals open. For unilateral identity features, check side independently using matched landmarks and declared uncertainty.
 
 Apply [incremental review](../../../content-studio-workflow/references/incremental-review.md) to every rubric, including direct calls. Bind each check to its inputs and dependencies before approval. Reuse only verified observations at the same scope and revision. Keep each applicable score at least 4.5/5. Escalate unresolved checks.
 

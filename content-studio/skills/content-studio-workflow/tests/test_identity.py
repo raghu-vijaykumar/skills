@@ -195,6 +195,48 @@ class IdentityTests(unittest.TestCase):
                 identity.side(points, 1)
         self.assertEqual(identity.side([[10, 1], [30, 41], [8, 35]], 2), -1)
 
+    def test_nested_sheet_handoff_pins_editable_sources_and_does_not_reapprove(self):
+        folder = self.root / "studies" / "one"
+        folder.mkdir(parents=True)
+        spec = fixture(folder)
+        char = spec["characters"]["x"]
+        svg = folder / "ink.svg"
+        svg.write_text("ink revision")
+        char["design_sources"] = {"ink.svg": inc.fingerprint(svg)}
+        self.assertTrue(identity.references(spec, folder)["x"]["design_verified"])
+        self.assertFalse(identity.references(spec, folder)["x"]["approved"])
+        receipt = preflight.read_json(folder / "approval")
+        receipt["sheet"] = identity.sheet(char)
+        preflight.write_json(folder / "approval", receipt)
+        char["approval"].update(sheet=receipt["sheet"], sha256=inc.fingerprint(folder / "approval"))
+        self.assertTrue(identity.references(spec, folder)["x"]["approved"])
+        char["reference_root"] = "studies/one"
+        self.assertEqual(identity.sheet(char), receipt["sheet"])
+        data = evidence(self.root, spec, "proof")
+        def check():
+            return identity.check(self.root, spec, data, "proof", inc.fingerprint(self.root/"proof.mp4"))
+        result = check()
+        self.assertTrue(result["ready"])
+        self.assertIn("studies/one/sheet", result["files"])
+        self.assertNotIn("sheet", result["files"])
+        svg.write_text("changed ink")
+        blocked = check()
+        self.assertFalse(blocked["ready"])
+        self.assertFalse(blocked["identities"]["x"]["design_verified"])
+        self.assertIn("stale design source", blocked["identities"]["x"]["reason"])
+        self.assertFalse(any(row["status"] == "verified" for row in blocked["results"].values()))
+        svg.write_text("ink revision")
+        self.assertTrue(check()["ready"])
+        char["design"] = "new face"
+        self.assertFalse(check()["ready"])
+
+    def test_design_sources_cannot_escape_nested_folder(self):
+        char = self.spec["characters"]["x"]
+        for mount, source in (("..", "outside"), ("studies", "../sheet"),
+                              ("studies", str(self.root / "sheet"))):
+            with self.assertRaisesRegex(ValueError, "escapes"):
+                identity.reference_file(self.root, dict(char, reference_root=mount), source)
+
     def test_swap_and_missing_sheet(self):
         self.data["instances"]["shot"]["character"] = "other"
         self.assertFalse(self.check()["ready"])

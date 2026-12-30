@@ -431,7 +431,10 @@ def design_evidence(root, plan, phase):
         raise ValueError("Incomplete reference roster")
     for name, row in roster.items():
         intent = plan["designs"][name]
-        for field in ("kind", "design", "role", "version", "views", "expressions"):
+        for field in ("kind", "design", "role", "version", "views", "expressions",
+                      "guide", "guide_sha256", "brief", "brief_sha256"):
+            if field in ("guide", "guide_sha256", "brief", "brief_sha256") and field not in row:
+                continue
             if row[field] != intent[field]:
                 raise ValueError(f"{name}: changed reference scope")
     refs = identity.references(dict(characters=roster), root)
