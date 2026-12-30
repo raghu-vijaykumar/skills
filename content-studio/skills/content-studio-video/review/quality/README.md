@@ -10,6 +10,7 @@ preview; the low values demonstrate the metric, not a quality recommendation.
 
 | Capability | Status | Input → Output | Delivery timeline | Evidence | Limits |
 | --- | --- | --- | --- | --- | --- |
+| `scan-ranges` | Supported | HDR or SDR source → motion flags by range | No | [Screening implementation](scripts/scan_ranges.py) | Inspect flagged ranges in motion. Automated screening cannot approve image quality. |
 | `measure` | Supported | Reference video + distorted video → SSIM/PSNR/VMAF JSON | No | [Measurement JSON](previews/example-quality.json) | Reference-based only; cannot prove a creative edit or enhancement looks better. |
 
 ## Evidence note

@@ -9,6 +9,8 @@ Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for di
 
 # Content Studio video critique
 
+Follow the [identity and render gates](../../../content-studio-workflow/references/identity-review.md). Approve every character design at intake and compare the first asset before rigging. Require 4.5/5 on every applicable prerequisite before full rendering or resume. Use only affected views and ranges for evaluation and repairs.
+
 Apply [incremental review](../../../content-studio-workflow/references/incremental-review.md) to every rubric, including direct calls. Bind each check to its inputs and dependencies before approval. Reuse only verified observations at the same scope and revision. Keep each applicable score at least 4.5/5. Escalate unresolved checks.
 
 For every authored animation, including direct calls, use the [mandatory authored review](../../../content-studio-workflow/references/authored-review.md). Before approval, inventory each assembly, part, joint and movement and generate the rubric with preflight's `rubric` command. At proof and master, submit the raw evidence through the checklist. Every applicable rating must reach 4.5/5 independently. Resolve defects through bounded approved repairs or leave the review open. Never close a step with a summary note.

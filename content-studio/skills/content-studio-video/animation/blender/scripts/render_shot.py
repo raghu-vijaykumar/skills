@@ -68,6 +68,9 @@ def main(argv=None):
                                   *(config.parent / name for name in contract["asset_hashes"]),
                                   *runtime_sources])
     inputs_sha256 = {str(p): fingerprint(p) for p in dependencies}
+    guard = runpy.run_path(str(Path(__file__).resolve().parents[4] / "content-studio-workflow/scripts/render_guard.py"))
+    root = guard["locate"](config, output)
+    guard["dispatch"](root, "worker", inputs=[p for p in dependencies if p.is_relative_to(root)])
     required = list(dict.fromkeys([*contract["required_objects"], *args.required_object]))
     if any(not isinstance(name, str) or not name for name in required):
         raise ValueError("required_objects must contain nonempty object names")

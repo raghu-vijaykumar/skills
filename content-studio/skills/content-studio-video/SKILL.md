@@ -11,6 +11,8 @@ Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for di
 Author one complete thought per natural take before assigning visual windows. Keep related sentences together across cuts. Give split cues the same contiguous `paragraph` ID. Start a new ID only for a completed topic. Never space sentences evenly over footage. Listen to the actual joins. Allow up to 0.9 s within a thought and at least 1 s between topics. Move cuts or revise the paragraph if it cannot fit at natural speed.
 # content-studio-video
 
+Follow the [identity and render gates](../content-studio-workflow/references/identity-review.md). Approve every character design at intake and compare the first asset before rigging. Require 4.5/5 on every applicable prerequisite before full rendering or resume. Use only affected views and ranges for evaluation and repairs.
+
 For **Topic to Film**, follow the [full production prompt](../../prompts/topic-to-film.md) from source research through a verified private animated master. The topic is the only required starting input.
 
 Every video route inherits [HDR preservation](../content-studio-workflow/references/planning.md#hdr-preservation). Recover source framing and timing from an SDR edit while using the original HDR picture. Keep grading, temporary picture assets, review clips and final exports in the original HDR transfer and precision. Stop before an incompatible effect or renderer.

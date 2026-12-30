@@ -50,7 +50,7 @@ def schedule(spec, report, limit=8):
             continue
         # Require identical evidence, evaluator, camera, time, pose, and context.
         # A different criterion is the only permitted difference in a packet.
-        identity = {k: v for k, v in row.items() if k not in ("criterion", "question")}
+        identity = {k: v for k, v in row.items() if k not in ("criterion", "question", "family")}
         groups[inc.digest(identity)].append(key)
     packets = []
     for keys in groups.values():
@@ -61,9 +61,10 @@ def schedule(spec, report, limit=8):
 
 def packet(spec, report, keys, attempt):
     first = spec["requirements"][keys[0]]
-    shared = {k: v for k, v in first.items() if k not in ("criterion", "question")}
+    shared = {k: v for k, v in first.items() if k not in ("criterion", "question", "family")}
     checks = [{"key": key, "token": report["results"][key]["token"],
                "criterion": spec["requirements"][key]["criterion"],
+               "family": spec["requirements"][key].get("family"),
                "question": spec["requirements"][key].get("question")} for key in keys]
     evidence = [{"path": spec["inputs"][i]["path"], "sha256": report["files"][spec["inputs"][i]["path"]]}
                 for i in first["inputs"]]

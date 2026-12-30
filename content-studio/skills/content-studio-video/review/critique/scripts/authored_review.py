@@ -4,6 +4,7 @@ import hashlib
 import json
 
 import grouped
+import identity
 import incremental
 import scan_temporal
 import score_artifacts
@@ -213,6 +214,24 @@ def evaluate(render, inventory, ledger, stage, *, temporal=None):
             raise ValueError("Duplicate rubric item")
         for row in ledger.get(group, []):
             collect(row.get(field), group + "/" + row["id"])
+    # Compare every named appearance to its own approved reference. A perfect
+    # accessory, artifact or animation score cannot substitute for likeness.
+    if inventory.get("evaluation_version") == 2:
+        spec = inventory.get("cast")
+        parts = [p["id"] for p in inventory["detailed_reviews"]
+                 if p["structure"] in ("face", "body") or p.get("character")
+                 or p.get("quality_profile") in ("person", "animal", "creature")]
+        if spec:
+            identity.inventory(spec, parts)
+            cast = identity.check(Path(render).resolve().parent, spec, ledger.get("identity", {}), stage, digest)
+            report["identity"] = cast
+            if not cast["ready"]:
+                gaps.append("character identity incomplete or below standard")
+            for key, result in cast["results"].items():
+                if "observation" in result:
+                    other["identity/" + key] = result["observation"]["score"]
+        elif parts or not TEXT(inventory.get("no_characters_reason")):
+            gaps.append("missing character inventory or reason for character-free work")
     report["other_scores"] = other
     evaluate_axes(report, inventory, ledger)
     props = report["coverage"].pop("properties")
@@ -243,6 +262,9 @@ def evaluate(render, inventory, ledger, stage, *, temporal=None):
     for key, row in report.get("properties", {}).get("results", {}).items():
         if row["status"] == "failing" and key not in report["failed_keys"]:
             report["failed_keys"].append(key)
+    for key, item in report.get("identity", {}).get("results", {}).items():
+        if item["status"] == "failing" and "identity/" + key not in report["failed_keys"]:
+            report["failed_keys"].append("identity/" + key)
     report["ready"] = not gaps
     return report
 

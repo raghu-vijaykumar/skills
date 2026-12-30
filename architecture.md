@@ -1,12 +1,14 @@
 # Content Studio architecture
 
-**Review draft • 044**   [Editable draw.io](content-studio/architecture.drawio) · [Open SVG](content-studio/architecture.svg) · [Character spec](specs/044-character-production/spec.md) · [Decision guide](specs/044-character-production/quickstart.md)
+**Production review gates**   [Editable draw.io](content-studio/architecture.drawio) · [Open SVG](content-studio/architecture.svg) · [Character spec](specs/044-character-production/spec.md) · [Decision guide](specs/044-character-production/quickstart.md)
 
-![Current workflow and proposed shared services, character providers and review loop](content-studio/architecture.svg)
+![Evidence, character and render gates](content-studio/architecture.svg)
 
-Blue shows today's production controls. Green, violet and amber describe the proposed extension. Arrows summarize responsibilities. In practice each stage sends evidence to review before a dependent stage consumes its result. The registry supplies read-only capability information during precheck and verifies the approved selection again before execution.
+The diagram follows the [executable stage order](content-studio/skills/content-studio-workflow/references/identity-review.md). Verify each character against an approved sheet at the first comparable redraw, 2.5D assembly or 3D blockout, before rigging. Test rig deformation, motion, shots and delivered identity independently. The first failed or unobserved prerequisite stops dependent work. Retry from the earliest affected step.
 
-## Implemented review gates on this branch
+[Render dispatch](content-studio/skills/content-studio-workflow/scripts/render_guard.py) replays prerequisite evidence before a proof, master or resumed worker starts. Every applicable score must reach 4.5/5. Limit diagnosis to the approved affected frames. Reuse unaffected inputs and split uncertain grouped judgments. Keep the baseline when a bounded repair regresses. Exact playback and encoding checks follow the corresponding render.
+
+## Implemented review gates
 
 The [authored review workflow](content-studio/skills/content-studio-workflow/references/authored-review.md) now expands the approved inventory and replays 15 rubric categories, structure and joint checks, existing critique scorers and temporal scans before completion. It accepts bounded project-specific repair commands and compares candidates without overwriting the baseline. The character-generation providers and general workflow services below remain proposals.
 

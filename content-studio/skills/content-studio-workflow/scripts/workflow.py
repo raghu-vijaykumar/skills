@@ -2,6 +2,7 @@
 """Minimal durable DAG runner: resume, retries, stale-input invalidation, human gates."""
 import argparse, hashlib, json, os, subprocess, sys, time
 from pathlib import Path
+from render_guard import dispatch
 from preflight import AUTHORED, approved, check_storyboard, write_json
 
 def digest(value):
@@ -55,77 +56,129 @@ def main():
             raise ValueError(f"workflow step {step['id']} needs a plan_step from the approved checklist")
         if step.get("command") and step["command"] != planned_steps[step["plan_step"]].get("command"):
             raise ValueError(f"workflow step {step['id']} command differs from the approved plan; review the exact method and arguments")
+    # Topologically order the approved work once. A waiting human decision
+    # blocks dependants only, including when steps arrive out of order.
+    from graphlib import TopologicalSorter
+    by_id = {row["id"]: row for row in steps}
+    graph = {s["id"]: tuple(s.get("depends_on", [])) for s in steps}
+    if any(d not in by_id for deps in graph.values() for d in deps):
+        raise ValueError("Unknown workflow dependency")
+    order = list(TopologicalSorter(graph).static_order())
     if a.reset_step:
-        invalid={a.reset_step}
-        for s in steps:
-            if any(d in invalid for d in s.get("depends_on",[])):invalid.add(s["id"])
-        for n in invalid:state["steps"].pop(n,None)
-        save(state_path,state)
-    config_review = AUTHORED["scope"](root, plan)
-    board_step = plan.get("storyboard_review", {}).get("step")
-    board_hash = None
-    for step in steps:
-        name=step["id"];deps=step.get("depends_on",[])
-        if step.get("command"):
-            for index, prior in enumerate(checklist["items"][:plan_order[step["plan_step"]]]):
-                valid = (prior.get("status") == "done" and bool(prior.get("evidence"))) or (
-                    prior.get("status") == "not_applicable" and not plan["steps"][index].get("required") and bool(prior.get("reason")))
-                if not valid:
-                    raise ValueError(f"Complete approved plan step {prior['id']} before running {name}")
-            # A resumed job must not consume a stale proof before the final gate runs.
-            if board_step and plan_order[board_step] < plan_order[step["plan_step"]]:
-                check_storyboard(root, plan, checklist)
-                board_hash = checklist["items"][plan_order[board_step]]["storyboard"]["scores_sha256"]
-            if config_review:
+        invalid = {a.reset_step}
+        for name in order:
+            if invalid.intersection(graph[name]):
+                invalid.add(name)
+        for name in invalid:
+            state["steps"].pop(name, None)
+        save(state_path, state)
+
+    def file_hash(file):
+        with file.open("rb") as stream:
+            return hashlib.file_digest(stream, "sha256").hexdigest()
+
+    def record(status, **data):
+        state["steps"][name] = dict(status=status, **data)
+        save(state_path, state)
+
+    def run_step(step):
+        deps = graph[name]
+        if any(state["steps"].get(d, {}).get("status") != "done" for d in deps):
+            return "waiting for " + ", ".join(d for d in deps if state["steps"][d]["status"] != "done")
+        cmd = step.get("command")
+        board = None
+        job = None
+        if cmd:
+            live, signed, current = approved(root)
+            if signed["plan_sha256"] != plan_approval["plan_sha256"]:
+                raise ValueError("Plan changed during execution")
+            key = step["plan_step"]
+            for i, prior in enumerate(current["items"][:plan_order[key]]):
+                if not ((prior["status"] == "done" and prior.get("evidence")) or
+                        (prior["status"] == "not_applicable" and prior.get("reason") and
+                         not live["steps"][i]["required"])):
+                    raise ValueError("Complete approved plan step " + prior["id"] + " before running " + name)
+            AUTHORED["prerequisites"](root, live, current, write_json, key)
+            board_id = live.get("storyboard_review", {}).get("step")
+            if board_id and plan_order[board_id] < plan_order[key]:
+                check_storyboard(root, live, current)
+                board = current["items"][plan_order[board_id]]["storyboard"]
+            if AUTHORED["applies"](live):
                 for stage in ("master", "proof"):
-                    review_step = config_review[stage]["step"]
-                    if plan_order[review_step] < plan_order[step["plan_step"]]:
-                        AUTHORED["verify"](root, plan, checklist, write_json, review_step)
+                    review = live["authored_review"][stage]["step"]
+                    if plan_order[review] < plan_order[key]:
+                        AUTHORED["verify"](root, live, current, write_json, review)
                         break
-        if any(d not in names for d in deps):raise ValueError("unknown dependency for "+name)
-        if any(state["steps"].get(d,{}).get("status")!="done" for d in deps):
-            print("WAIT dependencies:",name);save(state_path,state);return
-        inputs=[]
-        for f in step.get("inputs",[]):
-            path=(root/f).resolve()
-            if not path.is_relative_to(root):raise ValueError("input escapes workspace")
-            if not path.is_file():raise FileNotFoundError(path)
-            inputs.append([f,path.stat().st_size,path.stat().st_mtime_ns])
-        fingerprint=digest([step,inputs,config,plan_approval["plan_sha256"],[(str(config["video"]),Path(config["video"]).expanduser().resolve().stat().st_size,Path(config["video"]).expanduser().resolve().stat().st_mtime_ns)] if config.get("video") else [],[state["steps"][d]["fingerprint"] for d in deps]])
-        if board_hash:
-            fingerprint = digest([fingerprint, board_hash])
-        old=state["steps"].get(name,{})
-        outputs=[(root/f).resolve() for f in step.get("outputs",[])]
-        if any(not x.is_relative_to(root) for x in outputs):raise ValueError("output escapes workspace")
-        if old.get("status")=="done" and old.get("fingerprint")==fingerprint and all(x.exists() for x in outputs):
-            print("SKIP",name);continue
+                mapping = live.get("phase_steps", {})
+                job = {mapping.get("S04", "S04"): "proof", mapping.get("S09", "S09"): "master"}.get(key)
+            job = job or planned_steps[key].get("render_job")
+        inputs = [(root/f).resolve() for f in step.get("inputs", [])]
+        outputs = [(root/f).resolve() for f in step.get("outputs", [])]
+        if any(not path.is_relative_to(root) for path in inputs + outputs):
+            raise ValueError("Input or output escapes workspace")
+        if config.get("video") and not inputs:
+            inputs.append(Path(config["video"]).expanduser().resolve())
+        # Only the node, its actual byte inputs, approvals and upstream receipts
+        # count. A change in an independent branch cannot evict this result.
+        fingerprint = digest([step, plan_approval["plan_sha256"], board,
+                              [(str(path), file_hash(path)) for path in inputs],
+                              [state["steps"][d]["result"] for d in deps]])
+        old = state["steps"].get(name, {})
+        if old.get("fingerprint") != fingerprint:
+            old = {}
+        def result_digest():
+            return digest([fingerprint, [file_hash(p) for p in outputs]])
         if step.get("approval_required"):
-            approval=root/".content-studio/workflow/approvals"/(name+".json")
-            record=json.loads(approval.read_text()) if approval.exists() else {}
-            if record.get("approved") is not True or record.get("fingerprint")!=fingerprint:
-                state["steps"][name]={"status":"awaiting_approval","fingerprint":fingerprint}
-                save(state_path,state);print("REVIEW",name,"expected fingerprint",fingerprint);return
-        cmd=step.get("command")
-        if not cmd:
-            state["steps"][name]={"status":"done","fingerprint":fingerprint}
-            save(state_path,state);continue
-        if not isinstance(cmd,list) or not cmd or not all(isinstance(x,str) for x in cmd):raise ValueError("command must be argv array")
-        retries=max(0,min(int(step.get("retries",1)),5))
-        for attempt in range(retries+1):
-            state["steps"][name]={"status":"running","fingerprint":fingerprint,"attempt":attempt+1}
-            save(state_path,state)
-            # Keep noninteractive step launches silent even under a detached runner.
-            result=subprocess.run(cmd,cwd=root,check=False,
-                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-            if result.returncode==0 and all(x.exists() for x in outputs):break
-            if attempt<retries:time.sleep(min(2**attempt,8))
-        else:
-            state["steps"][name]={"status":"failed","fingerprint":fingerprint,"returncode":result.returncode}
-            save(state_path,state);raise SystemExit("FAILED "+name)
-        state["steps"][name]={"status":"done","fingerprint":fingerprint}
-        save(state_path,state);print("DONE",name)
-    # Recheck even if every DAG node was a cache hit.
+            approval = root/".content-studio/workflow/approvals"/(name+".json")
+            decision = json.loads(approval.read_text()) if approval.exists() else {}
+            if decision.get("approved") is not True or decision.get("fingerprint") != fingerprint:
+                record("awaiting_approval", fingerprint=fingerprint)
+                return "review " + fingerprint
+        if (old.get("status") == "done" and all(p.is_file() for p in outputs)
+                and old.get("result") == result_digest()):
+            print("SKIP", name)
+            return
+        if cmd:
+            if not isinstance(cmd, list) or not cmd or not all(isinstance(x, str) for x in cmd):
+                raise ValueError("Command must be argv array")
+            # Never replay a possibly completed non-idempotent command on crash.
+            if old.get("status") == "running" and not planned_steps[key].get("resumable"):
+                return "inspect interrupted operation before resetting"
+            budget = 1 + max(0, min(int(step.get("retries", 1)), 5))
+            for attempt in range(old.get("attempt", 0), budget):
+                if job:
+                    dispatch(root, job)
+                record("running", fingerprint=fingerprint, attempt=attempt+1)
+                result = subprocess.run(cmd, cwd=root, check=False,
+                                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                if result.returncode == 0 and all(p.is_file() for p in outputs):
+                    break
+                record("failed", fingerprint=fingerprint, attempt=attempt+1, returncode=result.returncode)
+                if attempt + 1 < budget:
+                    time.sleep(min(2**attempt, 8))
+            else:
+                return "retry budget exhausted"
+        record("done", fingerprint=fingerprint, result=result_digest())
+        print("DONE", name)
+
+    blocked = []
+    for name in order:
+        try:
+            reason = run_step(by_id[name])
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            reason = str(exc)
+            prior = state["steps"].get(name, {})
+            if prior.get("status") not in ("running", "failed"):
+                record("blocked", reason=reason)
+        if reason:
+            if state["steps"].get(name, {}).get("status") not in ("awaiting_approval", "failed", "running"):
+                record("blocked", reason=reason)
+            blocked.append(name + ": " + reason)
+    if blocked:
+        raise SystemExit("REVIEW " + " | ".join(blocked))
+    plan, _, checklist = approved(root)
     check_storyboard(root, plan, checklist)
+    AUTHORED["prerequisites"](root, plan, checklist, write_json)
     AUTHORED["verify"](root, plan, checklist, write_json)
-    print("Workflow complete; publishing remains a separate human-authorized action.")
+    print("Workflow complete. Publication requires separate human approval.")
 if __name__=="__main__":main()

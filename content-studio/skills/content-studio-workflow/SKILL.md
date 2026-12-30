@@ -40,7 +40,7 @@ For each new video, show the [compact theme gallery](../content-studio-video/edi
 
 For every video plan, resolve and record the creator's [watermark choice](../content-studio-video/SKILL.md#video-watermark) during intake.
 
-For authored video, review [one illustrated storyboard PDF](../content-studio-video/planning/styles/SKILL.md#illustrated-storyboard) with exact narration and low-resolution frames from [multi-panel sheets](../content-studio-video/planning/styles/SKILL.md#multi-panel-storyboard-sheets) by default. Update that same file after every change. Then default to [a complete first cut](references/planning.md#first-full-cut) with narration when applicable. Schedule creator feedback before detailed visual scoring and fixes. Keep the review copy separate from the exact master.
+For authored video, review [one illustrated storyboard PDF](../content-studio-video/planning/styles/SKILL.md#illustrated-storyboard) with exact narration and low-resolution frames from [multi-panel sheets](../content-studio-video/planning/styles/SKILL.md#multi-panel-storyboard-sheets) by default. Update that same file after every change. Follow the [identity and render gates](references/identity-review.md) before [a complete first cut](references/planning.md#first-full-cut) with narration when applicable. Score every prerequisite before dispatch. Schedule creator feedback before optional polish. Keep the review copy separate from the exact master.
 
 Plan [temporary file cleanup](references/planning.md#temporary-file-cleanup) during production, at delivery, and after release. Check free space before a long render and clear confirmed obsolete scratch at each checkpoint.
 

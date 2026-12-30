@@ -7,6 +7,8 @@ Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for di
 
 # Delivery timeline
 
+Follow the [identity and render gates](../../content-studio-workflow/references/identity-review.md). Approve every character design at intake and compare the first asset before rigging. Require 4.5/5 on every applicable prerequisite before full rendering or resume. Use only affected views and ranges for evaluation and repairs.
+
 For multiple voice assets, preserve the reviewed `paragraph` IDs. Check audible joins before mixing. A single generated narration master must carry its matching cadence review. Never move individual sentences apart to fill the picture.
 
 Use this skill after the mandatory `content-studio-workflow` precheck and explicit human approval of its plan. Build a timeline for a supplied manual edit or approved source selection. The timeline is a proposal until the editor reviews the resolved timing, voice assets, picture and audio effects, transitions, output settings, and a fingerprint. Never create a human approval record on the editor's behalf.

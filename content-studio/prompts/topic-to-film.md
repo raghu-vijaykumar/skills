@@ -18,12 +18,15 @@
 
 ## 2. Write, voice and animate
 
+- Follow the [stage gates](../skills/content-studio-workflow/references/identity-review.md). Get approved design sheets for every character at intake. Check the first comparable redraw, 2.5D assembly or 3D blockout before rigging.
+- Recheck expressions, motion, contacts and shots as evidence appears. Use small diagnostic ranges. Block full renders and resumed workers until each applicable prerequisite passes 4.5/5.
+
 - Write an original screenplay. Fact-check it and apply the [narration rubric](../skills/content-studio-video/review/critique/references/narration-scoring.md). Generate [multi-panel sheets](../skills/content-studio-video/planning/styles/SKILL.md#multi-panel-storyboard-sheets) by default, with three successive views per scene and up to four related scenes per image. Show me the exact dialogue and unspoken directions beside the individual frames in [one storyboard PDF](../skills/content-studio-video/planning/styles/SKILL.md#illustrated-storyboard). Show the changes within each scene using [timed frames](../skills/content-studio-video/planning/styles/SKILL.md#show-the-change-between-frames), camera direction, the transition to the next scene, and proposed sound effects with start and end times beside the dialogue.
 - Run the [mandatory scene review](../skills/content-studio-workflow/references/scene-review.md) in separate narration and picture passes. Save evidence, fix every score below 4.5/5 and rescore the same PDF. Show me the scores and PDF before recording. Verify comprehension and delivery again on the proof and master.
 - **Get listening approval** for the complete playable voice track. Check performance, pronunciation and pacing. Lock the approved audio and measure speech cues.
 - **Update the same PDF** on every revision, including measured voice timing. Review the changed PDF with me before animation. Show hero references, shot timing and the updated inventory.
 - Preview heroes alone, then in motion. Check faces, hands, joints, hair, clothing and contacts. Sync lips, actions and cuts to speech. Mix dialogue, ambience, effects and approved music.
-- **Wait for my feedback on the full voiced MP4** before detailed fixes. Record timecodes. If the voice changes, get fresh listening approval, retime visuals, rerender and repeat review.
+- **Wait for my feedback on the full voiced MP4** before detailed fixes. Record timecodes. If the voice changes, get fresh listening approval, retime visuals, check affected excerpts and repeat review.
 
 ## 3. Verify, repair and deliver
 

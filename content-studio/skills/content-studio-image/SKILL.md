@@ -7,6 +7,8 @@ Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for di
 
 # Content Studio image
 
+Follow the [identity and render gates](../content-studio-workflow/references/identity-review.md). Approve every character design at intake and compare the first asset before rigging. Require 4.5/5 on every applicable prerequisite before full rendering or resume. Use only affected views and ranges for evaluation and repairs.
+
 Open the [visual catalog](README.md) when choosing a look. UI themes and character illustration styles are separate:
 
 - A [UI theme](catalog/styles.json) changes surfaces, typography, color and accents on structured information. The [post gallery](README.md#ui-post-themes) shows ten distinct nontechnical posts, one per theme, with editable SVG and a reviewed content card. Theme selection remains independent of topic and layout.

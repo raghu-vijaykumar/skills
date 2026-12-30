@@ -69,8 +69,19 @@ def encoder_args(w, crf):
     return ["-c:v", "libx264", "-preset", "medium", "-crf", str(crf), *lean, "-pix_fmt", "yuv420p"]
 
 
+def guard_render(project, job, **kwargs):
+    import runpy
+    guard = runpy.run_path(str(pathlib.Path(__file__).resolve().parents[4] / "content-studio-workflow/scripts/render_guard.py"))
+    root = guard["locate"](project)
+    guard["dispatch"](root, job, **kwargs)
+
+
 def worker(args):
-    project, size, f0, f1, out, crf = args
+    project, size, f0, f1, out, crf, preview, total = args
+    if preview:
+        guard_render(project, "preview", start=f0, stop=f1, frames=total)
+    else:
+        guard_render(project, "worker", frames=total)
     film, r, _ = make(project, size)
     ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{r.W}x{r.H}",
                            "-r", str(film.fps), "-i", "-", *encoder_args(r.W, crf), str(out)], stdin=subprocess.PIPE)
@@ -137,6 +148,12 @@ def main():
     fps = film.fps
     t1 = a.t1 if a.t1 is not None else film.duration
     f0, f1 = round(a.t0 * fps), round(t1 * fps)
+    total = round(film.duration * fps)
+    preview = a.t1 is not None or a.t0 != 0
+    if preview:
+        guard_render(proj, "preview", start=f0, stop=f1, frames=total)
+    else:
+        guard_render(proj, "proof", frames=total, output=a.out)
     n = f1 - f0
     w, h = map(int, a.size.lower().split("x"))
     k = max(1, min(a.workers or auto_workers(w, h), n // 30 or 1))
@@ -144,7 +161,7 @@ def main():
     for old in work.glob("*.mp4"):
         old.unlink()
     bounds = [f0 + n * i // k for i in range(k + 1)]
-    jobs = [(str(proj), a.size, bounds[i], bounds[i + 1], work / f"c{i:03d}.mp4", a.crf) for i in range(k)]
+    jobs = [(str(proj), a.size, bounds[i], bounds[i + 1], work / f"c{i:03d}.mp4", a.crf, preview, total) for i in range(k)]
     print(f"rendering {n} frames ({n / fps:.1f}s) at {a.size} on {k} workers")
     t0 = time.time()
     with mp.get_context("spawn").Pool(k) as pool:

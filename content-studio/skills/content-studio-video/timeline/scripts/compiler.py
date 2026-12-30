@@ -699,6 +699,24 @@ def _measure_final_mix(timeline: dict, resolved: dict, scratch: Path) -> dict:
 def _export(timeline: dict, resolved: dict, output: Path,
             preview_range: tuple[float, float] | None = None) -> dict:
     """One FFmpeg invocation encodes the chosen delivery or bounded preview."""
+    # Check the live production plan in addition to the immutable timeline snapshot.
+    import runpy
+    guard = runpy.run_path(str(Path(__file__).resolve().parents[3] /
+                               "content-studio-workflow/scripts/render_guard.py"))
+    snapshot = Path(timeline["plan_file"])
+    policy = json.loads(snapshot.read_text("utf-8-sig"))
+    if ".content-studio" in snapshot.parts or policy.get("authored_review") or policy.get("render_policy"):
+        root = guard["locate"](snapshot, output)
+        if snapshot.read_bytes() != (root/".content-studio/preflight/plan.json").read_bytes():
+            raise ValueError("Stale timeline snapshot")
+        fps = resolved["fps"]
+        frames = round(resolved["duration"] * fps)
+        if preview_range is None:
+            guard["dispatch"](root, "master", frames=frames, output=output)
+        else:
+            start, duration = preview_range
+            guard["dispatch"](root, "preview", math.floor(start*fps),
+                              math.ceil((start+duration)*fps), frames)
     output = output.resolve()
     if output.exists():
         raise ValueError("Output already exists")

@@ -27,6 +27,18 @@ export function validatePreflight(draft, phase = 'start', master = null) {
       !(item.status === 'done' && Array.isArray(item.evidence) && item.evidence.length) &&
       !(item.status === 'not_applicable' && !plan.steps[index].required && item.reason));
     if (pending.length) throw new Error(`Preflight checklist incomplete: ${pending.map((item) => item.id).join(', ')}`);
+    // A completed checklist is an index. Recompute scored evidence and exact
+    // output hashes before accepting a package from any direct route.
+    if (plan.kind === 'remotion' || plan.authored_review || plan.steps.some((s) =>
+      s.evaluation || s.identity || ['blender-shot', 'blender-handoff'].includes(s.method_id))) {
+      const script = fileURLToPath(new URL('../skills/content-studio-workflow/scripts/preflight.py', import.meta.url));
+      const result = spawnSync(process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3'),
+        ['-B', script, '--folder', draft, 'verify', '--phase', 'complete'], {encoding:'utf8', windowsHide:true});
+      if (result.status !== 0) throw new Error(result.error?.message || result.stderr.trim() || 'Review incomplete');
+      if (master && plan.authored_review &&
+          fs.realpathSync(master) !== fs.realpathSync(path.resolve(draft, plan.authored_review.master.render)))
+        throw new Error('Package does not contain the reviewed master');
+    }
     // Apply the same source-aware gate to the file actually selected for packaging.
     if (['edited', 'remotion'].includes(plan.kind) && plan.stage !== 'source-prep') {
       const gate = fileURLToPath(new URL('../skills/content-studio-workflow/scripts/hdr_policy.py', import.meta.url));

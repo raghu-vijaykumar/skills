@@ -9,6 +9,8 @@ Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for di
 
 # Content Studio
 
+Follow the [identity and render gates](../content-studio-workflow/references/identity-review.md). Approve every character design at intake and compare the first asset before rigging. Require 4.5/5 on every applicable prerequisite before full rendering or resume. Use only affected views and ranges for evaluation and repairs.
+
 When the creator invokes **Topic to Film**, read and follow the [saved production prompt](../../prompts/topic-to-film.md) with their idea as the brief. Use the same route for a topic-only request for a complete researched animated film. Resume the matching draft after each review.
 
 For new storyboard art, generate [multi-panel storyboard sheets](../content-studio-video/planning/styles/SKILL.md#multi-panel-storyboard-sheets) by default. Group related scenes in one draft image and pair the individual frames with dialogue and sound in the review PDF.

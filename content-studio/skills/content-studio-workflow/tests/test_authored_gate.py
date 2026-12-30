@@ -71,7 +71,52 @@ class Authored(unittest.TestCase):
     def call(self, *args):
         return preflight.main(["--folder", str(self.root), *args])
 
+    def plan_gates(self, cast=None):
+        from test_identity import evidence
+        # Synthetic files exercise dependency replay without touching a production draft.
+        self.plan["render_policy"] = dict(frames=3, sources=["check.dat"])
+        source = self.root/"check.dat"
+        source.write_bytes(b"isolated fixture")
+        cells = gate["required_cells"](self.cfg["inventory"])
+        for step in self.plan["steps"]:
+            name = step["id"]
+            _, stage, names = gate["PHASES"].get(name, ("", None, gate["LATE"].get(name, "")))
+            if names:
+                spec = dict(rubric="unit", evaluator="fixture", observations=name+"-answers.json",
+                            inputs=dict(e=dict(path="check.dat")), output="e",
+                            requirements={k: dict(family=k, criterion=k, scope="scene", subject="hero",
+                                               role="actor", style="anime", representation="2d", context=name,
+                                               human=True, inputs=["e"], applicable=True) for k in names.split()})
+                if name in ("S04", "S05", "S10"):
+                    spec["inputs"]["e"]["path"] = "master.mp4" if name == "S10" else "proof.mp4"
+                for key, family in cells.get(name, {}).items():
+                    spec["requirements"][key] = dict(next(iter(spec["requirements"].values())),
+                                                      family=family, criterion=key)
+                request = review.incremental.evaluate(self.root, spec, {})
+                preflight.write_json(self.root/spec["observations"], {
+                    k: dict(token=v["token"], reviewer="fixture", location="frame one",
+                            observation=k+" fixture only", score=5, defect=False,
+                            **(dict(visibility="clear", count=1, connected=True,
+                                    frame=["start","reach","hold"].index(k.split("/")[2])+1,
+                                    evidence="render#"+str(["start","reach","hold"].index(k.split("/")[2])+1))
+                               if k.startswith("structure/") else {}))
+                    for k, v in request["results"].items()})
+                step["evaluation"] = spec
+            if cast and stage and stage != "design":
+                step["identity"] = dict(output="asset", evidence=name+"-character.json")
+                record = evidence(self.root, cast, stage)
+                preflight.write_json(self.root / step["identity"]["evidence"], record)
+
+    def finish_through(self, target):
+        for step in self.plan["steps"]:
+            if step["id"] == target:
+                break
+            if step["id"] != "S02":
+                self.call("set", "--id", step["id"], "--status", "done", "--evidence", "checked")
+
+
     def review_board(self):
+        self.finish_through('S02')
         # Exercise the real planning, scoring and creator gates before either render.
         from PIL import Image
         Image.new("RGB", (160, 90), "red").save(self.root/"room.png")
@@ -91,9 +136,93 @@ class Authored(unittest.TestCase):
             group.update(evidence="The figure reaches up.", scores=dict.fromkeys(group["scores"], 5))
         preflight.write_json(path, card)
         self.call("set", "--id", "S02", "--status", "done", "--evidence", "board.pdf", "--reason", "Fixture")
-        self.call("verify", "--phase", "before-render")
+        with self.assertRaises(ValueError):
+            self.call("verify", "--phase", "before-render")
+
+    def test_early_identity_and_render_dispatch(self):
+        from render_guard import dispatch, windows
+        from test_identity import fixture
+        import copy
+        self.inv["cast"] = fixture(self.root)
+        self.plan_gates(self.inv["cast"])
+        self.plan["render_policy"]["previews"] = [
+            dict(start=1, stop=2, target="eye", reason="blink")]
+        reordered = copy.deepcopy(self.plan)
+        reordered["steps"][4:6] = reversed(reordered["steps"][4:6])
+        with self.assertRaisesRegex(ValueError, "reordered"):
+            gate["phase_plan"](reordered)
+        incomplete = copy.deepcopy(self.plan)
+        cells = gate["required_cells"](self.inv)
+        del incomplete["steps"][6]["evaluation"]["requirements"][next(iter(cells["S02B"]))]
+        with self.assertRaisesRegex(ValueError, "independent observation"):
+            gate["phase_plan"](incomplete)
+        preflight.write_json(self.plan_file, self.plan)
+        (self.root/"proof.mp4").unlink()
+        with patch.dict(preflight.HDR_POLICY, {"check": lambda *a, **kw: None}):
+            self.call("approve", "--note", "fixture")
+            self.review_board()
+            self.finish_through("S02A")
+            answer = self.root/"S02A-character.json"
+            valid = answer.read_bytes()
+            row = preflight.read_json(answer)
+            row["instances"]["asset"]["ratings"]["face_proportions"]["sample"][1][0] = 8
+            preflight.write_json(answer, row)
+            with self.assertRaisesRegex(ValueError, "Identity evidence"):
+                self.call("set", "--id", "S02A", "--status", "done", "--evidence", "wrong face")
+            with self.assertRaisesRegex(ValueError, "Complete S02A"):
+                self.call("set", "--id", "S02R", "--status", "done", "--evidence", "skip")
+            for job in ("proof", "master", "worker"):
+                with self.assertRaises(ValueError):
+                    dispatch(self.root, job)
+            self.assertEqual(dispatch(self.root, "preview", 1, 2, 3), "preview")
+            for a, b, n in [(0,3,3), (0,1,3), (2,3,3), (1,2,4)]:
+                with self.assertRaises(ValueError):
+                    dispatch(self.root, "preview", a, b, n)
+            with self.assertRaisesRegex(ValueError, "union"):
+                windows(dict(frames=3, previews=[dict(start=i, stop=i+1, target="x", reason="eye")
+                                                for i in range(3)]))
+            answer.write_bytes(valid)
+            self.call("set", "--id", "S02A", "--status", "done", "--evidence", "repaired")
+            (self.root/"asset").write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "Identity evidence"):
+                self.call("set", "--id", "S02R", "--status", "done", "--evidence", "stale")
+            (self.root/"asset").write_bytes(b"asset")
+            scores = self.root/"S03P-answers.json"
+            data = preflight.read_json(scores)
+            data["temporal"]["score"] = 4.5
+            preflight.write_json(scores, data)
+            self.finish_through("S04")
+            self.assertEqual(dispatch(self.root, "proof"), "proof")
+            self.assertEqual(self.call("verify", "--phase", "before-render"), 0)
+            data["temporal"]["score"] = 4.49
+            preflight.write_json(scores, data)
+            with self.assertRaisesRegex(ValueError, "failing"):
+                dispatch(self.root, "worker")
+            scores.unlink()
+            with self.assertRaises(ValueError):
+                dispatch(self.root, "proof")
+            data["temporal"]["score"] = 4.5
+            preflight.write_json(scores, data)
+            (self.root/"check.dat").write_text("changed")
+            with self.assertRaises(ValueError):
+                dispatch(self.root, "proof")
+            path = self.plan_file.with_name("checklist.json")
+            data = preflight.read_json(path)
+            del data["items"][4]["gates"]
+            preflight.write_json(path, data)
+            with self.assertRaisesRegex(ValueError, "altered"):
+                dispatch(self.root, "proof")
 
     def test_notes_and_stale_evidence_never_complete(self):
+        from test_identity import fixture, evidence
+        self.inv["cast"] = fixture(self.root)
+        self.plan_gates(self.inv["cast"])
+        preflight.write_json(self.plan_file, self.plan)
+        for stage in ("proof", "master"):
+            path = self.root/(stage+".json")
+            record = json.loads(path.read_text())
+            record["identity"] = evidence(self.root, self.inv["cast"], stage)
+            preflight.write_json(path, record)
         with patch.dict(preflight.HDR_POLICY, {"check": lambda *a, **kw: None}):
             self.call("rubric")
             matrix = json.loads((self.plan_file.parent/"required-observations.json").read_text())
@@ -102,6 +231,7 @@ class Authored(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "before continuing"):
                 self.call("set", "--id", "S06", "--status", "done", "--evidence", "looks fine")
             self.review_board()
+            self.finish_through("S06")
             old = self.root/"proof.json"
             data = old.read_bytes()
             old.unlink()
@@ -237,20 +367,24 @@ class Authored(unittest.TestCase):
     def test_approved_improvement_waits_for_human_and_does_not_change_original(self):
         target = "hero/reach/detail/thumb-base"
         inv = inventory("hand")
+        inv["no_characters_reason"] = "Isolated mechanical test hand with no character"
         self.cfg["inventory"] = inv
+        self.plan_gates()
         before = ledger(inv, self.digest("proof"), "proof")
         before["structure"][target]["score"] = 2
         preflight.write_json(self.root/"proof.json", before)
         preflight.write_json(self.root/"new.input", ledger(inv, self.digest("new"), "proof"))
         cmd = [sys.executable, "-c", "from pathlib import Path; "
                "Path('new.mp4').write_bytes(b'new'); Path('new.input').rename('new.json')"]
+        self.plan["render_policy"]["previews"] = [dict(start=1, stop=2, target=target, reason="thumb")]
         self.cfg["proof"]["auto_repair"] = True
         self.cfg["proof"]["repairs"] = [dict(target=target, change="attach thumb base", timeout=10,
-                                            command=cmd, render="new.mp4", ledger="new.json")]
+                                            command=cmd, preview=dict(start=1, stop=2), render="new.mp4", ledger="new.json")]
         preflight.write_json(self.plan_file, self.plan)
         with patch.dict(preflight.HDR_POLICY, {"check": lambda *a, **kw: None}):
             self.call("approve", "--note", "test only")
             self.review_board()
+            self.finish_through("S06")
             with self.assertRaisesRegex(ValueError, "Candidate ready for human review"):
                 self.call("set", "--id", "S06", "--status", "done", "--evidence", "proof.json")
             self.assertEqual(self.call("repair", "--stage", "proof"), 0)

@@ -468,13 +468,13 @@ def default_steps(kind: str, stage: str | None = None) -> list[dict]:
         ]
     # Decide what belongs in the film before spending time refining individual objects.
     # Keep this in new authored plans only. Approved checklists and manual edits keep their own order.
-    return [
+    return AUTHORED["ordered_steps"]([
         {"id": "S01", "title": "Review sources and rights", "route": "Inspect source, channel rules, existing work and approvals", "estimated_time": "Estimate after intake", "output": "source and rights notes", "acceptance": "Source and usage constraints recorded", "required": True},
         {"id": "S02", "title": "Approve illustrated storyboard",
          "route": "Generate draft storyboard sheets by default, three panels per scene and up to four related scenes per image. Review each timed panel with dialogue and sound cues in the same PDF after every revision.",
          "estimated_time": "Estimate after outline", "output": "storyboard.pdf",
          "acceptance": "Each scene and the whole arc scored at least 4.5 per applicable axis. Creator reviewed the current PDF and scores.", "required": True},
-        {"id": "S03", "title": "Build the complete first cut",
+        {"id": "S03", "title": "Build the editable timeline and shot samples",
          "route": "Author all scenes on the approved audio clock. Check representative heroes and technical blockers. Log polish for later.",
          "estimated_time": "Estimate from scene and cue counts", "output": "editable full timeline and object inventory",
          "acceptance": "Every planned beat has picture and intended audio", "required": True},
@@ -494,7 +494,7 @@ def default_steps(kind: str, stage: str | None = None) -> list[dict]:
         {"id": "S08", "title": "Review audio and music", "route": "Diagnose, compare bounded candidates, verify selected mix", "estimated_time": "Estimate after audio diagnosis", "output": "audio review evidence", "acceptance": "Listening and loudness checks complete", "required": True},
         {"id": "S09", "title": "Review exact final render", "route": "Render the revised master, watch and listen at normal speed, rescore the inventory and check affected ranges", "estimated_time": "Render estimate plus full runtime and inspection", "output": "final master and review note", "acceptance": "Human reviewed delivered frames and audio", "required": True},
         {"id": "S10", "title": "Prepare publication package", "route": "Derive metadata from evidence; review thumbnail, rights, credits and package", "estimated_time": "Estimate after metadata review", "output": "title, description, thumbnail and package review", "acceptance": "Publication candidate reviewed; publishing separately authorized", "required": True},
-    ]
+    ])
 
 
 def shorts_plan(plan):
@@ -620,7 +620,10 @@ def check_storyboard(draft, plan, checklist, step=None, evidence=(), reason=""):
         # A replacement cannot inherit completion of downstream creative work.
         for later in items[index + 1:]:
             key = later["id"]
+            gates = later.get("gates")
             later.clear()
+            if gates is not None:
+                later["gates"] = gates
             later.update(id=key, status="pending", evidence=[], reason="")
         for key in ("before_render", "before_render_root"):
             checklist.pop(key, None)
@@ -703,7 +706,7 @@ def validate_plan(plan: dict) -> None:
         for step in plan["steps"]:
             if step["id"] == cfg["step"]:
                 break
-            if AUTHORED["applies"](plan) and step["title"] != "Review sources and rights":
+            if AUTHORED["applies"](plan) and step["title"] not in ("Review sources and rights", "Approve design references"):
                 raise ValueError("Schedule storyboard review before production steps")
     required_review = ("Review exact album" if plan["kind"] == "album" else
                        "Review exact LinkedIn package" if plan.get("kind") == "linkedin" else
@@ -726,6 +729,8 @@ def approved(draft: Path, *, check_media: bool = True) -> tuple[dict, dict, dict
     checklist = read_json(checklist_file)
     if checklist.get("plan_sha256") != digest or [item.get("id") for item in checklist.get("items", [])] != [step["id"] for step in plan["steps"]]:
         raise ValueError("Preflight checklist does not match the approved plan")
+    if approval.get("gate_version") == 1 and checklist.get("gate_version") != 1:
+        raise ValueError("Missing review gates")
     if check_media:
         HDR_POLICY["check"](draft, plan)
     AUTHORED["scope"](draft, plan)
@@ -853,6 +858,7 @@ def main(argv: list[str] | None = None) -> int:
         required = {"plan_sha256": plan_hash(plan_file),
                     **evaluator.coverage(inv),
                     "structure": evaluator.structure(inv, {}, 0)["missing"],
+                    "phase_cells": AUTHORED["required_cells"](inv),
                     "inventory": inv}
         if required["properties"]["requirements"]:
             required["source_review"] = evaluator.incremental.evaluate(
@@ -879,14 +885,21 @@ def main(argv: list[str] | None = None) -> int:
         if not note:
             raise ValueError("Human review note is required")
         digest = plan_hash(plan_file)
-        write_json(approval_file, {"approved_at": timestamp(), "review_note": note, "plan_sha256": digest})
+        write_json(approval_file, {"approved_at": timestamp(), "review_note": note, "plan_sha256": digest, "gate_version": 1})
         # A changed plan starts a fresh checklist so old completion evidence cannot carry across revisions.
-        write_json(checklist_file, {"plan_sha256": digest, "evaluation_version": 2, "items": [
-            {"id": step["id"], "status": "pending", "evidence": [], "reason": ""} for step in plan["steps"]]})
+        phases = AUTHORED["phase_plan"](plan)
+        write_json(checklist_file, {"plan_sha256": digest, "evaluation_version": 2, "gate_version": 1, "items": [
+            {"id": step["id"], "status": "pending", "evidence": [], "reason": "",
+             **({"gates": phases[step["id"]]} if step["id"] in phases else {})} for step in plan["steps"]]})
         print(f"Approved {digest}; checklist reset to {len(plan['steps'])} pending steps")
         return 0
     plan, _, checklist = approved(draft, check_media=args.command == "verify" and args.phase == "start")
+    if AUTHORED["applies"](plan) and checklist.get("gate_version") != 1 and (
+            args.command in ("repair", "set") or (args.command == "verify" and args.phase == "complete")):
+        raise ValueError("Reconcile legacy prerequisites before resuming production or delivery")
     if args.command == "repair":
+        stage_step = plan["authored_review"][args.stage]["step"]
+        AUTHORED["prerequisites"](draft, plan, checklist, write_json, stage_step)
         check_storyboard(draft, plan, checklist)
         print(AUTHORED["repair"](draft, plan, checklist["plan_sha256"], args.stage, write_json))
         return 0
@@ -902,6 +915,19 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError("Only optional steps may be not_applicable, with a reason")
         # Human notes accompany the rubric. Replay the actual evidence before recording done.
         check_storyboard(draft, plan, checklist, args.id, evidence, args.reason)
+        if args.status == "done":
+            AUTHORED["prerequisites"](draft, plan, checklist, write_json, args.id)
+            if "authored_review" in plan:
+                ids = [row["id"] for row in plan["steps"]]
+                for stage in ("master", "proof"):
+                    reviewed = plan["authored_review"][stage]["step"]
+                    if ids.index(reviewed) < ids.index(args.id):
+                        AUTHORED["verify"](draft, plan, checklist, write_json, reviewed)
+                        break
+        if args.status == "done" and item.get("gates", {}).get("identity"):
+            AUTHORED["stage_identity"](draft, plan, step, item, write_json, True, checklist["plan_sha256"])
+        elif args.status == "done" and "identity" in step:
+            item["identity"] = AUTHORED["character_step"](draft, step, write_json, plan_hash=checklist["plan_sha256"])
         if args.status == "done" and "evaluation" in step:
             item["evaluation"] = AUTHORED["step_review"](
                 draft, step, write_json, submission=True, plan_hash=checklist["plan_sha256"])
@@ -916,13 +942,15 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{args.id}: {args.status}")
         return 0
     if args.command == "verify":
-        for step, item in zip(plan["steps"], checklist["items"]):
-            if item["status"] == "done" and "evaluation" in step:
-                AUTHORED["step_review"](draft, step, write_json, item)
+        # Resume replays completed evidence only. Never request future media to start.
+        next_step = next((i["id"] for i in checklist["items"] if i["status"] == "pending"), None)
+        AUTHORED["prerequisites"](draft, plan, checklist, write_json, next_step)
         board_step = plan.get("storyboard_review", {}).get("step")
         if args.phase != "start" or any(i["id"] == board_step and i["status"] == "done"
                                         for i in checklist["items"]):
             check_storyboard(draft, plan, checklist)
+        if args.phase == "before-render" and AUTHORED["applies"](plan):
+            runpy.run_path(str(Path(__file__).with_name("render_guard.py")))["dispatch"](draft, "proof")
         if args.phase == "before-render" and not shorts_plan(plan) and not board_step:
             raise ValueError("No Shorts declared in the approved plan")
         if args.phase != "start" and shorts_plan(plan):

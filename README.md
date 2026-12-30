@@ -1,5 +1,7 @@
 # Content Studio
 
+Follow the [identity and render gates](content-studio/skills/content-studio-workflow/references/identity-review.md). Approve every character design at intake and compare the first asset before rigging. Require 4.5/5 on every applicable prerequisite before full rendering or resume. Use only affected views and ranges for evaluation and repairs.
+
 Editable source for the Content Studio skill bundle and `@raghu-vijaykumar/videogen` runtime. Nested skills are independently callable; the [structure map](content-studio/PROPOSED_FOLDER_STRUCTURE.md) lists their folders and methods. The [architecture](architecture.md) separates current behavior from the proposed pluggable workflow.
 
 ## Choose a skill

@@ -348,15 +348,32 @@ async function main() {
     const frames = range ? ['--frames', `${Math.floor(range.start * comp.fps)}-${Math.min(comp.durationInFrames - 1, Math.ceil(range.end * comp.fps) - 1)}`] : endFrame < comp.durationInFrames - 1 ? ['--frames', `0-${endFrame}`] : [];
     const name = review ? `${id}-review-${Date.now()}.mp4` :
       `${id}${isTrailer ? '-trailer' : ''}-${effWidth}x${effHeight}-${comp.fps}${range ? `-${range.start}-${range.end}` : ''}${hasFlag('follow-us') ? '-follow' : ''}.mp4`;
+    // Resolve frame bounds after phase/context expansion. All wrappers converge here.
+    const guard = fileURLToPath(new URL('../../../../content-studio-workflow/scripts/render_guard.py', import.meta.url));
+    const job = range ? 'preview' : review ? 'proof' : 'master';
+    if (range && (review || hasFlag('delivery'))) die('Use a separate diagnostic range');
+    const request = ['-B', guard, item.dir, job, '--frames', String(comp.durationInFrames),
+      '--source', path.resolve(config.entryPoint)];
+    if (range) request.push('--start', String(Math.floor(range.start * comp.fps)), '--stop', String(Math.ceil(range.end * comp.fps)));
+    let destination = path.join(outputDir, name);
+    if (!range) {
+      const plan = JSON.parse(fs.readFileSync(path.join(item.dir, '.content-studio/preflight/plan.json'), 'utf8'));
+      const approvedPath = path.resolve(item.dir, plan.authored_review[job].render);
+      destination = approvedPath;
+      request.push('--output', approvedPath);
+      if (fs.existsSync(approvedPath)) die('Existing output retained. Request a bounded diagnostic.');
+    }
+    run(process.env.PYTHON || 'python', request, 'Render prerequisites');
+    fs.mkdirSync(path.dirname(destination), {recursive: true});
     const browser = browserExecutable(config);
-    run(process.execPath, [remotion, 'render', config.entryPoint, comp.id, path.join(outputDir, name), ...resolution, ...frames,
+    run(process.execPath, [remotion, 'render', config.entryPoint, comp.id, destination, ...resolution, ...frames,
       ...(browser ? ['--browser-executable', browser] : []), '--log=error'], 'Remotion render');
     if (review) {
       const hash = createHash('sha256');
-      for await (const chunk of fs.createReadStream(path.join(outputDir, name))) hash.update(chunk);
-      fs.writeFileSync(path.join(outputDir, name + '.sha256'), `${hash.digest('hex')}  ${name}\n`, {flag: 'wx'});
+      for await (const chunk of fs.createReadStream(destination)) hash.update(chunk);
+      fs.writeFileSync(destination + '.sha256', `${hash.digest('hex')}  ${path.basename(destination)}\n`, {flag: 'wx'});
     }
-    console.log(path.join(outputDir, name));
+    console.log(destination);
     return;
   }
   if (command === 'content-check' || command === 'content-render') {

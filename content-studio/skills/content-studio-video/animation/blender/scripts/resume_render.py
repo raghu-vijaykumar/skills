@@ -77,6 +77,11 @@ def disk_budget(cache_dir, width, height, remaining):
 def run(scene, output, blend, input_hashes, blender_version, fingerprint,
         probe_video, stop_after=None, batch_frames=48):
     """Render missing frames, encode once, and write a completion marker last."""
+    # Reopening a frame cache is still a production dispatch.
+    import runpy
+    guard = runpy.run_path(str(Path(__file__).resolve().parents[4] / "content-studio-workflow/scripts/render_guard.py"))
+    root = guard["locate"](output, *input_hashes)
+    guard["dispatch"](root, "worker", inputs=[p for p in input_hashes if Path(p).is_relative_to(root)])
     import bpy
 
     if type(batch_frames) is not int or batch_frames < 1:
