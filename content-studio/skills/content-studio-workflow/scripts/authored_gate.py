@@ -122,8 +122,12 @@ def step_review(root, step, write, prior=None, *, submission=False, plan_hash=No
     previous = {}
     if config.get("previous"):
         previous = json.loads(local(root, config["previous"]).read_text("utf-8-sig"))
-    supplied = json.loads(path.read_text("utf-8-sig")) if path.exists() else {}
+    supplied = module.parse(path.read_text("utf-8-sig")) if path.exists() else {}
     report = module.evaluate(root, config, supplied, previous)
+    # Build the same outstanding job queue on direct and workflow submissions.
+    batches, routes = engine().grouped.schedule(config, report, config.get("batch_limit", 8))
+    report["work"] = dict(packets=[engine().grouped.packet(config, report, keys, 0) for keys in batches],
+                          routes=routes, adapter_calls=0)
     write(out, report)
     if not report["ready"]:
         if submission and plan_hash and config.get("auto_repair"):
@@ -161,7 +165,7 @@ def attempt_step(root, config, name, baseline, write, plan_hash):
                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             nodes = {k: dict(v, path=item["paths"].get(k, v["path"])) for k, v in config["inputs"].items()}
             candidate = module.evaluate(root, dict(config, inputs=nodes),
-                                        json.loads(file.read_text("utf-8-sig")), baseline)
+                                        module.parse(file.read_text("utf-8-sig")), baseline)
             write(journal.with_suffix(".report.json"), candidate)
             decision = module.compare(baseline, candidate, target)
         except (ValueError, OSError, KeyError, TypeError, subprocess.SubprocessError) as error:
@@ -201,7 +205,7 @@ def run_review(root, config, stage, spec, write, suffix=""):
     render, ledger = (local(root, spec[k]) for k in ("render", "ledger"))
     try:
         payload = ledger.read_bytes()
-        evidence = json.loads(payload.decode("utf-8-sig"))
+        evidence = engine().incremental.parse(payload.decode("utf-8-sig"))
         scan, stamp, reused = scan_evidence(root, stage, render, write, suffix)
         result = engine().evaluate(render, config["inventory"], evidence, stage, temporal=scan)
         result["scan_receipt"] = stamp

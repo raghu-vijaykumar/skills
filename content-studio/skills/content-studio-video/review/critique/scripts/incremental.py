@@ -11,6 +11,18 @@ INVARIANT = {"geometry.topology", "rigging.skeleton", "rigging.skin_weights",
              "rigging.facial_rig", "rigging.corrective_shapes"}
 
 
+def parse(payload):
+    # JSON normally keeps the last of duplicate judgments, hiding conflicts.
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError(f"Duplicate field or judgment: {key}")
+            result[key] = value
+        return result
+    return json.loads(payload, object_pairs_hook=unique)
+
+
 def digest(value):
     return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True,
                                      allow_nan=False, separators=(",", ":")).encode()).hexdigest()
@@ -119,7 +131,8 @@ def evaluate(root, spec, submitted, previous=None):
             raise ValueError("Conflicting evidence for equivalent requirements")
         record = new[0] if new else None
         row = rows[source]
-        locked = row["scope"] in ("master", "delivery") or row.get("human") is True
+        locked = (row["scope"] in ("master", "delivery") or row.get("human") is True
+                  or row.get("method") == "human" or row["criterion"].endswith("first_viewer_retell"))
         prior = old.get(source, {})
         # Replay the original evidence against this graph. Ignore cached verdicts.
         if not new and not locked and prior.get("token") == token and prior.get("status") in ("verified", "reused"):
@@ -130,8 +143,11 @@ def evaluate(root, spec, submitted, previous=None):
                  and type(record.get("score")) in (int, float) and 1 <= record["score"] <= 5
                  and text(record.get("observation")) and text(record.get("location"))
                  and text(record.get("reviewer")) and type(record.get("defect")) is bool)
+        if valid and row.get("method") == "ai":
+            valid = (record.get("status") == "rated" and record.get("location") == row.get("location")
+                     and record.get("key") in keys and text(record.get("request")) and not locked)
         status = "open"
-        if valid:
+        if valid and record.get("status", "rated") == "rated":
             if record["score"] < FLOOR or record["defect"]:
                 if new:
                     status = "failing"
@@ -188,7 +204,7 @@ def main():
     args = cli.parse_args()
 
     def load(path):
-        return json.loads(path.read_text("utf-8-sig")) if path else {}
+        return parse(path.read_text("utf-8-sig")) if path else {}
 
     prev = load(args.previous)
     result = evaluate(args.root, load(args.spec), load(args.observations), prev)
