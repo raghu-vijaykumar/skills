@@ -514,7 +514,23 @@ def design_plan(plan):
     return {"I01": dict(identity="guides"), "I02": dict(identity="sheets")}
 
 
-def design_evidence(root, plan, phase):
+def sheet_review(root, roster, write, step):
+    """Always derive current work from the pinned roster, never from a saved verdict."""
+    identity = engine().identity
+    refs = identity.references(dict(characters=roster), root)
+    if write:
+        queue = identity.inspection_queue(roster, refs)
+        folder = ".content-studio/preflight/reviews/"
+        path = local(root, folder + step + "-drafts.json")
+        drafts = identity.inc.parse(path.read_bytes()) if path.is_file() else {}
+        report = dict(stage="design", identities=refs, inspection=queue,
+                      resume=identity.resume_inspections(queue, drafts),
+                      ready=all(row["approved"] for row in refs.values()))
+        write(local(root, folder + step + "-design.json"), report)
+    return refs
+
+
+def design_evidence(root, plan, phase, write=None):
     ar = engine()
     identity = ar.identity
     if phase == "guides":
@@ -547,7 +563,7 @@ def design_evidence(root, plan, phase):
             if (field in intent or field in ("insert_shot", "insert_frames", "silhouette_only")) and (
                     row.get(field) != intent.get(field)):
                 raise ValueError(f"{name}: changed reference scope")
-    refs = identity.references(dict(characters=roster), root)
+    refs = sheet_review(root, roster, write, "I02")
     for result in refs.values():
         if not result["approved"]:
             raise ValueError(result["reason"])
@@ -640,7 +656,7 @@ def stage_identity(root, plan, step, item, write, submit=False, plan_hash=None):
     if not phase:
         return
     if plan.get("kind") == "design":
-        stamp = design_evidence(root, plan, phase)
+        stamp = design_evidence(root, plan, phase, write if submit else None)
         if submit:
             item["identity"] = stamp
         elif item.get("identity") != stamp:
@@ -650,7 +666,7 @@ def stage_identity(root, plan, step, item, write, submit=False, plan_hash=None):
     spec = plan["authored_review"]["inventory"]["cast"]
     if phase == "design":
         # Check only reference sheets at intake. No future assets are required.
-        data = module.references(spec, root)
+        data = sheet_review(root, spec["characters"], write if submit else None, item["id"])
         stamp = module.inc.digest(data)
         if not all(d["approved"] for d in data.values()):
             raise ValueError("Approve the named identity sheets before building assets")

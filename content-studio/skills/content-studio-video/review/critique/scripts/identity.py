@@ -472,8 +472,12 @@ def inspection_queue(roster, identities):
                     panels[key] = dict(reference=ref, criteria={})
                 panels[key]["criteria"][axis] = char["calibration"][axis]["basis"]
             drawings[revision] = dict(design=char["design"], identities=[], panels=panels,
-                                      reference_root=char.get("reference_root", "."))
+                                      reference_root=char.get("reference_root", "."),
+                                      guide=char.get("guide"), guide_sha256=char.get("guide_sha256"),
+                                      sources=char.get("design_sources", {}))
         drawings[revision]["identities"].append(name)
+        if state["approved"] and state.get("shared_inspection"):
+            drawings[revision].setdefault("verified_links", {})[name] = state["shared_inspection"]
         total += sum(len(panel["criteria"]) for panel in drawings[revision]["panels"].values())
     count = sum(len(panel["criteria"]) for d in drawings.values() for panel in d["panels"].values())
     measured = [obs for item in identities.values() for obs in item.get("measurements", [])]
@@ -521,7 +525,7 @@ def validate_receipt(root, name, row, *, implementation=None, inspections=None):
     if "inspection" in decision:
         shared_ratings(root, name, row, decision, implementation or inc.version(),
                        {} if inspections is None else inspections)
-        return
+        return decision["inspection"]
     # The sheet digest survives a verified folder handoff. It does not bind
     # a roster key or validator build, so pin both in inline decisions too.
     if decision.get("identity") != name or decision.get("implementation") != (implementation or inc.version()):
@@ -549,16 +553,60 @@ def rating_states(criteria, ratings):
     return states
 
 
+def design_work(queue, pending):
+    """Put only actionable comparisons into bounded, single-panel review groups."""
+    packets, held, blocked = [], {}, {}
+    eligible = 0
+    for revision, panels in pending.items():
+        drawing = queue["drawings"][revision]
+        # Complete the assembled design across its matched views before
+        # inspecting fine details. Another drawing can progress independently.
+        first = {p: [axis for axis in rows if axis in FOUNDATION] for p, rows in panels.items()}
+        first = {p: keys for p, keys in first.items() if keys}
+        if first:
+            blocked[revision] = first
+        for panel, rows in panels.items():
+            item = drawing["panels"][panel]
+            groups = {}
+            for axis, status in rows.items():
+                if first and axis not in FOUNDATION:
+                    held.setdefault(revision, {}).setdefault(panel, []).append(axis)
+                    continue
+                # An assembled inspection needs both the portrait and matching
+                # body. Do not send a portrait-only feature to the body panel.
+                body = item["reference"].get("body_reference") if axis in ASSEMBLED else None
+                route = "correct" if status == "failed" else "inspect"
+                groups.setdefault((body, route), []).append(axis)
+            for (body, route), axes in groups.items():
+                evidence = [panel, body] if body else [panel]
+                for start in range(0, len(axes), 8):
+                    checks = axes[start:start+8]
+                    eligible += len(checks)
+                    packets.append(dict(revision=revision, panel=panel, evidence=evidence,
+                                        phase="foundation" if first else "detail", route=route,
+                                        checks={k: rows[k] for k in checks}))
+    return dict(packets=packets, eligible=eligible, held=held, blockers=blocked,
+                waiting=sum(len(keys) for panels in held.values() for keys in panels.values()))
+
+
 def resume_inspections(queue, drafts):
     """Drafts reduce human rework only. They never authorize a production transition."""
     if not isinstance(drafts, dict):
         raise ValueError("Expected a map of drawing revisions to review drafts")
     pending, invalid = {}, sorted(set(drafts) - set(queue["drawings"]))
+    reused = {}
     counts = dict(verified=0, failed=0, open=0, duplicate=0, approved=0)
     for revision, drawing in queue["drawings"].items():
         panels = drawing["panels"]
         if all(queue["decisions"][name]["approved"] for name in drawing["identities"]):
             counts["approved"] += sum(len(panel["criteria"]) for panel in panels.values())
+            continue
+        # A signed shared inspection is evidence for this drawing, never a
+        # substitute for a sibling's decision. A new draft must stand on its own.
+        if revision not in drafts and drawing.get("verified_links"):
+            count = sum(len(panel["criteria"]) for panel in panels.values())
+            counts["verified"] += count
+            reused[revision] = dict(count=count, links=drawing["verified_links"])
             continue
         ratings = {}
         if revision in drafts:
@@ -580,6 +628,7 @@ def resume_inspections(queue, drafts):
                 if status != "verified":
                     pending.setdefault(revision, {}).setdefault(panel, {})[axis] = status
     return dict(counts=counts, pending=pending, ignored=invalid, draft_digest=inc.digest(drafts),
+                work=design_work(queue, pending), reused_inspections=reused,
                 decisions_required=[name for name, decision in queue["decisions"].items()
                                     if not decision["approved"]])
 
@@ -612,7 +661,9 @@ def references(spec, root):
             validate_design(root, name, char, attachment_cache=attachment_cache,
                             measurements=result["measurements"])
             result["design_verified"] = True
-            validate_receipt(root, name, char, implementation=implementation, inspections=inspections)
+            shared = validate_receipt(root, name, char, implementation=implementation, inspections=inspections)
+            if shared:
+                result["shared_inspection"] = shared
             result["approved"] = True
         except (ValueError, OSError, KeyError, TypeError, AttributeError, SyntaxError) as error:
             # One unreviewed background character must not discard other cast evidence.

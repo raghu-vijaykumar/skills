@@ -227,6 +227,15 @@ print(json.dumps([dict(key=c['key'],token=c['token'],location=p['context']['loca
         rows["style"]["score"] = True
         progress = identity.resume_inspections(q, draft)
         self.assertEqual(progress["counts"]["verified"], q["distinct"] - 5)
+        work = progress["work"]
+        self.assertEqual((work["eligible"], work["waiting"]), (1, 4))
+        self.assertEqual(work["packets"][0]["checks"], {"style": "open"})
+        rows["style"]["score"] = 4.5
+        follow = identity.resume_inspections(q, draft)["work"]
+        self.assertEqual((follow["eligible"], follow["waiting"]), (4, 0))
+        self.assertEqual([p["checks"] for p in follow["packets"] if p["route"] == "correct"],
+                         [{"nose": "failed"}])
+        rows["style"]["score"] = True
         self.assertEqual(progress["pending"][rev]["side"], dict(
             eyes="open", nose="failed", hair="duplicate", brows="duplicate", style="open"))
         draft[rev]["actor"] = "machine"
@@ -336,6 +345,19 @@ print(json.dumps([dict(key=c['key'],token=c['token'],location=p['context']['loca
         char["approval"].update(sheet=receipt["sheet"], sha256=inc.fingerprint(file))
         self.data = evidence(self.root, self.spec, "proof")
         previous = self.check()
+        # Sheet scheduling pairs the correct body panel with the face, and
+        # leaves body-only silhouette work on its own evidence.
+        import copy
+        roster = copy.deepcopy(self.spec["characters"])
+        del roster["x"]["approval"]
+        queue = identity.inspection_queue(roster, identity.references(dict(characters=roster), self.root))
+        work = identity.resume_inspections(queue, {})["work"]
+        evidence_by_axis = {axis: p["evidence"] for p in work["packets"] for axis in p["checks"]}
+        self.assertEqual(evidence_by_axis["whole_likeness"], ["side", "seat"])
+        self.assertEqual(evidence_by_axis["face_proportions"], ["side"])
+        self.assertEqual(evidence_by_axis["silhouette"], ["seat"])
+        self.assertNotIn("eyes", evidence_by_axis)
+        self.assertEqual(work["eligible"] + work["waiting"], queue["distinct"])
         ratings = self.data["instances"]["asset"]["ratings"]
         self.data["instances"]["asset"]["ratings"] = {}
         initial = self.check()
@@ -583,6 +605,19 @@ print(json.dumps([dict(key=c['key'],token=c['token'],location=p['context']['loca
         with patch.object(identity, "validate_ratings", wraps=identity.validate_ratings) as replay:
             self.assertTrue(all(v["approved"] for v in refs().values()))
             self.assertEqual(replay.call_count, 1)
+        # The same inspection remains usable, but the second person still
+        # needs their own approval. A new failed draft overrides cached work.
+        other.pop("approval")
+        partial = identity.inspection_queue(roster, refs())
+        todo = identity.resume_inspections(partial, {})
+        self.assertEqual(todo["decisions_required"], ["y"])
+        self.assertEqual(todo["work"]["eligible"], 0)
+        self.assertEqual(todo["reused_inspections"][revision]["count"], q["distinct"])
+        retry = {revision:dict(actor="human", reviewer="test", revision=revision,
+                 ratings=dict(side={"eyes":dict(grades["eyes"], score=4.49)}))}
+        reopened = identity.resume_inspections(partial, retry)
+        self.assertEqual(reopened["counts"]["failed"], 1)
+        self.assertFalse(reopened["reused_inspections"])
         other["approval"] = char["approval"]
         self.assertFalse(refs()["y"]["approved"])
         self.assertTrue(refs()["x"]["approved"])
@@ -928,6 +963,13 @@ print(json.dumps([dict(key=c['key'],token=c['token'],location=p['context']['loca
             finish("I02")
         with self.assertRaisesRegex(ValueError,"human"):
             submit("machine",5)
+        path = root/preflight.PLAN_DIR/"reviews"/"I02-design.json"
+        report = preflight.read_json(path)
+        self.assertFalse(report["ready"])
+        work = report["resume"]["work"]
+        self.assertGreater(work["waiting"], 0)
+        self.assertTrue(all(p["phase"]=="foundation" for p in work["packets"]))
+        self.assertTrue(all(len(p["checks"]) <= 8 for p in work["packets"]))
         with self.assertRaisesRegex(ValueError,"eyes"):
             submit("human",4.49)
         guide = data.pop("guide")
