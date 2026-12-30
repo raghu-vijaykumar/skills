@@ -63,3 +63,53 @@ def fit(model, guide, anchors, yaw, elevation, *, max_roll=30):
                             distance=abs(p-complex(*xy)))
     return dict(yaw=a, elevation=b, roll=angle, scale=abs(factor), offset=[offset.real, offset.imag],
                 anchor_rms=error, boundary=a in yaw or b in elevation, residuals=residuals)
+
+
+def residuals(fits, feature, point):
+    """Compare one held-out landmark under a frozen set of camera estimates."""
+    if not fits or len(point) != 3 or any(type(x) not in (float, int) or not math.isfinite(x)
+                                          for x in point):
+        raise ValueError("Require finite coordinates and fixed views")
+    result = {}
+    for label, camera in fits.items():
+        record = camera["residuals"][feature]
+        if record["role"] != "holdout":
+            raise ValueError("Do not fit the camera to the feature being assessed")
+        angle = math.radians(camera["roll"])
+        scale = camera["scale"]
+        x, y = project(point, camera["yaw"], camera["elevation"])
+        offset = complex(*camera["offset"])
+        p = complex(x, y)*complex(math.cos(angle), math.sin(angle))*scale+offset
+        error = abs(p-complex(*record["guide"]))
+        if not math.isfinite(error) or type(scale) not in (float, int) or not scale > 0:
+            raise ValueError("Invalid camera or landmark")
+        result[label] = dict(pixels=error, units=error/scale, xy=[p.real,p.imag])
+    return result
+
+
+def depth_search(fits, feature, point, *, step=.001, depth=100, height=40):
+    """Propose a symmetric change only if it improves every view.
+
+    Keep the zero alternative. A diagnostic proposal never authorizes an
+    edit. Reopen the file and measure the actual evaluated geometry again.
+    """
+    if (any(type(v) is not int or not 0 <= v <= 200 for v in (depth,height))
+            or type(step) not in (float,int) or not math.isfinite(step) or step <= 0):
+        raise ValueError("Bound the search grid before proposing a correction")
+    before = residuals(fits, feature, point)
+    best, count, admissible = None, 0, 0
+    for i in range(-depth, depth+1):
+        for j in range(-height, height+1):
+            count += 1
+            candidate = [point[0], point[1]+step*i, point[2]+step*j]
+            after = residuals(fits, feature, candidate)
+            # The weakest improvement governs. Never exchange a worse
+            # profile for a better frontal fit or vice versa.
+            gain = min(before[k]["units"]-v["units"] for k,v in after.items())
+            if gain < 0:
+                continue
+            admissible += 1
+            if gain > 0 and (best is None or gain > best["minimum_gain"]):
+                best = dict(delta=[0,step*i,step*j], minimum_gain=gain, measurements=after)
+    return dict(before=before, count=count, non_regressing=admissible, proposal=best,
+                approval=False)

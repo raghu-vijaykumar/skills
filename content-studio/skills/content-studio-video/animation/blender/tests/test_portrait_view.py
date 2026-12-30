@@ -33,3 +33,20 @@ class CameraTests(unittest.TestCase):
         self.guide["nose"][0] = float("nan")
         with self.assertRaises(ValueError):
             camera.fit(self.model,self.guide,self.anchors,[0,20],[-10,10])
+
+    def test_tradeoff_and_in_sample_fit_cannot_authorize_a_change(self):
+        self.guide["nose"][0] += 5
+        first = camera.fit(self.model,self.guide,self.anchors,[32,32],[-8,-8])
+        self.guide["nose"] = [self.guide["nose"][0]-10, self.guide["nose"][1]]
+        other = camera.fit(self.model,self.guide,self.anchors,[32,32],[-8,-8])
+        args = dict(depth=20,height=15,step=.01)
+        conflict = camera.depth_search({"a":first,"b":other},"nose",self.model["nose"],**args)
+        self.assertIsNone(conflict["proposal"])
+        self.assertEqual(conflict["non_regressing"],1)
+        accept = camera.depth_search({"a":first},"nose",self.model["nose"],**args)
+        self.assertGreater(accept["proposal"]["minimum_gain"],0)
+        self.assertFalse(accept["approval"])
+        with self.assertRaises(ValueError):
+            camera.depth_search({"a":first},"a",self.model["a"],**args)
+        with self.assertRaises(ValueError):
+            camera.depth_search({"a":first},"nose",self.model["nose"],depth=1000)

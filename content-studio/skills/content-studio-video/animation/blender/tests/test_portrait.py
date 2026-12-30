@@ -35,6 +35,17 @@ assert sample(design['profile'],.9)==[.24,.13]
 bpy.ops.wm.save_as_mainfile(filepath=__import__('os').path.abspath('test.blend'))
 r=audit(bpy,bmesh)
 assert r['structural_sample'] and not r['approval'],r
+head=portrait.surface
+head.shape_key_add(name="Basis",from_mix=False)
+bad=head.shape_key_add(name="Fold",from_mix=False)
+bad.data[1].co=bad.data[0].co
+bad.value=1
+r=audit(bpy,bmesh)
+assert not any(r["checks"].values()) and r["evaluated"]["checks"]["collapsed_edges"]>0
+assert not r["structural_sample"]
+bad.value=0
+assert audit(bpy,bmesh)["structural_sample"]
+head.shape_key_clear()
 bpy.data.objects.remove(bpy.data.objects['Pupil.L'],do_unlink=True)
 assert audit(bpy,bmesh)['missing']==['Pupil.L']
 mesh=bpy.data.objects['Head.surface'].data

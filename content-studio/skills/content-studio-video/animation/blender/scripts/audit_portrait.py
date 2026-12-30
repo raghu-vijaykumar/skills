@@ -9,13 +9,10 @@ from pathlib import Path
 import sys
 
 
-def audit(bpy, bmesh):
-    obj = bpy.data.objects.get("Head.surface")
-    if not obj or obj.type != 'MESH':
-        raise ValueError("Require the editable Head.surface mesh")
+def topology(bpy, bmesh, mesh):
     bm = bmesh.new()
     try:
-        bm.from_mesh(obj.data)
+        bm.from_mesh(mesh)
         verts = list(bm.verts)
         if not verts:
             raise ValueError("Empty head")
@@ -39,13 +36,32 @@ def audit(bpy, bmesh):
                       objects=len(bpy.data.objects))
     finally:
         bm.free()
+    return dict(checks=checks, counts=counts, signed_volume=signed_volume,
+                valid=not any(checks.values()) and signed_volume > 0)
+
+
+def audit(bpy, bmesh):
+    obj = bpy.data.objects.get("Head.surface")
+    if not obj or obj.type != 'MESH':
+        raise ValueError("Require the editable Head.surface mesh")
+    # Shape keys, constraints and modifiers are evaluated independently of
+    # the rest mesh. Neither may conceal a broken surface in the other.
+    basis = topology(bpy, bmesh, obj.data)
+    bpy.context.view_layer.update()
+    active = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    mesh = active.to_mesh()
+    try:
+        current = topology(bpy, bmesh, mesh)
+    finally:
+        active.to_mesh_clear()
     required = ["Lip seam", "Upper lip", "Lower lip", "Chin plane"]
     required.extend(name+"."+side for side in "LR" for name in (
         "Sclera", "Limbus", "Iris", "Pupil", "Upper lid", "Lower lid", "Brow", "Ear", "Nostril"))
     missing = [key for key in required if bpy.data.objects.get(key) is None]
     return dict(source=hashlib.sha256(Path(bpy.data.filepath).read_bytes()).hexdigest(),
-                checks=checks, counts=counts, signed_volume=signed_volume, missing=missing,
-                structural_sample=not any(checks.values()) and signed_volume > 0 and not missing,
+                checks=basis["checks"], counts=basis["counts"], signed_volume=basis["signed_volume"],
+                frame=bpy.context.scene.frame_current, evaluated=current, missing=missing,
+                structural_sample=basis["valid"] and current["valid"] and not missing,
                 approval=False, scope="Head surface topology and named object presence only")
 
 
