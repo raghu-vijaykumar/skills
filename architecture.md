@@ -4,7 +4,7 @@
 
 ![Evidence, character and render gates](content-studio/architecture.svg)
 
-The diagram follows the [executable stage order](content-studio/skills/content-studio-workflow/references/identity-review.md). Verify each character against an approved sheet at the first comparable redraw, 2.5D assembly or 3D blockout, before rigging. Test rig deformation, motion, shots and delivered identity independently. The first failed or unobserved prerequisite stops dependent work. Retry from the earliest affected step.
+The diagram follows the [executable stage order](content-studio/skills/content-studio-workflow/references/identity-review.md). Verify each character against an approved sheet at the first comparable redraw, 2.5D assembly or 3D blockout, before rigging. Test rig deformation, motion, shots and delivered identity independently. The first failed or unobserved prerequisite stops dependent work. Retry from the earliest affected step. Limit [anonymous eye insert](content-studio/skills/content-studio-workflow/references/identity-review.md#anonymous-eye-insert) review to one source-bound shot. Require the complete design for any recurring actor.
 
 [Render dispatch](content-studio/skills/content-studio-workflow/scripts/render_guard.py) replays prerequisite evidence before a proof, master or resumed worker starts. Every applicable score must reach 4.5/5. Limit diagnosis to the approved affected frames. The dispatcher counts the union against the plan’s frame budget, capped at half the timeline. Conflicting draft roots and stale holds block dispatch. Reuse unaffected inputs and split uncertain grouped judgments. Keep the baseline when a bounded repair regresses. Exact playback and encoding checks follow the corresponding render.
 

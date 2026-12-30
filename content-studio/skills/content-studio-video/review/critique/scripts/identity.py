@@ -15,7 +15,62 @@ BIRD = ("whole_likeness face_proportions eyes beak plumage left_wing right_wing 
 KINDS = {"bird", "human", "humanoid", "deity", "animal", "cattle", "creature"}
 
 
+EYE_STATIC = ("whole_likeness eyes brows silhouette color markings style expression "
+              "inner_corner upper_lid lower_lid lashes iris pupil skin_detail reflection").split()
+EYE_MOTION = ("temporal_identity", "gaze", "lid_motion", "brow_motion", "reflection_motion")
+
+
+def eye_axes(char, moving):
+    """A single anonymous insert is its own design, never a partial pass for a cast member."""
+    span = char.get("insert_frames")
+    omitted = char.get("omissions", {})
+    required = set(BASE) - set(EYE_STATIC)
+    if (char.get("kind") != "human" or char.get("role") != "anonymous-insert"
+            or not inc.text(char.get("design_basis")) or not inc.text(char.get("insert_shot"))
+            or not isinstance(char.get("design_sources"), dict) or not char["design_sources"]
+            or not isinstance(span, list) or len(span) != 2
+            or any(type(x) is not int for x in span) or not 0 <= span[0] < span[1]
+            or set(omitted) != required or not all(map(inc.text, omitted.values()))
+            or char.get("silhouette_only") or char.get("body_references")):
+        raise ValueError("Require a source-bound anonymous eye insert with one shot, interval and reasons")
+    extra = char.get("features", [])
+    if (not isinstance(extra, list) or not all(map(inc.text, extra)) or len(extra) != len(set(extra))
+            or set(extra).intersection([*BASE, *EYE_STATIC, *EYE_MOTION, "head_connection"])):
+        raise ValueError("Invalid eye insert feature")
+    return [*EYE_STATIC, *extra] + (list(EYE_MOTION) if moving else [])
+
+
+def check_insert_instances(name, char, rows):
+    # No authorization can spill into a wider shot or another character.
+    a, b = char["insert_frames"]
+    windows = {s: [] for s in ("blocking", "shot", "delivery")}
+    for row in rows:
+        stage = row["stage"]
+        if (row.get("framing") != "eye-insert" or row.get("defer")
+                or row.get("reference") not in char["references"]):
+            raise ValueError(f"{name}: require a matched eye insert without deferrals")
+        if stage in ("asset", "rig") and row["shot"] == "isolated":
+            continue
+        span = row.get("frame_range")
+        if (stage not in windows or row["shot"] != char["insert_shot"]
+                or not isinstance(span, list) or len(span) != 2
+                or any(type(x) is not int for x in span)
+                or not a <= span[0] < span[1] <= b or not inc.text(row.get("window"))):
+            raise ValueError(f"{name}: outside the eye insert scope")
+        windows[stage].append(span)
+    for stage, spans in windows.items():
+        end = a
+        for first, last in sorted(spans):
+            if first != end:
+                raise ValueError(f"{name}: gap or overlap in {stage} eye insert")
+            end = last
+        if end != b:
+            raise ValueError(f"{name}: incomplete {stage} eye insert")
+
+
 def criteria(character, moving):
+    if character.get("framing") == "eye-insert":
+        return eye_axes(character, moving)
     kind = character["kind"]
     if kind not in KINDS:
         raise ValueError("Declare the species or design type")
@@ -202,6 +257,17 @@ def inventory(spec, required_parts=()):
             raise ValueError("Only reasoned blockout detail deferrals are permitted")
         if row["stage"] not in ("asset", "rig", "blocking", "shot", "image", "delivery"):
             raise ValueError("Unknown identity stage")
+    for name, char in cast.items():
+        if char.get("framing") == "eye-insert":
+            occurrences = [(key, item) for key, item in spec.get("visibility", {}).get("occurrences", {}).items()
+                           if item["character"] == name]
+            rows = [r for r in spec["instances"] if r["character"] == name]
+            if (len(occurrences) != 1 or occurrences[0][1]["shot"] != char["insert_shot"]
+                    or occurrences[0][1]["interval"] != char["insert_frames"]
+                    or any(r.get("visibility_id") != occurrences[0][0] for r in rows
+                           if r["stage"] in ("blocking", "shot", "delivery"))):
+                raise ValueError(f"{name}: require exactly one matching eye occurrence")
+            check_insert_instances(name, char, rows)
     if not seen:
         raise ValueError("Missing character instances")
 
@@ -225,8 +291,8 @@ ASSEMBLED = {"whole_likeness", "style", "accessories", "markings", "color"}
 
 def body_gaps(char):
     framing = char.get("framing")
-    if framing not in ("portrait", "full-body", "standalone-face"):
-        raise ValueError("Declare sheet framing as portrait, full-body or standalone-face")
+    if framing not in ("portrait", "full-body", "standalone-face", "eye-insert"):
+        raise ValueError("Declare sheet framing as portrait, full-body, standalone-face or eye-insert")
     bodies = char.get("body_references", {})
     if framing != "portrait":
         if bodies or any("body_reference" in r for r in char["references"].values()):
@@ -288,6 +354,18 @@ def validate_design(root, name, row, *, attachment_cache=None):
         if inc.fingerprint(path) != digest:
             raise ValueError(f"{name}: stale design source {source}")
 
+    if row.get("framing") == "eye-insert":
+        # The actual storyboard crop, including its side and bounds, is signed.
+        eye_axes(row, True)
+        for ref in row["references"].values():
+            if (not ref.get("panel_box") or ref.get("panel") != row["insert_shot"]
+                    or row["design_sources"].get(ref["path"]) != ref["sha256"]):
+                raise ValueError("Bind each eye panel to its source and shot")
+        for axis in [*EYE_STATIC, *EYE_MOTION]:
+            cal = row.get("calibration", {}).get(axis, {})
+            if (cal.get("method") != "visual" or not inc.text(cal.get("basis"))
+                    or (axis == "whole_likeness" and cal.get("route") != "human")):
+                raise ValueError(f"Require independent eye review for {axis}")
     gaps = body_gaps(row)
     cells, inspected, boxes = set(), {}, set()
     for ref in [*row["references"].values(), *row.get("body_references", {}).values()]:
@@ -605,7 +683,7 @@ def check(root, spec, evidence, stage, output=None, previous=None):
                 method = None
             applicable = bool(valid and inc.text(calibration.get("basis"))
                               and method in ("visual", "ratio", "contour", "rgb", "side"))
-            if moving and axis in ("gait", "flight", "body_motion", "temporal_identity"):
+            if moving and axis in ("gait", "flight", "body_motion", *EYE_MOTION):
                 applicable = applicable and inc.text(row.get("window")) and method == "visual"
             data = graph["requirements"][key] = dict(
                 applicable=True if applicable else None, subject=name, criterion=axis, scope="pose",

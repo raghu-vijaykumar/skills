@@ -19,6 +19,16 @@ Declare `framing` as `full-body` for complete views or `portrait` for cropped sh
 
 Use `standalone-face` only for an abstract humanoid motif whose entire design is a face. Require `role: abstract`, a written `design_basis`, pinned `design_sources` and individual explanations for body proportions and clothing omissions. The complete contour, facial anatomy, expressions and temporal identity still apply. Never use this for a cropped or obscured actor.
 
+### Anonymous eye insert
+
+Use `eye-insert` only when the storyboard defines an anonymous human eye as the entire subject of one shot. A recurring character or a temporary crop still needs the complete character reference. Keep the human decision specific to the visible design. No decision transfers to a face, body or another shot.
+
+At S01I bind `role: anonymous-insert`, `insert_shot`, half-open `insert_frames`, `design_basis` and hashed `design_sources`. Each reference must pin a source image with the shot ID as panel and an explicit pixel box. Give separate design reasons for absent face proportions, nose, jaw/chin, hair, body proportions, clothing and accessories. Unknown or obscured anatomy stays open. Require independent visual evidence for the entire visible likeness (human), eyes, brow, outline, color, markings, style, expression, inner corner, each lid, lashes, iris, pupil, skin detail and reflection. A landmark measurement can supplement these judgments.
+
+At S02A and rig review use `shot: isolated` with the same framing and matched view, expression and light. Require a single visibility occurrence in the original inventory. Cover its entire interval once per blocking, shot and delivery stage with disjoint ordered windows. Check gaze, both lids in motion, brow motion, reflection motion and temporal identity separately. A cut alignment measurement alone cannot pass acting. A change to the source, panel, shot or scope invalidates the decision. For each open or sub-4.5 result, repair only the affected control and retest its states and cut neighbors. Reject regressions and escalate exhausted retries.
+
+### Portrait and body pairing
+
 For a portrait, map each `references[panel].body_reference` to an entry in `body_references`. Give it a unique ID, `framing: full-body`, path, SHA-256, panel locator, pose, view and lighting. Match view and lighting exactly. A whole file cannot also be a distinct panel of itself. Use a separate pose-specific body ID on an instance when the pose changes. A missing or mismatched pose leaves its body and assembled judgments open.
 
 At I02 score silhouette, body proportions and applicable clothing once per distinct body panel under its own ID. Score the face independently per expression. For whole likeness, style, color, markings and accessories inspect both sources per expression. A shared static panel may serve multiple expressions in the same angle. At asset, rig, blocking, shot and delivery stages compare every actual state independently. A body-only revision still requires renewed sheet acceptance. Eligible unchanged facial measurements can then be reused if their evidence tokens still match. Partial reports list `body_gaps`. Never use an unapproved candidate as its own guide.

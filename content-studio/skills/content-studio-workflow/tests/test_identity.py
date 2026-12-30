@@ -327,6 +327,72 @@ class IdentityTests(unittest.TestCase):
         self.assertEqual(result["results"]["shot/accessories"]["status"], "verified")
         self.assertEqual(result["measurements"]["shot/face_proportions"]["tolerance"], .05)
 
+    def eye_insert(self):
+        char = self.spec["characters"]["x"]
+        char.update(framing="eye-insert", role="anonymous-insert", insert_shot="close", insert_frames=[0, 4],
+                    design_basis="Anonymous reflected eye", design_sources={"sheet": inc.fingerprint(self.root/"sheet")},
+                    omissions={axis: f"No {axis} in isolated eye design"
+                               for axis in ("face_proportions", "nose", "jaw_chin", "hair", "body_proportions",
+                                            "clothing", "accessories")})
+        char["references"]["side"].update(panel="close", panel_box=[0, 0, 60, 60])
+        char["calibration"] = {k: dict(method="visual", route="human", basis="Compare "+k)
+                               for k in identity.criteria(char, True)}
+        scan = dict(sources=char["design_sources"], method="Single eye",
+                    ranges={"eye": dict(possible=[[0,4]], outside=[], not_drawn=[])})
+        preflight.write_json(self.root/"scan", scan)
+        self.spec["visibility"] = dict(frames=4, path="scan", sha256=inc.fingerprint(self.root/"scan"),
+            occurrences={"eye": dict(interval=[0,4], character="x", shot="close")})
+        for row in self.spec["instances"]:
+            row.update(framing="eye-insert")
+            if row["stage"] in ("asset", "rig"):
+                row.update(shot="isolated")
+            else:
+                row.update(visibility_id="eye", frame_range=[0,4], window="frames [0,4)")
+        receipt = preflight.read_json(self.root/"approval")
+        receipt.update(sheet=identity.sheet(char), ratings=dict(side={
+            axis: dict(score=4.5, observation="Compare "+axis, defect=False, location="panel")
+            for axis in identity.criteria(char, False)}))
+        preflight.write_json(self.root/"approval", receipt)
+        char["approval"].update(sheet=receipt["sheet"], sha256=inc.fingerprint(self.root/"approval"))
+        return char
+
+    def test_eye_only_checks_every_visible_feature_and_motion(self):
+        char = self.eye_insert()
+        self.data = evidence(self.root, self.spec, "proof")
+        result = self.check()
+        self.assertTrue(result["ready"], result["issues"])
+        for axis in ("iris", "upper_lid", "lower_lid", "inner_corner", "lashes", "reflection"):
+            self.assertIn("asset/"+axis, result["results"])
+        for axis in ("gaze", "reflection_motion", "brow_motion", "lid_motion", "temporal_identity"):
+            self.assertIn("shot/"+axis, result["results"])
+            self.assertNotIn("asset/"+axis, result["results"])
+        row = self.data["instances"]["shot"]["ratings"]
+        row["reflection_motion"].update(score=4.49, defect=True, correction="Move the flame")
+        self.assertFalse(self.check()["ready"])
+        del row["reflection_motion"]
+        self.assertFalse(self.check()["ready"])
+        del char["approval"]
+        self.assertFalse(identity.references(self.spec, self.root)["x"]["approved"])
+
+    def test_eye_insert_cannot_cover_actor_or_different_shot(self):
+        char = self.eye_insert()
+        for change in (dict(role="hero"), dict(kind="deity"), dict(insert_frames=[0, True]),
+                       dict(omissions=dict(char["omissions"], brows="Hidden")), dict(design_sources={})):
+            with self.assertRaises(ValueError):
+                identity.criteria(dict(char, **change), False)
+        row = self.spec["instances"][-1]
+        for change in (dict(shot="wide"), dict(frame_range=[0,3]), dict(framing="full-body"),
+                       dict(frame_range=[0,5]), dict(reference="wrong")):
+            with self.assertRaises(ValueError):
+                identity.inventory(dict(self.spec, instances=[*self.spec["instances"][:-1], dict(row, **change)]))
+        scope = self.spec["visibility"]["occurrences"]
+        scope["second"] = dict(scope["eye"], shot="wide")
+        with self.assertRaisesRegex(ValueError, "one matching eye occurrence"):
+            identity.inventory(self.spec)
+        del scope["second"]
+        char["references"]["side"]["panel"] = "wide"
+        self.assertFalse(identity.references(self.spec, self.root)["x"]["design_verified"])
+
     def test_standalone_face_needs_explicit_source_and_retains_features(self):
         char = self.spec["characters"]["x"]
         char.update(kind="humanoid", framing="standalone-face", design_basis="Golden line motif",
