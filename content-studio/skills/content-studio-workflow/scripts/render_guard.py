@@ -7,7 +7,14 @@ import runpy
 
 
 def read(path):
-    return json.loads(path.read_text("utf-8-sig"))
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError(f"Duplicate render policy field: {key}")
+            result[key] = value
+        return result
+    return json.loads(path.read_text("utf-8-sig"), object_pairs_hook=unique)
 
 
 def windows(policy):
@@ -61,6 +68,57 @@ def affected(policy, graph, before, current):
                 needs_review=sorted(set(affected)-{k for group in selected.values() for k in group}))
 
 
+def pinned_file(root, relative, expected):
+    path = (root / relative).resolve()
+    if Path(relative).is_absolute() or not path.is_relative_to(root) or not path.is_file():
+        raise ValueError(f"Missing or nonlocal review input: {relative}")
+    with path.open("rb") as fp:
+        if hashlib.file_digest(fp, "sha256").hexdigest() != expected:
+            raise ValueError(f"Stale review input: {relative}")
+    return path
+
+
+def verify_hold(root, record):
+    """A reconciled hold can diagnose newer evidence but cannot widen legacy access."""
+    if record.get("decision") != "blocked" or not record.get("blockers"):
+        raise ValueError("Invalid render hold. Reconcile prerequisites before dispatch")
+    pins = record.get("review_inputs")
+    if not isinstance(pins, dict) or not pins:
+        raise ValueError("Render blocked: reconcile legacy hold evidence before reading excerpts")
+    for relative, digest in pins.items():
+        pinned_file(root, relative, digest)
+    # Keep the original policy independent from the current diagnostic report.
+    prior = record["original_hold"]
+    if prior not in pins:
+        raise ValueError("Pin the original hold")
+    original = read(root / prior)
+    if (original.get("plan_sha256") != record["plan_sha256"]
+            or original.get("frames") != record["frames"]
+            or original.get("decision") != "blocked"
+            or any(not any(x <= a and b <= y for x, y in windows(original))
+                   for a, b in windows(record))):
+        raise ValueError("Reconciliation cannot extend the original preview scope")
+
+
+def excerpt_source(root, plan, record, output, inputs):
+    """Bind a read-only excerpt to the exact retained proof, never a new encoder job."""
+    if output is not None:
+        raise ValueError("An excerpt cannot authorize an output")
+    proof = plan.get("authored_review", {}).get("proof", {})
+    ledger = proof.get("ledger")
+    render = proof.get("render")
+    if not ledger or not render or ledger not in record["review_inputs"]:
+        raise ValueError("Pin the approved proof ledger before reading excerpts")
+    data = read(root / ledger)
+    digest = record.get("proof_sha256")
+    if not digest or data.get("stage") != "proof" or data.get("render_sha256") != digest:
+        raise ValueError("Retained proof does not match the proof ledger")
+    source = pinned_file(root, render, digest)
+    if len(inputs) != 1 or (root / inputs[0]).resolve() != source:
+        raise ValueError("An excerpt requires the retained proof as its only input")
+    return source
+
+
 def dispatch(root, job, start=None, stop=None, frames=None, output=None, inputs=()):
     root = Path(root).resolve()
     pf = root / ".content-studio/preflight"
@@ -77,11 +135,27 @@ def dispatch(root, job, start=None, stop=None, frames=None, output=None, inputs=
         record = read(hold)
         if record["plan_sha256"] != digest:
             raise ValueError("Stale render hold. Reconcile the outstanding blockers with the new plan")
-        else:
-            if job != "excerpt":
-                raise ValueError("Render blocked: " + " | ".join(record["blockers"]))
-            # A legacy hold permits only reading an existing proof, never new generation.
-            policy = record
+        if job != "excerpt":
+            # Never dispatch, including when the diagnostic snapshot itself is stale.
+            if "review_inputs" in record:
+                try:
+                    verify_hold(root, record)
+                except (ValueError, OSError, KeyError, TypeError) as exc:
+                    raise ValueError(f"Render blocked: refresh the hold evidence. {exc}") from exc
+            raise ValueError("Render blocked: " + " | ".join(record["blockers"]))
+        verify_hold(root, record)
+        policy = record
+    elif job == "excerpt":
+        # For a current plan the completed proof review already pins both files.
+        proof = plan.get("authored_review", {}).get("proof", {})
+        step = proof.get("step")
+        receipt = next((item for item in checklist.get("items", []) if item.get("id") == step), {})
+        stamps = receipt.get("reviewed", {}).get(step)
+        if (receipt.get("status") != "done" or not isinstance(stamps, list) or len(stamps) != 2
+                or not proof.get("ledger")):
+            raise ValueError("Require a retained proof hold or a reviewed proof")
+        pinned_file(root, proof["ledger"], stamps[1])
+        record = dict(review_inputs={proof["ledger"]: stamps[1]}, proof_sha256=stamps[0])
     if job == "preview":
         # A held proof can still be read, but new pixels require a current plan.
         if approval.get("gate_version") != 1 or checklist.get("gate_version") != 1:
@@ -93,7 +167,9 @@ def dispatch(root, job, start=None, stop=None, frames=None, output=None, inputs=
                 or frames != policy.get("frames") or not 0 <= start < stop <= frames
                 or not any(a <= start and stop <= b for a, b in windows(policy))):
             raise ValueError("Outside approved diagnostic windows")
-        return "excerpt" if job == "excerpt" else "preview"
+        if job == "excerpt":
+            excerpt_source(root, plan, record, output, inputs)
+        return job
     if job not in ("proof", "master", "worker"):
         raise ValueError("Unknown render route")
     api = runpy.run_path(str(Path(__file__).with_name("preflight.py")))

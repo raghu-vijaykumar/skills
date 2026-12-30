@@ -139,6 +139,49 @@ class Authored(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.call("verify", "--phase", "before-render")
 
+    def test_held_excerpts_bind_source_and_cannot_expand_or_write(self):
+        from render_guard import dispatch
+        def pin(name):
+            return hashlib.sha256((self.root/name).read_bytes()).hexdigest()
+        def save(name, data):
+            preflight.write_json(self.root/name, data)
+        digest = hashlib.sha256(self.plan_file.read_bytes()).hexdigest()
+        for name in ("approval", "checklist"):
+            preflight.write_json(self.plan_file.with_name(name+".json"),
+                                 dict(plan_sha256=digest, review_note="fixture"))
+        hold = self.plan_file.with_name("render-hold.json")
+        window = dict(start=1, stop=2, target="face", reason="Check gaze")
+        base = dict(plan_sha256=digest, frames=10, decision="blocked", blockers=["original"], previews=[window])
+        save("prior.json", base)
+        save("cast.json", {"version": 2})
+        current = dict(base, blockers=["pending identity"], original_hold="prior.json",
+                       review_inputs={p:pin(p) for p in ("prior.json", "proof.json", "cast.json")},
+                       proof_sha256=pin("proof.mp4"))
+        def run(inputs=("proof.mp4",), **kw):
+            return dispatch(self.root, "excerpt", 1, 2, 10, inputs=inputs, **kw)
+        preflight.write_json(hold, current)
+        self.assertEqual(run(), "excerpt")
+        for job in ("master", "proof", "worker", "preview"):
+            with self.assertRaisesRegex(ValueError, "pending identity"):
+                dispatch(self.root, job, 1, 2, 10)
+        for args in (dict(inputs=()), dict(inputs=["master.mp4"]), dict(output="proof.mp4"),
+                     dict(inputs=["proof.mp4","master.mp4"])):
+            with self.assertRaises(ValueError):
+                run(**args)
+        preflight.write_json(hold, dict(current, previews=[dict(window, stop=3)]))
+        with self.assertRaisesRegex(ValueError, "extend"):
+            run()
+        preflight.write_json(hold, current)
+        for name in ("proof.mp4", "proof.json", "cast.json", "prior.json"):
+            original = (self.root/name).read_bytes()
+            (self.root/name).write_bytes(b"stale")
+            with self.assertRaisesRegex(ValueError, "Stale review input"):
+                run()
+            (self.root/name).write_bytes(original)
+        hold.write_text('{"frames": 10, "frames": 12}')
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            run()
+
     def test_early_identity_and_render_dispatch(self):
         from render_guard import dispatch, windows
         from test_identity import fixture

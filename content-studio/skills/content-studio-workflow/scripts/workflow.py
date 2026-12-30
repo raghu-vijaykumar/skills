@@ -112,6 +112,9 @@ def main():
                 mapping = live.get("phase_steps", {})
                 job = {mapping.get("S04", "S04"): "proof", mapping.get("S09", "S09"): "master"}.get(key)
             job = job or planned_steps[key].get("render_job")
+            # Extracting existing evidence is never a render command.
+            if job == "excerpt":
+                raise ValueError("A read-only excerpt cannot authorize workflow commands")
         inputs = [(root/f).resolve() for f in step.get("inputs", [])]
         outputs = [(root/f).resolve() for f in step.get("outputs", [])]
         if any(not path.is_relative_to(root) for path in inputs + outputs):
