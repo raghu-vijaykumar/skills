@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 
 FLOOR = 4.5
@@ -178,6 +179,27 @@ def evaluate(root, spec, submitted, previous=None):
                 ready=bool(scores) and not counts["open"] and not counts["failing"])
 
 
+def measurement_changes(before, after):
+    """Keep sub-grade losses visible, including ones hidden by a perfect score."""
+    changes = {}
+    for key, old in before.items():
+        new = after.get(key)
+        try:
+            # Never compare different measuring sticks or silently drop an anchor.
+            if (not new or any(old[field] != new[field] for field in
+                               ("reference", "method", "tolerance"))
+                    or old["metrics"][0] != new["metrics"][0]):
+                raise ValueError("Missing measurement or changed calibration")
+            a, b = old["metrics"][2], new["metrics"][2]
+            if not all(type(x) in (float, int) and math.isfinite(x) and x >= 0 for x in (a, b)):
+                raise ValueError("Invalid error magnitude")
+            state = "unchanged" if a == b else "regressed" if b > a else "improved"
+            changes[key] = dict(state=state, before=a, after=b, change=b-a)
+        except (ValueError, KeyError, IndexError, TypeError, OverflowError):
+            changes[key] = dict(state="unresolved")
+    return changes
+
+
 def compare(before, after, target):
     """Return a reversible decision. Never replace the baseline or transfer approval."""
     prior, current = before["results"], after["results"]
@@ -188,9 +210,14 @@ def compare(before, after, target):
     fixed = (target in current and current[target]["token"] != prior[target]["token"]
              and current[target]["status"] == "verified"
              and current[target]["observation"]["score"] > prior[target]["observation"]["score"])
-    same = (set(prior) == set(current) and before["exclusions"] == after["exclusions"])
-    return dict(action="review_candidate" if same and fixed and after["ready"] and not worse
-                else "retain_baseline", regressions=worse, target=target)
+    changes = measurement_changes(before.get("measurements", {}), after.get("measurements", {}))
+    worse = sorted(set(worse).union(k for k, row in changes.items() if row["state"] == "regressed"))
+    unresolved = sorted(k for k, row in changes.items() if row["state"] == "unresolved")
+    same = (set(prior) == set(current) and before["exclusions"] == after["exclusions"]
+            and all(before[k] == after[k] for k in ("implementation", "evaluator", "rubric")))
+    retain = not same or not fixed or not after["ready"] or worse or unresolved
+    return dict(action="retain_baseline" if retain else "review_candidate", regressions=worse,
+                measurements=changes, unresolved=unresolved, comparable=same, target=target)
 
 
 def main():

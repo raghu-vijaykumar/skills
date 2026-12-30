@@ -11,6 +11,8 @@ When approved sheets do not exist, run a separate `preflight.py --folder D init 
 
 Direct identity checks replay the same per-panel decision and verify each sheet image once per character revision. Every required angle must include every required expression in both the sheet and isolated comparison. A file hash by itself establishes only which bytes were supplied. The workflow trusts the recorded reviewer identity and does not authenticate the person externally.
 
+For repairs, inspect the `measurements` in the comparison journal. Compare absolute errors on the same anchors, method and tolerance, including inside a single grade band. Any increase retains the baseline. Missing or incompatible prior measurements require fresh evidence. A changed rubric, evaluator or implementation requires re-evaluating both sides. A lower error cannot compensate for a weaker independent criterion or authorize a candidate. Only use calibrated measurements for production. A hand-marked study can flag a possible regression for review without awarding credit.
+
 For unchanged deterministic checks, carry forward the measured anchors and recompute the score against the current reference and tolerance. A replacement observation invalidates the cached judgment even when the replacement is empty. Delivery always requires fresh observations on the exact output.
 
 ### Resuming design review

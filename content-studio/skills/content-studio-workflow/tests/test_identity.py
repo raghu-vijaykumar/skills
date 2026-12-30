@@ -60,6 +60,36 @@ def evidence(root, spec, stage):
 
 
 class IdentityTests(unittest.TestCase):
+    def test_identity_repair_retains_a_same_grade_regression(self):
+        # Two real, separately evaluated assets. The intended visual fix must
+        # not hide a worse normalized landmark ratio in the same grade band.
+        def run(name, width, eye):
+            path = self.root / "asset"
+            path.write_text(name)
+            data = evidence(self.root, self.spec, "asset")
+            ratings = data["instances"]["asset"]["ratings"]
+            ratings["eyes"].update(score=eye, defect=eye < 4.5)
+            ratings["face_proportions"]["sample"][1][0] = width
+            return identity.check(self.root, self.spec, data, "asset", inc.fingerprint(path))
+        target = "asset/eyes"
+        axis = "asset/face_proportions"
+        base = run("baseline", 5.3, 4)
+        revised = run("candidate", 5.4, 5)
+        self.assertTrue(revised["ready"])
+        for report in (base, revised):
+            self.assertEqual(report["results"][axis]["observation"]["score"], 4.5)
+        result = inc.compare(base, revised, target)
+        self.assertEqual(result["action"], "retain_baseline")
+        self.assertEqual(result["regressions"], [axis])
+        self.assertAlmostEqual(result["measurements"][axis]["change"], .01)
+        improved = run("restored", 5.2, 5)
+        self.assertEqual(inc.compare(base, improved, target)["action"], "review_candidate")
+        for change in (dict(tolerance=.25), dict(reference=[]), dict(metrics=[.5,.5,float("nan")])):
+            altered = dict(improved, measurements={axis:dict(improved["measurements"][axis], **change)})
+            self.assertEqual(inc.compare(base, altered, target)["unresolved"], [axis])
+        self.assertEqual(inc.compare(base, dict(improved, measurements={}), target)["action"], "retain_baseline")
+        self.assertEqual(inc.compare(base, dict(improved, evaluator="other"), target)["action"], "retain_baseline")
+
     def test_design_failure_holds_sibling_views_only(self):
         instances = {key: dict(stage=stage, character=actor) for key, stage, actor in (
             ("front","asset","a"), ("side","asset","a"), ("neighbor","asset","b"),
