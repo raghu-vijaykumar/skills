@@ -10,7 +10,9 @@ import incremental as inc
 BASE = "whole_likeness face_proportions eyes brows nose jaw_chin hair silhouette body_proportions color markings clothing accessories style expression".split()
 ANIMAL = "whole_likeness face_proportions eyes muzzle jaw_chin fur ears silhouette body_proportions color coat_pattern markings accessories style expression tail gait".split()
 OPTIONAL = {"clothing", "accessories", "hair", "brows", "markings", "fur", "horns", "tail", "coat_pattern", "ears"}
-KINDS = {"human", "humanoid", "deity", "animal", "cattle", "creature"}
+BIRD = ("whole_likeness face_proportions eyes beak plumage left_wing right_wing tail silhouette "
+        "body_proportions color markings accessories style expression gait flight").split()
+KINDS = {"bird", "human", "humanoid", "deity", "animal", "cattle", "creature"}
 
 
 def criteria(character, moving):
@@ -18,6 +20,10 @@ def criteria(character, moving):
     if kind not in KINDS:
         raise ValueError("Declare the species or design type")
     names = list(ANIMAL if kind in ("animal", "cattle", "creature") else BASE)
+    if kind == "bird":
+        names = list(BIRD)
+        if not moving:
+            names.remove("flight")
     if kind == "cattle":
         names.extend(("horns", "snout"))
     if moving:
@@ -26,7 +32,16 @@ def criteria(character, moving):
         names.remove("gait")
     names.extend(character.get("features", []))
     omissions = character.get("omissions", {})
-    if (len(names) != len(set(names)) or not set(omissions) <= OPTIONAL.intersection(names)
+    # A deliberately simplified flight silhouette still needs independent
+    # wing, outline and motion checks. Poor visibility alone is not an exclusion.
+    allowed = OPTIONAL.intersection(names)
+    if kind == "bird":
+        # Validate motion-only reasons without adding motion to a still.
+        allowed.update({"plumage", "gait", "flight"})
+        if character.get("silhouette_only") is True and inc.text(character.get("design_basis")):
+            allowed.update({"face_proportions", "eyes", "beak", "expression"})
+    if (len(names) != len(set(names)) or not set(omissions) <= allowed
+            or (kind == "bird" and {"gait", "flight"} <= set(omissions))
             or not all(map(inc.text, omissions.values()))):
         raise ValueError("Only reasoned species or design exclusions are permitted")
     return [name for name in names if name not in omissions]
@@ -249,7 +264,7 @@ def check(root, spec, evidence, stage, output=None, previous=None):
                 method = None
             applicable = bool(valid and inc.text(calibration.get("basis"))
                               and method in ("visual", "ratio", "contour", "rgb"))
-            if moving and axis in ("gait", "temporal_identity"):
+            if moving and axis in ("gait", "flight", "temporal_identity"):
                 applicable = applicable and inc.text(row.get("window")) and method == "visual"
             data = graph["requirements"][key] = dict(
                 applicable=True if applicable else None, subject=name, criterion=axis, scope="pose",

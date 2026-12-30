@@ -87,6 +87,26 @@ class IdentityTests(unittest.TestCase):
         del self.data["instances"]["shot"]["ratings"]["coat_pattern"]
         self.assertFalse(self.check()["ready"])
 
+    def test_bird_keeps_individual_wings_and_motion(self):
+        spec = fixture(self.root, "bird")
+        result = identity.check(self.root, spec, evidence(self.root, spec, "proof"), "proof",
+                                inc.fingerprint(self.root / "proof.mp4"))
+        self.assertTrue(result["ready"])
+        for axis in ("beak", "left_wing", "right_wing", "plumage", "flight"):
+            self.assertIn("shot/" + axis, result["results"])
+        for key in ("asset/flight", "shot/muzzle", "shot/fur"):
+            self.assertNotIn(key, result["results"])
+        char = spec["characters"]["x"]
+        char.update(omissions={"eyes": "No eye drawn", "gait": "Airborne only"})
+        with self.assertRaises(ValueError):
+            identity.criteria(char, True)
+        char.update(silhouette_only=True, design_basis="Solid two-wing ink profile")
+        self.assertNotIn("eyes", identity.criteria(char, False))
+        self.assertIn("flight", identity.criteria(char, True))
+        for key in ("flight", "right_wing"):
+            with self.assertRaises(ValueError):
+                identity.criteria(dict(char, omissions=dict(char["omissions"], **{key: "missing"})), True)
+
     def test_swap_and_missing_sheet(self):
         self.data["instances"]["shot"]["character"] = "other"
         self.assertFalse(self.check()["ready"])
