@@ -30,11 +30,27 @@ Present the result as style ID, name, use, formats, and whether it is enabled in
 
 For every authored film or Short, show one stable PDF before recording. Pair a readable, low-resolution image with the exact narration, speaker changes, unspoken action or sound cues and estimated time on each page. Show the intended style, setting, pose, important details and what changes. Split a dense scene into beats. Mark silence explicitly. Keep the complete listening review and full cut review.
 
-1. Reuse cleared references. For new images request the provider’s lowest available draft quality and small size. Generate only changed beats. When a provider lacks a quality setting, disclose that limitation and use a rough study or existing reference. Keep originals intact. The PDF uses JPEG previews (quality 48, longest side at most 768 px). Preview compression does not reduce prior generation costs.
+1. Reuse cleared references. For new storyboard art, default to [multi-panel storyboard sheets](#multi-panel-storyboard-sheets). Use the lowest draft quality and smallest size that keeps each panel readable. If the provider lacks a quality setting, disclose that and request rough sketches. Keep originals intact. Compressing PDF previews does not reduce prior generation costs.
 2. Keep `storyboard.json` in the draft with a `topic`, optional `timing_note` and ordered `scenes`. Each scene takes a unique string `id`, `title`, positive `duration_seconds`, local `image` relative to the JSON, optional `source`, and `narration` as text or ordered rows like `[{"speaker":"Shakti","text":"Did you feel it?"},{"cue":"A drop lands."}]`. For deliberately silent scenes supply `silent_reason` instead. Make this the review text source. Include style or staging changes in the image or cues.
 3. With Pillow and PyMuPDF 1.24+ available, run `python scripts/storyboard.py <draft>/storyboard.json`. Use `--output <existing.pdf>` for established filenames. New authored plans can run `python <workflow>/scripts/preflight.py --folder <draft> storyboard` to use the configured paths. Explicit HTML output is a layout diagnostic only.
 4. Run the [narration review](../../review/critique/references/narration-scoring.md), inspect every rendered PDF page, and share the same PDF link. After **every** story, visual, timing or narration edit, update the JSON and affected references, rerun the command, inspect and resubmit the same PDF. Replace estimated timings with measured voice cues after listening approval. Preserve prior review evidence privately.
 5. Record the creator’s explicit decision only after review. For a new authored plan use `preflight.py --folder <draft> set --id S02 --status done --evidence storyboard.pdf --reason "<creator decision>"` with the configured relative path. The adjacent `.review.json` binds the PDF to the JSON and image bytes. Changed inputs block later checklist completion until renewed review. The command does not judge artistic quality or grant approval.
+
+### Multi-panel storyboard sheets
+
+Generate **one image containing several successive frames** per group of related scenes. Use this default for new film and Short previews, including storyboard-only requests. Keep the visual style specific to the story.
+
+1. Plan each row before generating. Use three columns for the starting view, the decisive change and the result. Read left to right, then top to bottom. Put up to four adjacent scenes on a sheet, one scene per row. Use fewer rows for a short sequence. Keep the last panel of each row and the first of the next readable as a cut.
+2. Supply the current character, environment and style references with one prompt per sheet. Match the intended frame aspect ratio in every panel. For twelve 16:9 frames in a 3-column, 4-row grid, request a 4:3 canvas. Reduce the grid for fine details or portrait compositions. Split an intricate action across rows. Keep separate approved hero references or an individual insert where needed.
+3. Inspect the whole sheet and each panel at PDF size. Check panel count, order, boundaries, character identity, screen direction, contact, light and the change that each shot shows. A repeated pose with a different crop cannot explain a moving joint. If the sheet drifts, retry just the affected row or panel in a smaller grid. Retain the other accepted cells.
+4. Keep the sheet, prompt, references and shot mapping in the draft. Set the same relative `image` on each scene that shares the sheet. Give each shot a `cell` using the **actual** column count, row count and one-based panel number. On a 3 × 4 sheet, scene one uses cells 1–3, scene two 4–6, scene three 7–9 and scene four 10–12. Use an individual shot's `image` and updated cell coordinates for a replacement. Omit `cell` for a standalone image.
+5. Show each selected panel beside its own [timed action, dialogue and sound](#show-the-change-between-frames) in the same PDF. Reuse the artwork for text-only edits. When the picture changes, generate only the affected beats and recheck both adjoining cuts. The image provider creates the sheet. The PDF tool reads the existing file and selects the cells.
+
+Use this prompt with concrete shot descriptions in place of the brackets. Repeat the row instruction once per planned scene.
+
+> Draw one rough, low-detail storyboard sheet with exactly three equal columns and [row count] rows, edge to edge. Each panel is an independent [aspect ratio] frame. Use [story style and references]. Keep [character features, costume, props and lighting] consistent. Leave out text, numbering, margins and gutters.
+>
+> Row [number] — Left shows [starting position and framing]. Centre shows [specific action or camera change]. Right shows [visible result and connection to the next scene].
 
 ### Show the change between frames
 
@@ -45,12 +61,14 @@ In each scene, add a `transition` describing the handoff and one to four `shots`
 ```json
 {
   "id": "lake", "title": "The last sound", "duration_seconds": 9,
-  "image": "images/listening.jpg",
-  "narration": [{"speaker":"Guide","text":"Listen."}],
+  "image": "images/valley-sheet.jpg",
+  "narration": [{"speaker":"Guide","text":"Listen."},{"speaker":"Visitor","text":"The bell across the lake."}],
   "shots": [
-    {"at":0,"line":1,"action":"She turns toward the lake.",
+    {"at":0,"line":1,"cell":[3,4,4],"action":"She turns toward the lake.",
      "sound":[{"at":1.5,"end":7,"detail":"A distant bell rings before the cut."}]},
-    {"at":4,"line":2,"image":"images/shrine.jpg","action":"Reveal the bell across the water.",
+    {"at":3,"line":2,"cell":[3,4,5],"action":"Reveal the bell across the water.",
+     "sound":[{"at":3,"end":6,"detail":"Carry the same ringing under the reply."}]},
+    {"at":6,"line":3,"cell":[3,4,6],"action":"Tilt down to the reflection.",
      "sound":[{"at":7,"end":9,"detail":"Hold in quiet."}]}
   ],
   "transition":"Follow the bell's reflection into the next scene."

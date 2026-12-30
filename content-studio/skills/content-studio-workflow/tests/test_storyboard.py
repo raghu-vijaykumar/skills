@@ -90,6 +90,38 @@ class Storyboard(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Stale"):
             preflight.check_storyboard(self.root, self.plan, self.checklist)
 
+    def test_shared_sheet_keeps_scene_and_panel_order(self):
+        import pymupdf
+        from PIL import Image
+
+        # Distinct fixture colours catch a repeated first row or swapped grid axes.
+        sheet = Image.new("RGB", (480, 360))
+        scenes = []
+        for row in range(4):
+            shots = []
+            for col in range(3):
+                n = row * 3 + col + 1
+                sheet.paste((50 * row, 80 * col, 128),
+                            (160 * col, 90 * row, 160 * (col + 1), 90 * (row + 1)))
+                shots.append(dict(at=col, line=col + 1, cell=[3, 4, n], action=f"View {n}",
+                                  sound=[dict(at=col, end=col + 1, detail="Wind")]))
+            scenes.append(dict(self.scene, id=f"scene-{row}", duration_seconds=3, shots=shots,
+                               transition="Follow the water."))
+        sheet.save(self.root / "lake.png")
+        preflight.write_json(self.source, {"scenes": scenes})
+        preflight.main(["--folder", str(self.root), "storyboard"])
+        with pymupdf.open(self.pdf) as doc:
+            self.assertEqual(len(doc), 4)
+            for row, page in enumerate(doc):
+                pixels = page.get_pixmap()
+                self.assertEqual(len(page.get_image_info()), 3)
+                for col in range(3):
+                    # Sample beside the matching shot label in the rendered PDF.
+                    label = page.search_for(f"{row + 1:02}{chr(65 + col)}")[0]
+                    red, green, _ = pixels.pixel(150, int(label.y0 + 70))
+                    self.assertAlmostEqual(red, row * 50, delta=8)
+                    self.assertAlmostEqual(green, col * 80, delta=8)
+
     def test_timed_shots_and_sound(self):
         import pymupdf
         from PIL import Image

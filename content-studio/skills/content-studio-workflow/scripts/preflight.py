@@ -469,7 +469,10 @@ def default_steps(kind: str, stage: str | None = None) -> list[dict]:
     # Keep this in new authored plans only. Approved checklists and manual edits keep their own order.
     return [
         {"id": "S01", "title": "Review sources and rights", "route": "Inspect source, channel rules, existing work and approvals", "estimated_time": "Estimate after intake", "output": "source and rights notes", "acceptance": "Source and usage constraints recorded", "required": True},
-        {"id": "S02", "title": "Approve illustrated storyboard", "route": "Review exact narration with draft images and timing, rebuild the same PDF after any revision", "estimated_time": "Estimate after outline", "output": "storyboard.pdf", "acceptance": "Creator reviewed the current paired PDF and narration findings", "required": True},
+        {"id": "S02", "title": "Approve illustrated storyboard",
+         "route": "Generate draft storyboard sheets by default, three panels per scene and up to four related scenes per image. Review each timed panel with dialogue and sound cues in the same PDF after every revision.",
+         "estimated_time": "Estimate after outline", "output": "storyboard.pdf",
+         "acceptance": "Creator reviewed the current paired PDF, scene transitions and narration findings", "required": True},
         {"id": "S03", "title": "Build the complete first cut",
          "route": "Author all scenes on the approved audio clock. Check representative heroes and technical blockers. Log polish for later.",
          "estimated_time": "Estimate from scene and cue counts", "output": "editable full timeline and object inventory",
