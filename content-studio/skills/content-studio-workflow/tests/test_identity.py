@@ -150,6 +150,51 @@ class IdentityTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Missing visible"):
             self.check()
 
+    def test_signed_feature_cannot_switch_sides_or_replace_likeness(self):
+        char = self.spec["characters"]["x"]
+        axis = "stud_side"
+        char["features"] = [axis]
+        points = [[20, 10], [20, 60], [8, 50]]
+        char["references"]["side"]["landmarks"][axis] = points
+        calibration = dict(method="side", tolerance=.5, basis="Screen left of bridge to tip",
+                           sides={"side": -1}, uncertainty=2)
+        char["calibration"][axis] = calibration
+        def sign():
+            file = self.root / "approval"
+            receipt = inc.parse(file.read_bytes())
+            receipt["ratings"]["side"][axis] = dict(score=5, observation="Stud on near side",
+                                                    defect=False, location="nose")
+            receipt["sheet"] = identity.sheet(char)
+            preflight.write_json(file, receipt)
+            char["approval"].update(sheet=identity.sheet(char), sha256=inc.fingerprint(file))
+        sign()
+        self.data = evidence(self.root, self.spec, "proof")
+        for item in self.data["instances"].values():
+            item["ratings"][axis]["sample"] = points
+        self.assertTrue(self.check()["ready"])
+        rating = self.data["instances"]["shot"]["ratings"][axis]
+        rating["sample"] = [[20, 10], [20, 60], [32, 50]]
+        result = self.check()
+        self.assertEqual(result["results"]["shot/stud_side"]["status"], "failing")
+        self.assertEqual(result["measurements"]["shot/stud_side"]["metrics"], (-1, 1, 1))
+        self.assertEqual(result["results"]["shot/nose"]["status"], "verified")
+        rating["sample"] = [[20, 10], [20, 60], [19, 50]]
+        self.assertEqual(self.check()["results"]["shot/stud_side"]["status"], "open")
+        calibration["sides"]["side"] = 1
+        sign()
+        self.assertIn("wrong reference side", self.check()["identities"]["x"]["reason"])
+        calibration["sides"]["side"] = -1
+        char["calibration"]["nose"] = calibration
+        sign()
+        self.assertIn("separate calibrated", self.check()["identities"]["x"]["reason"])
+
+    def test_uncertain_and_malformed_side_anchors(self):
+        for points in ([[10, 30], [10, 10], [20, 15]], [[0, 1], [2, 10], [1, 6]],
+                       [[1, 1], [1, 10], [True, 7]], [[1, 1], [1, 10], [float("nan"), 7]]):
+            with self.assertRaises(ValueError):
+                identity.side(points, 1)
+        self.assertEqual(identity.side([[10, 1], [30, 41], [8, 35]], 2), -1)
+
     def test_swap_and_missing_sheet(self):
         self.data["instances"]["shot"]["character"] = "other"
         self.assertFalse(self.check()["ready"])

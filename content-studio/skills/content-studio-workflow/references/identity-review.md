@@ -13,6 +13,12 @@ Direct identity checks replay the same per-panel decision and verify each sheet 
 
 For unchanged deterministic checks, carry forward the measured anchors and recompute the score against the current reference and tolerance. A replacement observation invalidates the cached judgment even when the replacement is empty. Delivery always requires fresh observations on the exact output.
 
+## Asymmetric features
+
+For each visible unilateral feature, add a named entry such as `stud_side` to the character's `features` list. Its own calibration uses method `side`, a basis, positive per-coordinate uncertainty in the chosen units, tolerance 0.5 and a `sides` map keyed by reference ID. Record expected screen left as -1 and screen right as 1. Declare the intended orientation separately for each matched view, including any designed reflection. A missing or occluded mark stays open.
+
+Supply three annotated points in both reference landmarks and candidate sample, in the same units. Use two points on the projected centerline ordered top to bottom, then the feature center. Images use a top-left origin. The validator evaluates all 64 coordinate uncertainty corners. Reversed axes or signs that can change remain unresolved. A definite side match has zero binary error and scores 5. A swap has error 1 and scores 3. This measures side only. Continue reviewing placement, anatomy and likeness independently. The evaluator does not discover marks or annotate landmarks by itself.
+
 ## Camera exclusions
 
 For a pruned cast, attach `cast.visibility` before blocking. Pin the draft-local scan with `path`, `sha256`, the film frame count in `frames` and a map of original `occurrences`. Each occurrence records its character, shot and half-open source interval. Plan each independently of the scan. The scan must declare its method, nonempty source path to SHA-256 map, reasons for exclusions and a ranges map covering exactly those occurrence IDs. Each entry partitions its interval into lists named `possible`, `outside` and `not_drawn`. Verify the camera model and pin camera, animation, scanner and timeline inputs. The runtime validates the recorded evidence and coverage. It cannot establish the correctness of arbitrary projection methods or discover unlisted characters.

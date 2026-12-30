@@ -53,6 +53,36 @@ def sheet(character):
     return inc.digest({k: v for k, v in character.items() if k != "approval"})
 
 
+def side(points, uncertainty):
+    """Return the screen side of a feature relative to an ordered top-to-bottom axis."""
+    if (type(uncertainty) not in (int, float) or not math.isfinite(uncertainty) or uncertainty <= 0
+            or len(points) != 3 or any(len(p) != 2 for p in points)
+            or any(type(x) not in (float, int) or not math.isfinite(x) for p in points for x in p)):
+        raise ValueError("Require three finite points and positive coordinate uncertainty")
+    # Signed area is affine in each coordinate independently. Its extrema
+    # over the entire uncertainty box occur at one of these 64 corners.
+    from itertools import product
+    coords = [x for p in points for x in p]
+    if points[1][1] - points[0][1] <= 2 * uncertainty:
+        raise ValueError("Ambiguous or reversed centerline")
+    bounds = []
+    for signs in product((-1, 1), repeat=6):
+        x, y, u, v, a, b = [n + sign * uncertainty for n, sign in zip(coords, signs)]
+        bounds.append((a - x) * (v - y) - (b - y) * (u - x))
+    if not all(map(math.isfinite, bounds)) or min(bounds) <= 0 <= max(bounds):
+        raise ValueError("Feature side uncertain at this resolution")
+    return 1 if min(bounds) > 0 else -1
+
+
+def calibrated_measure(calibration, reference, sample):
+    """A side match checks orientation only. Position and likeness remain independent."""
+    if calibration["method"] != "side":
+        return measure(calibration["method"], reference, sample)
+    a = side(reference, calibration["uncertainty"])
+    b = side(sample, calibration["uncertainty"])
+    return a, b, int(a != b)
+
+
 def measure(method, ref, sample):
     """Comparable annotated points use [distance, normalizer] landmark pairs."""
     if method == "ratio":
@@ -153,8 +183,19 @@ def validate_sheet(root, name, row):
     for axis in criteria(row, False):
         calibration = row.get("calibration", {}).get(axis, {})
         if not inc.text(calibration.get("basis")) or calibration.get("method") not in (
-                "ratio", "contour", "rgb", "visual"):
+                "ratio", "contour", "rgb", "visual", "side"):
             raise ValueError(f"{name}: missing calibration for {axis}")
+        if calibration["method"] == "side":
+            # Lock the intended side for each named view before any asset can
+            # inherit a design. Never replace a whole anatomy axis with this test.
+            if (axis not in row.get("features", []) or calibration.get("tolerance") != 0.5
+                    or set(calibration.get("sides", {})) != set(row["references"])):
+                raise ValueError(f"{name}/{axis}: require a separate calibrated side feature")
+            for key, ref in row["references"].items():
+                expected_side = calibration["sides"][key]
+                if (type(expected_side) is not int or expected_side not in (-1, 1)
+                        or side(ref["landmarks"][axis], calibration["uncertainty"]) != expected_side):
+                    raise ValueError(f"{name}/{key}/{axis}: wrong reference side")
         if calibration["method"] != "visual":
             # Reject invalid calibration even before a first asset exists.
             grade(0, calibration.get("tolerance"))
@@ -338,7 +379,7 @@ def check(root, spec, evidence, stage, output=None, previous=None):
             if axis in ("whole_likeness", "style", "expression", "temporal_identity") and method != "visual":
                 method = None
             applicable = bool(valid and inc.text(calibration.get("basis"))
-                              and method in ("visual", "ratio", "contour", "rgb"))
+                              and method in ("visual", "ratio", "contour", "rgb", "side"))
             if moving and axis in ("gait", "flight", "temporal_identity"):
                 applicable = applicable and inc.text(row.get("window")) and method == "visual"
             data = graph["requirements"][key] = dict(
@@ -361,7 +402,7 @@ def check(root, spec, evidence, stage, output=None, previous=None):
                     observations[key] = observed
             elif observed:
                 try:
-                    metrics = measure(method, ref["landmarks"][axis], observed["sample"])
+                    metrics = calibrated_measure(calibration, ref["landmarks"][axis], observed["sample"])
                     score = grade(metrics[2], calibration["tolerance"])
                     raw[key] = dict(method=method, metrics=metrics, tolerance=calibration["tolerance"],
                                     sample=observed["sample"], reference=ref["landmarks"][axis])
@@ -408,7 +449,7 @@ def check(root, spec, evidence, stage, output=None, previous=None):
         try:
             ref = char["references"][by_id[ident]["reference"]]["landmarks"][axis]
             method = calibration["method"]
-            metrics = measure(method, ref, observed["sample"])
+            metrics = calibrated_measure(calibration, ref, observed["sample"])
             if (measurement.get("sample") != observed["sample"]
                     or observed.get("score") != grade(metrics[2], calibration["tolerance"])):
                 raise ValueError("Invalid cached measurement")
