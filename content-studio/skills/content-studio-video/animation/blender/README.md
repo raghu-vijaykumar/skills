@@ -361,3 +361,15 @@ Set `surface_ink` to true in a portrait design for surface-fitted brows, a sculp
 Use `portrait_view.depth_search` with fixed camera estimates keyed by view ID, a held-out feature name, and its initial model-space XYZ coordinate. Set the depth and height radii in integer grid steps and the step in model units. The search only proposes movements in the local YZ plane. The minimum improvement across views must be positive. No proposal means retain the baseline. Do not apply a proposal without checking the actual surface, adjacent features and alternate angles. Camera estimates from the same picture are sensitivity checks and cannot stand in for additional reference views.
 
 Reopen each candidate at the required frame. The portrait audit now inspects the base mesh and the evaluated mesh with active modifiers and shape keys. Both must be structurally valid. `evaluated` records the active surface and `frame` records when it was checked. This is one frame only. Deformation over a range still needs independent reviews. Preserve the baseline. Recheck the model with the key disabled and enabled, projected locations, signed feature orientation, linework attachment and the assembled head before promotion.
+
+### Neutral body study
+
+At S02A, import `Humanoid` from `scripts/humanoid.py` inside Blender, build with `body = Humanoid(skin_material).build()` in a clean anatomy namespace and save `bpy.context.scene["anchor_map"] = json.dumps(body.anchors)` with the study. The head is separate. The neutral template faces negative Y with the chin at zero and the skull about three units tall. Customize proportions before review. Keep a versioned source and isolate each candidate.
+
+```powershell
+blender -b --factory-startup --disable-autoexec study.blend --python-exit-code 1 --python scripts/audit_humanoid.py -- inspection.json
+```
+
+The report checks the template's 27 body meshes for topology, 82 landmarks for bounding-box placement and segment collapse, and 26 sockets for surface intersections. The thumb uses CMC, MCP and IP landmarks. Missing pieces, unexpected names in reserved namespaces, modifiers and shape keys block this base-only diagnostic. Use a fresh output path. Check both the process status and report against the current model and evaluator hashes.
+
+Overlap is intentional for this separate-piece study. It cannot prove continuous skin, plausible anatomy, correct proportions, garment clearance or likeness. Inspect the assembly and each hand. Retain the approved design gate, then test deformation, weighting, contact and performance independently in the rig and action stages.
