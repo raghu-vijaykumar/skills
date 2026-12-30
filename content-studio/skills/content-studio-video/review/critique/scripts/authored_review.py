@@ -271,6 +271,19 @@ def checklist(inventory):
                         raise ValueError(f"{key}: required or missing omission reason")
                     continue
                 required.extend(f"{key}/{state}" for state in states)
+    # A page can suggest delivery but cannot prove what a newcomer heard.
+    voiced = inventory["audio"] in ("dialogue", "narration")
+    speech = inventory.get("spoken_scenes", inventory["scenes"] if voiced else [])
+    if (not isinstance(speech, list) or bool(speech) != voiced or len(set(speech)) != len(speech)
+            or not set(speech).issubset(inventory["scenes"])):
+        raise ValueError("Declare spoken_scenes from the reviewed board")
+    for scene in inventory["scenes"]:
+        tests = ["first_viewer_retell", "emotional_continuity", "attention", "visual_readability"]
+        if inventory["audio"] != "silent":
+            tests.append("sound_effectiveness")
+        if scene in speech:
+            tests.extend(["intelligibility", "pronunciation", "pacing", "emphasis", "voice_sync"])
+        required.extend(f"scene/{scene}/playback.{test}/whole" for test in tests)
     if set(exclusions) - eligible or not TEXT(inventory["style"]) or len(required) != len(set(required)):
         raise ValueError("Unknown omission, ambiguous ID or missing style")
     return required
@@ -286,6 +299,11 @@ def evaluate_axes(report, inventory, ledger):
         row = rows.get(key, {})
         score = row.get("score")
         frame = row.get("frame")
+        if key.endswith("/playback.first_viewer_retell/whole") and (
+                row.get("first_viewing") is not True or not TEXT(row.get("viewer"))
+                or not TEXT(row.get("retell"))):
+            missing.append(key)
+            continue
         if (type(score) not in (int, float) or not 1 <= score <= 5 or score * 2 % 1
                 or type(frame) is not int or row.get("evidence") != f"render#{frame}" or not 1 <= frame <= report["temporal"]["frames_decoded"]
                 or not all(TEXT(row.get(k)) for k in ("evidence", "observation"))):

@@ -22,6 +22,7 @@ from pathlib import Path
 
 PLAN_DIR = Path(".content-studio/preflight")
 AUTHORED = runpy.run_path(str(Path(__file__).with_name("authored_gate.py")))
+SCENES = runpy.run_path(str(Path(__file__).with_name("scene_review.py")))
 # Resolve beside this script even when a caller imports it by absolute file path.
 HDR_POLICY = runpy.run_path(str(Path(__file__).with_name("hdr_policy.py")))
 
@@ -472,7 +473,7 @@ def default_steps(kind: str, stage: str | None = None) -> list[dict]:
         {"id": "S02", "title": "Approve illustrated storyboard",
          "route": "Generate draft storyboard sheets by default, three panels per scene and up to four related scenes per image. Review each timed panel with dialogue and sound cues in the same PDF after every revision.",
          "estimated_time": "Estimate after outline", "output": "storyboard.pdf",
-         "acceptance": "Creator reviewed the current paired PDF, scene transitions and narration findings", "required": True},
+         "acceptance": "Each scene and the whole arc scored at least 4.5 per applicable axis. Creator reviewed the current PDF and scores.", "required": True},
         {"id": "S03", "title": "Build the complete first cut",
          "route": "Author all scenes on the approved audio clock. Check representative heroes and technical blockers. Log polish for later.",
          "estimated_time": "Estimate from scene and cue counts", "output": "editable full timeline and object inventory",
@@ -580,10 +581,11 @@ def storyboard_paths(draft, cfg):
 
 
 def check_storyboard(draft, plan, checklist, step=None, evidence=(), reason=""):
-    # Preserve previously approved plans. New authored projects bind review to
-    # the script, linked images and the exact copy the creator read.
+    # Legacy authored plans need a review step too. An approval note cannot replace scores.
     cfg = plan.get("storyboard_review")
     if not cfg:
+        if AUTHORED["applies"](plan):
+            raise ValueError("Missing storyboard_review. Replan before production.")
         return
     items = checklist["items"]
     ids = [i["id"] for i in items]
@@ -598,7 +600,21 @@ def check_storyboard(draft, plan, checklist, step=None, evidence=(), reason=""):
     elif item["status"] != "done":
         raise ValueError("Review the illustrated storyboard before continuing")
     stamp = storyboard_engine()["stamp"](source, pdf)
-    if item.get("storyboard") != stamp:
+    if "authored_review" in plan:
+        scenes = read_json(source)["scenes"]
+        inv = plan["authored_review"]["inventory"]
+        spoken = [s["id"] for s in scenes if not s.get("silent_reason")]
+        declared = inv.get("spoken_scenes", inv["scenes"] if inv["audio"] in ("dialogue", "narration") else [])
+        if inv["scenes"] != [s["id"] for s in scenes] or spoken != declared:
+            raise ValueError("Reconcile inventory scenes and spoken_scenes with the storyboard and replan")
+        if any(not s.get("shots") for s in scenes):
+            raise ValueError("Authored scenes need timed shots, sound and transition directions")
+    previous = item.get("storyboard")
+    if step != cfg["step"] and (not previous or previous.get("pdf") != stamp["pdf"]):
+        raise ValueError("The storyboard changed. Review the current PDF again.")
+    report = SCENES["review"](source, pdf, stamp, storyboard_engine()["lines"])
+    stamp["scores_sha256"] = report["scores_sha256"]
+    if previous != stamp:
         if step != cfg["step"]:
             raise ValueError("The storyboard changed. Review the current PDF again.")
         # A replacement cannot inherit completion of downstream creative work.
@@ -675,6 +691,8 @@ def validate_plan(plan: dict) -> None:
                 raise ValueError(f"Step {step['id']} method {step['method_id']} capability is {state}; "
                                  "profile it or choose a supported fallback before plan approval")
         ids.add(step["id"])
+    if AUTHORED["applies"](plan) and not plan.get("storyboard_review"):
+        raise ValueError("Missing storyboard_review. Replan before production.")
     if "storyboard_review" in plan:
         cfg = plan["storyboard_review"]
         if not isinstance(cfg, dict) or not all(isinstance(cfg.get(k), str) and cfg[k].strip()
@@ -682,6 +700,11 @@ def validate_plan(plan: dict) -> None:
             raise ValueError("Storyboard review needs input, pdf and step")
         if not any(s["id"] == cfg["step"] and s.get("required") for s in plan["steps"]):
             raise ValueError("Storyboard review needs a required step")
+        for step in plan["steps"]:
+            if step["id"] == cfg["step"]:
+                break
+            if AUTHORED["applies"](plan) and step["title"] != "Review sources and rights":
+                raise ValueError("Schedule storyboard review before production steps")
     required_review = ("Review exact album" if plan["kind"] == "album" else
                        "Review exact LinkedIn package" if plan.get("kind") == "linkedin" else
                        "Review source handoff" if plan.get("stage") == "source-prep" else "Review exact final render")
@@ -737,6 +760,8 @@ def main(argv: list[str] | None = None) -> int:
     approve.add_argument("--note", required=True, help="record the user's explicit review decision")
     sub.add_parser("rubric", help="Expand the authored inventory into every required observation")
     sub.add_parser("storyboard", help="Refresh the draft's paired review PDF in place")
+    scene = sub.add_parser("storyboard-review", help="Validate the current PDF and every scene score")
+    scene.add_argument("--prepare", action="store_true", help="Create a blank scorecard without overwriting")
     repair = sub.add_parser("repair", help="Execute a bounded, approved animation repair")
     repair.add_argument("--stage", required=True, choices=("proof", "master"))
     update = sub.add_parser("set")
@@ -805,11 +830,16 @@ def main(argv: list[str] | None = None) -> int:
         write_json(plan_file, plan)
         print("Refreshed HDR sources. Review any revised plan before approval.")
         return 0
-    if args.command == "storyboard":
+    if args.command in ("storyboard", "storyboard-review"):
         cfg = read_json(plan_file).get("storyboard_review")
         if not cfg:
             raise ValueError("Configure storyboard_review in the plan first")
         source, pdf = storyboard_paths(draft, cfg)
+        if args.command == "storyboard-review":
+            engine = storyboard_engine()
+            print(json.dumps(SCENES["review"](source, pdf, engine["stamp"](source, pdf),
+                                              engine["lines"], args.prepare)))
+            return 0
         storyboard_engine()["render"](source, pdf)
         print(f"Review the current illustrated storyboard: {pdf}")
         return 0
@@ -875,9 +905,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{args.id}: {args.status}")
         return 0
     if args.command == "verify":
-        if args.phase != "start":
+        board_step = plan.get("storyboard_review", {}).get("step")
+        if args.phase != "start" or any(i["id"] == board_step and i["status"] == "done"
+                                        for i in checklist["items"]):
             check_storyboard(draft, plan, checklist)
-        if args.phase == "before-render" and not shorts_plan(plan):
+        if args.phase == "before-render" and not shorts_plan(plan) and not board_step:
             raise ValueError("No Shorts declared in the approved plan")
         if args.phase != "start" and shorts_plan(plan):
             checked = verify_shorts(draft, plan, checklist, args.phase)

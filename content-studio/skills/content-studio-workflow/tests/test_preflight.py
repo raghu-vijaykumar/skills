@@ -262,6 +262,7 @@ class PreflightTest(unittest.TestCase):
     def test_authored_cut_gets_whole_film_feedback_before_visual_fixes(self):
         steps = preflight.default_steps("remotion")
         preflight.validate_plan(dict(schema_version=1, kind="remotion", goal="explainer",
+                                     storyboard_review=dict(step="S02", input="story.json", pdf="story.pdf"),
                                      inputs=["script"], deliverables=["film"], steps=steps,
                                      system_profile={"profile": "test"}))
         titles = [s["title"] for s in steps if s["required"]]

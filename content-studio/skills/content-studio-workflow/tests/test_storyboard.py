@@ -28,10 +28,58 @@ class Storyboard(unittest.TestCase):
         preflight.write_json(self.source, {"scenes": [self.scene]})
         preflight.main(["--folder", str(self.root), "storyboard"])
 
+    def fixture(self):
+        # Synthetic boundary scores only. No template should ever suggest a passing grade.
+        card = preflight.SCENES["template"]({"scenes": [self.scene]}, board["stamp"](self.source, self.pdf), board["lines"])
+        card.update(reviewer="Fixture", method="separate-passes")
+        row = card["scenes"][0]
+        row["retell"] = "Watch a ripple form."
+        if "dialogue" in row:
+            row["dialogue"]["quote"] = next(text for who, text in board["lines"](self.scene) if who)
+        for group in [card["arc"], *(v for v in row.values() if isinstance(v, dict))]:
+            group.update(evidence="The ripple appears in the water.", scores=dict.fromkeys(group["scores"], 4.5))
+        return card
+
     def review(self):
+        preflight.write_json(self.pdf.with_suffix(".scores.json"), self.fixture())
         preflight.check_storyboard(self.root, self.plan, self.checklist, "S02",
                                     [self.pdf.name], "Creator decision fixture")
         self.checklist["items"][1]["status"] = "done"
+
+    def test_weakest_and_missing_scores_block_creator_and_resume(self):
+        from PIL import Image
+        Image.new("RGB", (160, 90), "blue").save(self.root / "lake.png")
+        self.refresh()
+        args = ["--folder", str(self.root), "storyboard-review"]
+        path = self.pdf.with_suffix(".scores.json")
+        with self.assertRaisesRegex(ValueError, "Missing scene scores"):
+            preflight.main(args)
+        preflight.main(args + ["--prepare"])
+        with self.assertRaises(FileExistsError):
+            preflight.main(args + ["--prepare"])
+        with self.assertRaisesRegex(ValueError, "missing evidence"):
+            preflight.main(args)
+        for bad in (4.49, None, float("nan"), 6, True, {"omission": "n/a"}):
+            card = self.fixture()
+            card["scenes"][0]["picture"]["scores"]["anatomy"] = bad
+            preflight.write_json(path, card)
+            with self.assertRaisesRegex(ValueError, "water/anatomy"):
+                preflight.check_storyboard(self.root, self.plan, self.checklist, "S02", [self.pdf.name], "Yes")
+        for change in (lambda c: c.update(scenes=[]), lambda c: c["arc"]["scores"].pop("payoff"),
+                       lambda c: c["scenes"][0]["dialogue"].update(quote="invented"),
+                       lambda c: c["scenes"][0]["story"].update(evidence="")):
+            card = self.fixture()
+            change(card)
+            preflight.write_json(path, card)
+            with self.assertRaises(ValueError):
+                preflight.main(args)
+        self.review()
+        card = self.fixture()
+        card["scenes"][0]["picture"]["scores"]["anatomy"] = {"omission": "Water alone fills the frame."}
+        preflight.write_json(path, card)
+        self.assertEqual(preflight.main(args), 0)
+        with self.assertRaisesRegex(ValueError, "changed"):
+            preflight.check_storyboard(self.root, self.plan, self.checklist, "S03")
 
     def test_require_pairs_and_local_references(self):
         with self.assertRaises(FileNotFoundError):

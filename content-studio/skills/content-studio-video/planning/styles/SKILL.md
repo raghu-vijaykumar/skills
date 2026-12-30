@@ -7,6 +7,8 @@ Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for di
 
 # Content Studio Styles
 
+For authored videos, run the [mandatory scene review](../../../content-studio-workflow/references/scene-review.md) before recording or production. Use separate writing and image passes. Run `storyboard-review --prepare`, fill in evidence and run `storyboard-review`. Require 4.5/5 per applicable rating on the current illustrated PDF, then obtain the creator decision. Repeat after changes. Playback and first-viewer evidence are separate proof and master requirements.
+
 Use this skill to inspect the editorial style registry and to plan a visual storytelling treatment. It combines the style catalog with the style engine; it extends `content-studio-video-motion-graphics` (vlog cue presets) and does not replace it.
 
 ## List built-in styles

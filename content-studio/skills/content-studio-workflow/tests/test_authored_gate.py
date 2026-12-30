@@ -25,6 +25,7 @@ def inventory(kind="face"):
 def ledger(inv, digest, stage):
     # Synthetic scores exercise the validator only. They never evaluate production media.
     item = dict(frame=1, score=5, evidence="render#1", observation="Attached", visibility="clear",
+                first_viewing=True, viewer="Fixture", retell="A figure reaches out.",
                 defect=False, connected=True, count=1)
     obj = review.score_objects
     record = dict(evidence="render#1", observation="Aligned", appearance=dict.fromkeys(obj.APPEARANCE, 5),
@@ -57,6 +58,7 @@ class Authored(unittest.TestCase):
             (self.root/(stage+".mp4")).write_bytes(stage.encode())
             preflight.write_json(self.root/(stage+".json"), ledger(self.inv, self.digest(stage), stage))
         self.plan_file = self.root/preflight.PLAN_DIR/"plan.json"
+        self.plan["storyboard_review"] = dict(step="S02", input="board.json", pdf="board.pdf")
         preflight.write_json(self.plan_file, self.plan)
         fake = patch.object(review.scan_temporal, "scan", side_effect=lambda file: dict(
             render_sha256=hashlib.sha256(file.read_bytes()).hexdigest(), frames_decoded=3, audio_present=False, candidates=[]))
@@ -69,12 +71,37 @@ class Authored(unittest.TestCase):
     def call(self, *args):
         return preflight.main(["--folder", str(self.root), *args])
 
+    def review_board(self):
+        # Exercise the real planning, scoring and creator gates before either render.
+        from PIL import Image
+        Image.new("RGB", (160, 90), "red").save(self.root/"room.png")
+        scene = dict(id="room", title="Reach", duration_seconds=2, image="room.png",
+                     silent_reason="A silent reach", transition="Cut on the movement.",
+                     shots=[dict(at=0, line=1, action="Reach up.",
+                                 sound=[dict(at=0, end=2, detail="Silence")])])
+        preflight.write_json(self.root/"board.json", dict(scenes=[scene]))
+        self.call("storyboard")
+        self.call("storyboard-review", "--prepare")
+        path = self.root/"board.scores.json"
+        card = preflight.read_json(path)
+        card.update(reviewer="Fixture", method="separate-passes")
+        row = card["scenes"][0]
+        row.update(retell="A figure reaches up.")
+        for group in (card["arc"], row["timing"], row["story"], row["picture"]):
+            group.update(evidence="The figure reaches up.", scores=dict.fromkeys(group["scores"], 5))
+        preflight.write_json(path, card)
+        self.call("set", "--id", "S02", "--status", "done", "--evidence", "board.pdf", "--reason", "Fixture")
+        self.call("verify", "--phase", "before-render")
+
     def test_notes_and_stale_evidence_never_complete(self):
         with patch.dict(preflight.HDR_POLICY, {"check": lambda *a, **kw: None}):
             self.call("rubric")
             matrix = json.loads((self.plan_file.parent/"required-observations.json").read_text())
             self.assertIn("hero/hold/camera/nose", matrix["structure"])
             self.call("approve", "--note", "fixture")
+            with self.assertRaisesRegex(ValueError, "before continuing"):
+                self.call("set", "--id", "S06", "--status", "done", "--evidence", "looks fine")
+            self.review_board()
             old = self.root/"proof.json"
             data = old.read_bytes()
             old.unlink()
@@ -82,6 +109,8 @@ class Authored(unittest.TestCase):
                 self.call("set", "--id", "S06", "--status", "done", "--evidence", "looks fine")
             old.write_bytes(data)
             for step in self.plan["steps"]:
+                if step["id"] == "S02":
+                    continue
                 self.call("set", "--id", step["id"], "--status", "done", "--evidence", "checked")
             self.assertEqual(self.call("verify", "--phase", "complete"), 0)
             with (self.root/"master.json").open("a") as out:
@@ -93,6 +122,10 @@ class Authored(unittest.TestCase):
                 self.call("verify", "--phase", "complete")
 
     def test_legacy_authored_plan_cannot_silently_skip_checks(self):
+        legacy = self.plan.copy()
+        del legacy["storyboard_review"]
+        with self.assertRaisesRegex(ValueError, "Missing storyboard_review"):
+            preflight.validate_plan(legacy)
         del self.plan["authored_review"]
         with self.assertRaisesRegex(ValueError, "Missing authored_review"):
             gate["scope"](self.root, self.plan)
@@ -100,6 +133,18 @@ class Authored(unittest.TestCase):
         self.assertFalse(gate["applies"](self.plan))
         self.plan["steps"][0]["method_id"] = "blender-shot"
         self.assertTrue(gate["applies"](self.plan))
+
+    def test_first_viewer_evidence_and_speech_scope(self):
+        key = "scene/room/playback.first_viewer_retell/whole"
+        raw = ledger(self.inv, self.digest("proof"), "proof")
+        del raw["axes"][key]["retell"]
+        report = review.evaluate(self.root/"proof.mp4", self.inv, raw, "proof")
+        self.assertFalse(report["ready"])
+        self.assertIn(key, report["rubric"]["missing"])
+        self.inv.update(audio="narration", scenes=["room", "park"], spoken_scenes=["room"])
+        keys = review.checklist(self.inv)
+        self.assertIn("scene/room/playback.pronunciation/whole", keys)
+        self.assertNotIn("scene/park/playback.pronunciation/whole", keys)
 
     def test_firefly_regressions_override_perfect_aggregate(self):
         for profile, part, mutation in [
@@ -201,6 +246,7 @@ class Authored(unittest.TestCase):
         preflight.write_json(self.plan_file, self.plan)
         with patch.dict(preflight.HDR_POLICY, {"check": lambda *a, **kw: None}):
             self.call("approve", "--note", "test only")
+            self.review_board()
             with self.assertRaisesRegex(ValueError, "Candidate ready for human review"):
                 self.call("set", "--id", "S06", "--status", "done", "--evidence", "proof.json")
             self.assertEqual(self.call("repair", "--stage", "proof"), 0)

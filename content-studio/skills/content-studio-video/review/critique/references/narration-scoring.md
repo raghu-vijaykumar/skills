@@ -1,5 +1,7 @@
 # Score, fix and rescore narration
 
+For authored videos, run the [mandatory scene review](../../../../content-studio-workflow/references/scene-review.md) before recording or production. Use separate writing and image passes. Run `storyboard-review --prepare`, fill in evidence and run `storyboard-review`. Require 4.5/5 per applicable rating on the current illustrated PDF, then obtain the creator decision. Repeat after changes. Playback and first-viewer evidence are separate proof and master requirements.
+
 ## Default narration quality standard
 
 ### What does the viewer gain from this line?
@@ -25,7 +27,7 @@ the spoken line disappeared. Keep the line only when there is a specific answer.
   already carries the moment, omit the line and preserve sound or silence.
 
 Review the whole story for emotional continuity and repeated ideas after this
-pass. For each authored `script_beat`, score `added_value` at least 4/5 and
+pass. For each authored `script_beat`, score `added_value` at least 4.5/5 and
 record what the viewer learns or feels and why. For edited vlogs, complete
 the per-cue review in the [voiceover guide](../../understand/references/voiceover.md).
 Repeat after rewrites. A phrase match or a high chapter average cannot establish meaning.

@@ -2,7 +2,7 @@
 """Minimal durable DAG runner: resume, retries, stale-input invalidation, human gates."""
 import argparse, hashlib, json, os, subprocess, sys, time
 from pathlib import Path
-from preflight import AUTHORED, approved, write_json
+from preflight import AUTHORED, approved, check_storyboard, write_json
 
 def digest(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
@@ -62,6 +62,8 @@ def main():
         for n in invalid:state["steps"].pop(n,None)
         save(state_path,state)
     config_review = AUTHORED["scope"](root, plan)
+    board_step = plan.get("storyboard_review", {}).get("step")
+    board_hash = None
     for step in steps:
         name=step["id"];deps=step.get("depends_on",[])
         if step.get("command"):
@@ -71,6 +73,9 @@ def main():
                 if not valid:
                     raise ValueError(f"Complete approved plan step {prior['id']} before running {name}")
             # A resumed job must not consume a stale proof before the final gate runs.
+            if board_step and plan_order[board_step] < plan_order[step["plan_step"]]:
+                check_storyboard(root, plan, checklist)
+                board_hash = checklist["items"][plan_order[board_step]]["storyboard"]["scores_sha256"]
             if config_review:
                 for stage in ("master", "proof"):
                     review_step = config_review[stage]["step"]
@@ -87,6 +92,8 @@ def main():
             if not path.is_file():raise FileNotFoundError(path)
             inputs.append([f,path.stat().st_size,path.stat().st_mtime_ns])
         fingerprint=digest([step,inputs,config,plan_approval["plan_sha256"],[(str(config["video"]),Path(config["video"]).expanduser().resolve().stat().st_size,Path(config["video"]).expanduser().resolve().stat().st_mtime_ns)] if config.get("video") else [],[state["steps"][d]["fingerprint"] for d in deps]])
+        if board_hash:
+            fingerprint = digest([fingerprint, board_hash])
         old=state["steps"].get(name,{})
         outputs=[(root/f).resolve() for f in step.get("outputs",[])]
         if any(not x.is_relative_to(root) for x in outputs):raise ValueError("output escapes workspace")
@@ -118,6 +125,7 @@ def main():
         state["steps"][name]={"status":"done","fingerprint":fingerprint}
         save(state_path,state);print("DONE",name)
     # Recheck even if every DAG node was a cache hit.
+    check_storyboard(root, plan, checklist)
     AUTHORED["verify"](root, plan, checklist, write_json)
     print("Workflow complete; publishing remains a separate human-authorized action.")
 if __name__=="__main__":main()
