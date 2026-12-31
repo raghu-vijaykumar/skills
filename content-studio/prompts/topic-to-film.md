@@ -41,4 +41,4 @@
 - Run `verify --phase complete`. Deliver the playable MP4, runtime, editable project, timeline, audio, credits, sources, rights and review evidence.
 - Preserve approved work and clean only this run’s scratch files. Upload, scheduling, publication and archiving require separate authorization.
 
-- For approved T4 character studies, [verify cloud eligibility](../skills/content-studio-video/animation/cloud-render/SKILL.md), disconnect after transfer and compare held-out views before rigging.
+- For approved T4 character studies, separate generation readiness from correctable model details, log every defect, require 4.5 individually before rigging, [verify cloud eligibility](../skills/content-studio-video/animation/cloud-render/SKILL.md), disconnect after transfer and compare held-out views before rigging.

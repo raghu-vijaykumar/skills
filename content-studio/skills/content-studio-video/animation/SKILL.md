@@ -36,3 +36,5 @@ For a reviewable Blender asset, run the [screenshot-backed QA pass](blender/qa-r
 For 2D, 2.5D, 3D and hybrid work with authored heroes, use the [per-part and per-action review loop](../review/critique/references/object-scoring.md#production-checkpoints) at narrated proof and exact master. Carry the inventory from the storyboard into both reports. Fix gaps with bounded rerenders and rescore the same actions.
 
 For approved multiview shape tests, use [cloud render](cloud-render/SKILL.md) after reference clearance and before rigging. Recheck every angle before promotion.
+
+Separate [reference readiness, model quality and motion](../../content-studio-workflow/references/identity-review.md#reference-readiness-before-shape-generation). Revisit every tracked issue on the assembled 3D model at 4.5 before rigging.

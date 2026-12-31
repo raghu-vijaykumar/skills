@@ -695,6 +695,29 @@ def stage_identity(root, plan, step, item, write, submit=False, plan_hash=None):
             asset = next(row for row in plan["steps"] if row["id"] == asset_id)
             config["model_evidence"] = asset["identity"]["evidence"]
         stamp = character_step(root, dict(step, identity=config), write, plan_hash=plan_hash)
+        # Standalone shape candidates have no rig authority. Reconstruct the
+        # model debt on every asset submission and predecessor replay.
+        if phase == "asset":
+            studies = step.get("shape_reviews", {})
+            for name,actor in spec["characters"].items():
+                # Direct imports retain the managed path. Require explicit
+                # lineage for any edited copy promoted from such a study.
+                from_cloud = any(
+                    "cloud-render" in Path(path).parts
+                    for row in spec["instances"] if row["character"]==name
+                    for path in row.get("model_sources",{}))
+                if (from_cloud or actor.get("shape_study")) and name not in studies:
+                    raise ValueError("Missing model correction evidence for "+name)
+            if studies:
+                import runpy
+                path = Path(__file__).resolve().parents[2]/"content-studio-video/animation/cloud-render/scripts/model_review.py"
+                verify = runpy.run_path(str(path))["require_model"]
+                results = {}
+                for name,cfg in studies.items():
+                    if cfg["character"] != name:
+                        raise ValueError("Character model swapped")
+                    results[name] = verify(root,cfg,spec,module)
+                stamp = module.inc.digest([stamp,results])
     if submit:
         item["identity"] = stamp
     elif item.get("identity") != stamp:

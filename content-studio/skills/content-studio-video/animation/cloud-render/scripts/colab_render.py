@@ -17,6 +17,7 @@ JOB = HERE/"hunyuan_job.py"
 sys.path[:0] = [str(HERE.parents[3]/"content-studio-workflow/scripts"),
                 str(HERE.parents[2]/"shared")]
 import drive_handoff as drive
+import model_review
 from task_temp import scratch
 from preflight import approved, check_storyboard, AUTHORED, write_json
 
@@ -42,6 +43,11 @@ def native(*args, timeout=30):
     # Suppress OAuth codes, endpoint tokens and arbitrary remote tracebacks.
     if p.returncode:
         auth = b"authorize colab-cli" in (p.stderr+p.stdout).lower()
+        if args[0]=="exec" and not auth:
+            # Restrict diagnostics to the type and last sanitized line.
+            reason = p.stderr.decode("utf8",errors="replace").strip().splitlines()
+            detail = re.sub(r"https?://\S+|\S{35,}", "...", reason[-1]) if reason else "no stderr"
+            raise ValueError("Colab execution failed: "+detail[:190])
         raise ValueError("Sign in separately with colab usage" if auth else "Colab failed: "+args[0])
     return p.stdout.decode("utf8").strip()
 
@@ -123,7 +129,37 @@ def check_views(report, sheet, axes):
                 raise ValueError(f"Unresolved or below 4.5: {name}/{key}")
 
 
+def study_clearance(root):
+    # This directory has no film stages, timeline, arbitrary script or rig route.
+    if (root/".content-studio/preflight/plan.json").exists():
+        raise ValueError("Cannot replace a production workflow with a study")
+    identity = AUTHORED["engine"]().identity
+    read = lambda key: identity.inc.parse(local(root,key).read_bytes())
+    cfg = read("shape-study.json")
+    approval = read("generation-decision.json")
+    plan = sha(local(root,"shape-study.json"))
+    if (approval["plan"]!=plan or approval["scope"]!="isolated-shape-only" or
+            not approval["instruction"].strip() or approval["actor"]!="user" or
+            cfg["upload_authorized"] is not True or cfg["layout"]!=LAYOUT or
+            cfg["gpu"]!="T4" or cfg["job_sha256"]!=sha(JOB)):
+        raise ValueError("Require current isolated study authorization")
+    sheet = local(root,cfg["sheet"])
+    data = read(cfg["review"])
+    if (sha(sheet)!=cfg["sha256"] or data["sheet"]!=sha(sheet) or
+            sha(local(root,cfg["review"]))!=cfg["review_sha256"] or
+            data["reference"]!=sha(local(root,cfg["reference"]))):
+        raise ValueError("Changed generation reference")
+    axes = identity.criteria(cfg["design"],False)+EXTRA
+    debt = model_review.review(data,LAYOUT,axes)
+    if debt!=read("corrections.json"):
+        raise ValueError("Untracked corrections")
+    check_sheet(root,sheet,cfg)
+    return dict(cfg,plan=plan)
+
+
 def clearance(root):
+    if (root/"shape-study.json").exists():
+        return study_clearance(root)
     plan, signature, checklist = approved(root)
     target = plan.get("phase_steps",{}).get("S02A","S02A")
     stages = {row["id"]:row.get("gates",{}).get("identity") for row in checklist["items"]}
@@ -148,6 +184,11 @@ def clearance(root):
         raise ValueError("Review file changed")
     identity = AUTHORED["engine"]().identity
     check_views(identity.inc.parse(review.read_bytes()),sheet,identity.criteria(actor,False))
+    check_sheet(root,sheet,cfg)
+    return dict(cfg,plan=signature["plan_sha256"])
+
+
+def check_sheet(root,sheet,cfg):
     from PIL import Image
     with Image.open(sheet) as im:
         n = im.width//3
@@ -168,7 +209,6 @@ def clearance(root):
     entitlement = cfg["allowance"]
     if sha(local(root,entitlement["evidence"]))!=entitlement["sha256"]:
         raise ValueError("Stale entitlement proof")
-    return dict(cfg,plan=signature["plan_sha256"])
 
 
 def persist(path,state):
@@ -280,7 +320,9 @@ def run(root, cli=native):
         if via_drive:
             ticket = folder/"upload.txt"
             ticket.write_text(drive.begin(session,name),"utf8")
-        job.write_bytes(("USE_DRIVE = "+repr(via_drive)+"\nEXPECTED_SHEET = "+repr(state["source"])+"\n").encode()+payload)
+        # Interactive kernels do not guarantee inspect.getsource on cells.
+        preview_code = payload.decode().split("def main():")[0]
+        job.write_bytes(("PREVIEW_CODE = "+repr(preview_code)+"\nUSE_DRIVE = "+repr(via_drive)+"\nEXPECTED_SHEET = "+repr(state["source"])+"\n").encode()+payload)
         result = folder/"model.glb"
         deadline = time.monotonic()+seconds
         def bounded(*args):
@@ -301,7 +343,13 @@ def run(root, cli=native):
             owned(cli,state)
             if via_drive:
                 bounded("upload","-s",name,ticket,"upload.txt")
-            log = bounded("exec","-s",name,"-f",job)
+            # The CLI defaults to 30 seconds without stdout. Model downloads
+            # routinely exceed this. The host still enforces the signed deadline.
+            log = bounded("exec","-s",name,"--timeout","0","-f",job)
+            for line in log.splitlines():
+                if line.startswith("STUDIO_ERROR "):
+                    state["failure"] = json.loads(line[13:])
+                    raise ValueError(str(state["failure"]))
             lines = [line.removeprefix("STUDIO_RESULT ") for line in log.splitlines()
                      if line.startswith("STUDIO_RESULT ")]
             if len(lines)!=1:
@@ -328,6 +376,9 @@ def run(root, cli=native):
                     if attempt:
                         raise
                     bundle.unlink(missing_ok=True)
+        except Exception as exc:
+            state.setdefault("failure",str(exc)[:300])
+            raise
         finally:
             state["elapsed"] = time.time()-state["started"]
             release(cli,lease,state)
@@ -348,6 +399,14 @@ def finish(root,cfg,state,dest,folder):
     if sha(bundle)!=report["bundle"]:
         raise ValueError("Unverified release or archive")
     with zipfile.ZipFile(bundle) as archive:
+        if not report.get("previews") and archive.namelist()==["model.glb"]:
+            # Preserve the recovered mesh and explicitly withhold review.
+            with archive.open("model.glb") as src, result.open("xb") as out:
+                shutil.copyfileobj(src,out)
+            verify_glb(result,report)
+            if not (dest/"model.glb").exists():
+                shutil.copyfile(result,dest/"model.glb")
+            raise ValueError("Mesh saved. Offscreen review missing. Do not rerun inference.")
         if sorted(archive.namelist())!=["body.png","faces.png","model.glb"]:
             raise ValueError("Unexpected archive members")
         for key in archive.namelist():

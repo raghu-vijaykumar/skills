@@ -70,3 +70,7 @@ Introduce opt-in contracts, prove replacement with two tools, pilot the same fra
 ## Private multiview shape studies
 
 After S01I, the [Windows cloud-render skill](content-studio/skills/content-studio-video/animation/cloud-render/SKILL.md) replays the S02A prerequisites and six-view scores. The T4 worker generates isolated geometry only. A private Drive receipt allows disconnect before download. Direct transfer retrieves the bundle before disconnect. Both paths verify artifacts, preserve the lease for recovery and leave S02A open for the actual comparison. See the [budget and failure contract](content-studio/skills/content-studio-video/animation/cloud-render/references/contract.md).
+
+### Reference readiness and model promotion
+
+An [isolated study](content-studio/skills/content-studio-video/animation/cloud-render/references/contract.md#isolated-shape-study) may run before production clearance. Its output is a candidate and a list of unresolved corrections. Source suitability and model geometry are separate judgments. The S02A gate reconstructs the model obligations, checks the bound revision, replays the individual findings and requires matched comparisons before S02R. Rig and performance reviews still judge each action independently.

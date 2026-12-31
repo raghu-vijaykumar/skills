@@ -78,12 +78,23 @@ def contact_sheet(mesh, filename, detail):
 
 
 def main():
+    print("Loading T4 environment",flush=True)
     import torch
     start = time.monotonic()
     gpu = torch.cuda.get_device_properties(0)
     if "T4" not in gpu.name or gpu.total_memory < 14 * 1024**3:
         raise RuntimeError("Insufficient GPU memory")
-    sheet = Path("/content/views.png")
+    # Colab CLI uses the Jupyter contents root, which can be / rather
+    # than the kernel's /content working directory. Return to that same root.
+    import os
+    roots = (Path("/"), Path("/content"), Path.cwd(), Path.home(), Path("/root"))
+    sheet = next((base/"views.png" for base in roots
+                  if (base/"views.png").is_file() and sha(base/"views.png")==EXPECTED_SHEET), None)
+    if sheet is None:
+        raise ValueError("Uploaded views missing at Jupyter roots")
+    os.environ["HF_HUB_DISABLE_XET"] = "1"
+    os.environ["HF_HUB_DOWNLOAD_TIMEOUT"] = "120"
+    os.environ["PIP_DISABLE_PIP_VERSION_CHECK"] = "1"
     if sha(sheet) != EXPECTED_SHEET:
         raise ValueError("Uploaded sheet hash mismatch")
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "omegaconf",
@@ -100,6 +111,7 @@ def main():
     from hy3dgen.shapegen import Hunyuan3DDiTFlowMatchingPipeline
     def asset(name):
         return hf_hub_download("tencent/Hunyuan3D-2mv", "hunyuan3d-dit-v2-mv/"+name, revision=REV)
+    print("Downloading verified weights",flush=True)
     weights = asset("model.fp16.safetensors")
     if sha(weights) != WEIGHTS:
         raise ValueError("Wrong weights")
@@ -108,6 +120,8 @@ def main():
     pipe = Hunyuan3DDiTFlowMatchingPipeline.from_single_file(weights, config, use_safetensors=True)
     # Model input partition only. Keep both three-quarter views out of inference.
     image = Image.open(sheet)
+    # Suppress the almost-transparent matte before the model finds its bounds.
+    image.putalpha(image.getchannel("A").point(lambda a: 0 if a<16 else a))
     size = image.width//3
     views = {}
     for i, name in enumerate(("front", "left", "back", "right")):
@@ -115,30 +129,39 @@ def main():
         views[name] = image.crop((x*size, y*size, (x+1)*size, (y+1)*size))
     torch.cuda.synchronize()
     ready = time.monotonic()
+    print("Generating mesh",flush=True)
     mesh = pipe(image=views, num_inference_steps=35, octree_resolution=380, num_chunks=20000,
                 generator=torch.manual_seed(42), output_type="trimesh")[0]
     torch.cuda.synchronize()
     elapsed = time.monotonic()-ready
     target = Path("/content/model.glb")
     mesh.export(str(target))
-    previews = {name:contact_sheet(mesh, target.with_name(name), name=="faces.png")
-                for name in ("body.png","faces.png")}
+    # Isolate offscreen OpenGL so driver failure cannot lose the completed GLB.
+    renderer = ("import hashlib, trimesh\n"+PREVIEW_CODE
+                +"\nmesh=trimesh.load('/content/model.glb',force='mesh')\n"
+                +"for name in ['body.png','faces.png']:contact_sheet(mesh,'/content/'+name,name=='faces.png')\n")
+    previews = {}
+    try:
+        subprocess.run([sys.executable,"-c",renderer],check=True,timeout=150)
+        previews = {name:sha(target.with_name(name)) for name in ("body.png","faces.png")}
+    except Exception:
+        pass
     report = dict(previews=previews, gpu=gpu.name, vram=gpu.total_memory, peak=torch.cuda.max_memory_allocated(),
                   seconds=elapsed, total_seconds=time.monotonic()-start, vertices=len(mesh.vertices),
                   faces=len(mesh.faces), sha256=sha(target), source=sha(sheet), model_revision=REV,
                   weights=WEIGHTS, code=REPO, config=sha(config), torch=torch.__version__,
                   seed=42, steps=35, resolution=380, views=list(views))
     import zipfile
-    bundle = target.with_name("result.zip")
+    bundle = sheet.with_name("result.zip")
     with zipfile.ZipFile(bundle,"w") as archive:
-        for filename in ("model.glb","body.png","faces.png"):
+        for filename in ("model.glb",*previews):
             archive.write(target.with_name(filename),filename)
     report["bundle"] = sha(bundle)
     # The session URI is a scoped capability. Never print it or include it
     # in the result archive. A failed transfer can still use the same job.
     if USE_DRIVE:
         import requests
-        ticket = target.with_name("upload.txt")
+        ticket = sheet.with_name("upload.txt")
         try:
             uri = ticket.read_text().strip()
             with bundle.open("rb") as stream:
@@ -155,4 +178,10 @@ def main():
     print("\nSTUDIO_RESULT "+json.dumps(report, separators=(",", ":")))
 
 
-main()
+try:
+    main()
+except Exception as error:
+    import re
+    # Report the failing operation without credentials, URLs or account data.
+    msg = re.sub(r'https?://\S+|\S{60,}', '[redacted]', str(error))
+    print("\nSTUDIO_ERROR "+json.dumps([type(error).__name__,msg[:320]]))
