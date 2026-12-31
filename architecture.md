@@ -66,3 +66,7 @@ The workflow owns run records and evidence in the draft. The story owns approved
 ## Evolution
 
 Introduce opt-in contracts, prove replacement with two tools, pilot the same framework in one existing skill, then consider wider adoption. Disable provider-backed routing to roll back. Retain existing method IDs, project readers and previous revision pins. No runtime changes ship with this design.
+
+## Private multiview shape studies
+
+After S01I, the [Windows cloud-render skill](content-studio/skills/content-studio-video/animation/cloud-render/SKILL.md) replays the S02A prerequisites and six-view scores. The T4 worker generates isolated geometry only. A private Drive receipt allows disconnect before download. Direct transfer retrieves the bundle before disconnect. Both paths verify artifacts, preserve the lease for recovery and leave S02A open for the actual comparison. See the [budget and failure contract](content-studio/skills/content-studio-video/animation/cloud-render/references/contract.md).

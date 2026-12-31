@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "methods": [
+    {
+      "id": "colab-t4-multiview",
+      "script": "scripts/colab_render.py",
+      "status": "supported",
+      "review": "One S02A candidate only. Verify the owned release, usage, GLB, body and face views. No automatic identity score."
+    }
+  ]
+}

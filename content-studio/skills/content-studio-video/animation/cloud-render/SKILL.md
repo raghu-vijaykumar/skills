@@ -1,0 +1,16 @@
+---
+name: content-studio-video-cloud-render
+description: Run a bounded, approved multiview character shape study on a Colab T4 from native Windows, verify downloads and disconnect.
+---
+
+# Cloud character study
+
+Use [Content Studio preflight](../../../content-studio-workflow/SKILL.md) and the [identity workflow](../../../content-studio-workflow/references/identity-review.md). This skill covers one S02A diagnostic asset. Never dispatch a movie, rig, paid top-up or substitute GPU. Keep paused local builds paused.
+
+1. Inspect native Windows with `uv tool install google-colab-cli==0.8.1` if missing. Run `python -B scripts/colab_render.py inspect`. Sign in separately with `colab usage` if required. Never paste tokens or authorization codes. Verify usage, zero other assignments, access rights and source eligibility. Do not infer available hardware or credit origin from a positive balance.
+2. Prepare the editable [plan fields](references/contract.md). Compare all six views to the approved design. Reject any missing, unsupported or stale evidence and every individual rating below 4.5. Hidden facial details at the rear still need visible-view evidence. Separate pose instructions from identity.
+3. Use `check --folder DRAFT` before `run --folder DRAFT`. Prefer private Drive staging when authorized. Require sufficient verified included balance for the complete operation. Stop before allocation on unknown cost, insufficient time, account ambiguity or missing approval.
+4. Verify the owned lease ends before reviewing assets. For an interrupted job run `release --folder DRAFT --plan SHA256` using the original plan digest. Never stop a default session or all sessions. Repeating run verifies the saved archive without requesting another VM.
+5. Compare the downloaded GLB and six body and face projections against the approved design, including both held-out views. Check camera orientation and scale first. Route specific defects through bounded correction, dependency retest and rollback. No automatic approval or promotion. Require independent rig, action and final output checks downstream.
+
+Keep disposable files in a unique run under Windows `%TEMP%\content-studio`. In `finally`, release owned compute and clean only that run after consumers exit. Preserve the durable lease and results. Run temporary work via [task_temp.py](../../shared/task_temp.py). See [limitations and evidence](references/contract.md) before claiming cloud success.

@@ -64,3 +64,5 @@ HDR/Dolby Vision picture processing, or every motion-graphics preset. Source-awa
 before approval; an unsupported method must stop before export. The specialist
 scripts remain available for diagnosis and bounded previews while their
 delivery adapters are added. A revision repeats the same approval/render path.
+
+For a Windows Colab T4 character study route to [cloud render](animation/cloud-render/SKILL.md).

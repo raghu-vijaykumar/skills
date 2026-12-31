@@ -40,3 +40,5 @@
 - Decode each cut and review it at normal speed with sound. Verify story duration, picture, sound, sync and source accuracy. **Get my review of the exact master.**
 - Run `verify --phase complete`. Deliver the playable MP4, runtime, editable project, timeline, audio, credits, sources, rights and review evidence.
 - Preserve approved work and clean only this run’s scratch files. Upload, scheduling, publication and archiving require separate authorization.
+
+- For approved T4 character studies, [verify cloud eligibility](../skills/content-studio-video/animation/cloud-render/SKILL.md), disconnect after transfer and compare held-out views before rigging.
