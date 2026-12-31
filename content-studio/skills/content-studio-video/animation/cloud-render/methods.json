@@ -2,6 +2,12 @@
   "schema_version": 1,
   "methods": [
     {
+      "id": "hunyuan-omni-point",
+      "script": "scripts/colab_render.py",
+      "status": "supported",
+      "review": "One isolated shape study. Pin source GLB and point cloud, verify the T4 release and compare all six projections. No in-place edits or rig approval."
+    },
+    {
       "id": "colab-t4-multiview",
       "script": "scripts/colab_render.py",
       "status": "supported",

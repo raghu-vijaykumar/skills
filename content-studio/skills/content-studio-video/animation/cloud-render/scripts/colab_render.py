@@ -12,8 +12,49 @@ import sys
 import time
 import uuid
 
+import omni_point
+
 HERE = Path(__file__).resolve().parent
 JOB = HERE/"hunyuan_job.py"
+OMNI = HERE/"omni_point.py"
+
+
+def job_bytes(cfg):
+    # Preserve the original signed multiview payload byte-for-byte on replay.
+    if cfg.get("method", "colab-t4-multiview") == "colab-t4-multiview":
+        return JOB.read_bytes()
+    if cfg.get("method") != "hunyuan-omni-point":
+        raise ValueError("Unknown cloud method")
+    # Keep the reviewed Windows wire format reproducible across Git EOL modes.
+    def windows_bytes(path):
+        return path.read_text(encoding="utf8").replace("\n", "\r\n").encode()
+    return windows_bytes(OMNI) + b"\r\n\n" + windows_bytes(HERE/"omni_job.py")
+
+
+def guides(root, cfg):
+    if cfg.get("method") != "hunyuan-omni-point":
+        return {}
+    pins = cfg.get("guides", {})
+    if set(pins) != {"source.glb", "control.npy"} or any(
+            sha(local(root, name)) != digest for name, digest in pins.items()):
+        raise ValueError("Missing or changed point controls")
+    return pins
+
+
+def check_controls(root, cfg):
+    if not guides(root, cfg):
+        return
+    import numpy as np
+    # Validate before requesting compute, including self-contained GLB buffers.
+    if (root/"control.npy").stat().st_size > 128 * 1024:
+        raise ValueError("Oversize control data")
+    points = np.load(root/"control.npy", allow_pickle=False)
+    if (not isinstance(points, np.ndarray) or points.shape != (4096, 3)
+            or points.dtype.kind != "f" or not np.isfinite(points).all()):
+        raise ValueError("Require 4096 finite XYZ controls")
+    verify_glb(root/"source.glb", {"sha256":cfg["guides"]["source.glb"]}, geometry_only=True)
+
+
 sys.path[:0] = [str(HERE.parents[3]/"content-studio-workflow/scripts"),
                 str(HERE.parents[2]/"shared")]
 import drive_handoff as drive
@@ -96,6 +137,13 @@ def budget(proof, before, gpu, seconds):
     rate = number(proof["max_hourly"])
     included = number(proof["included"])
     available = min(number(proof["balance"]),included,before["balance"])
+    if seconds == "included":
+        # For a metered run, the receipt must be fresh at dispatch. Recheck
+        # remaining balance and rate throughout the command instead of using
+        # the estimate as a cutoff.
+        if not rate or available < rate * 360 / 3600:
+            raise ValueError("Insufficient included allowance for monitoring and release")
+        seconds = 60
     if (gpu!="T4" or proof["gpu"]!=gpu or proof["included_only"] is not True or
             proof["no_paid_overage"] is not True or not proof["reviewer"].strip() or
             before["count"] or before["rate"] or type(seconds)!=int or seconds<60 or
@@ -141,8 +189,9 @@ def study_clearance(root):
     if (approval["plan"]!=plan or approval["scope"]!="isolated-shape-only" or
             not approval["instruction"].strip() or approval["actor"]!="user" or
             cfg["upload_authorized"] is not True or cfg["layout"]!=LAYOUT or
-            cfg["gpu"]!="T4" or cfg["job_sha256"]!=sha(JOB)):
+            cfg["gpu"]!="T4" or cfg["job_sha256"]!=hashlib.sha256(job_bytes(cfg)).hexdigest()):
         raise ValueError("Require current isolated study authorization")
+    check_controls(root, cfg)
     sheet = local(root,cfg["sheet"])
     data = read(cfg["review"])
     if (sha(sheet)!=cfg["sha256"] or data["sheet"]!=sha(sheet) or
@@ -264,7 +313,7 @@ def release(cli, path, state):
         raise RuntimeError("Release unconfirmed. Inspect owned lease before retry")
 
 
-def verify_glb(path, report):
+def verify_glb(path, report, *, geometry_only=False):
     with path.open("rb") as stream:
         magic,version,length = struct.unpack("<4sII",stream.read(12))
         size,kind = struct.unpack("<I4s",stream.read(8))
@@ -280,8 +329,50 @@ def verify_glb(path, report):
         if (not obj.get("meshes") or any("uri" in row for key in ("buffers","images")
                                        for row in obj.get(key,[]))):
             raise ValueError("Expected self-contained geometry")
+    if geometry_only:
+        return
     for key in ("vertices","faces","peak","vram","seconds","total_seconds"):
         number(report[key],.000001)
+
+def credit_window(state, ceiling, included, current):
+    # Account totals can lag. Bound consumption independently by elapsed
+    # allocation time at the approved maximum rate and keep release reserve.
+    elapsed = max(0, time.time() - state["started"])
+    original = min(included, state["before"]["balance"])
+    remaining = min(original - elapsed * ceiling / 3600, current["balance"])
+    if (not 0 < current["rate"] <= ceiling or current["count"] != 1
+            or remaining * 3600 / ceiling <= 300):
+        raise ValueError("Credit reserve, rate or assignment changed")
+    return remaining * 3600 / ceiling - 180
+
+
+def metered_exec(cli, args, state, ceiling, included, lease):
+    # The native CLI streams via pipes. Drain both continuously via communicate
+    # and retain only usage summaries, never remote stdout or credentials.
+    if cli is not native:
+        return cli(*args, timeout=credit_window(state, ceiling, included, state["assigned"]))
+    with subprocess.Popen(["colab.exe", *map(str, args)], stdin=subprocess.DEVNULL,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          creationflags=subprocess.CREATE_NO_WINDOW,
+                          env=dict(os.environ, NO_COLOR="1", PYTHONUTF8="1")) as proc:
+        try:
+            while True:
+                try:
+                    output, _ = proc.communicate(timeout=60)
+                    if proc.returncode:
+                        raise ValueError("Metered Colab execution failed")
+                    return output.decode("utf8").strip()
+                except subprocess.TimeoutExpired:
+                    owned(cli, state)
+                    current = usage(cli)
+                    credit_window(state, ceiling, included, current)
+                    state["latest_usage"] = dict(current, measured=time.time())
+                    persist(lease, state)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.communicate()
+
 
 def run(root, cli=native):
     cfg = clearance(root)
@@ -313,7 +404,12 @@ def run(root, cli=native):
         folder = Path(folder)
         source = folder/"views.png"
         shutil.copyfile(local(root,cfg["sheet"]),source)
-        payload = JOB.read_bytes()
+        payload = job_bytes(cfg)
+        pins = guides(root, cfg)
+        for filename, pin in pins.items():
+            shutil.copyfile(local(root, filename), folder/filename)
+            if sha(folder/filename) != pin:
+                raise ValueError("Changed control before allocation")
         if sha(source)!=state["source"] or hashlib.sha256(payload).hexdigest()!=state["job"]:
             raise ValueError("Source changed before allocation")
         job = folder/"pilot.py"
@@ -322,11 +418,20 @@ def run(root, cli=native):
             ticket.write_text(drive.begin(session,name),"utf8")
         # Interactive kernels do not guarantee inspect.getsource on cells.
         preview_code = payload.decode().split("def main():")[0]
-        job.write_bytes(("PREVIEW_CODE = "+repr(preview_code)+"\nUSE_DRIVE = "+repr(via_drive)+"\nEXPECTED_SHEET = "+repr(state["source"])+"\n").encode()+payload)
+        job.write_bytes(("EXPECTED_GUIDES = "+repr(pins)+"\nPREVIEW_CODE = "+repr(preview_code)+"\nUSE_DRIVE = "+repr(via_drive)+"\nEXPECTED_SHEET = "+repr(state["source"])+"\n").encode()+payload)
         result = folder/"model.glb"
-        deadline = time.monotonic()+seconds
+        metered = seconds == "included"
+        deadline = None if metered else time.monotonic() + seconds
         def bounded(*args):
-            left = deadline-time.monotonic()
+            if metered:
+                if args[0] == "new":
+                    return cli(*args, timeout=120)
+                included = cfg["allowance"]["included"]
+                left = credit_window(state, ceiling, included, usage(cli))
+                if args[0] == "exec":
+                    return metered_exec(cli, args, state, ceiling, included, lease)
+            else:
+                left = deadline-time.monotonic()
             if left<=0:
                 raise TimeoutError("Pilot deadline")
             return cli(*args,timeout=left)
@@ -339,12 +444,15 @@ def run(root, cli=native):
             if (hardware.upper()!=gpu or state["assigned"]["count"]!=1 or
                     state["assigned"]["rate"]>ceiling or (ceiling>0 and not state["assigned"]["rate"])):
                 raise ValueError("Unexpected allocation or rate")
+            for filename in pins:
+                owned(cli, state)
+                bounded("upload", "-s", name, folder/filename, filename)
             bounded("upload","-s",name,source,"views.png")
             owned(cli,state)
             if via_drive:
                 bounded("upload","-s",name,ticket,"upload.txt")
             # The CLI defaults to 30 seconds without stdout. Model downloads
-            # routinely exceed this. The host still enforces the signed deadline.
+            # routinely exceed this. The host enforces the approved budget or deadline.
             log = bounded("exec","-s",name,"--timeout","0","-f",job)
             for line in log.splitlines():
                 if line.startswith("STUDIO_ERROR "):
@@ -355,7 +463,12 @@ def run(root, cli=native):
             if len(lines)!=1:
                 raise ValueError("Missing or ambiguous job report")
             report = json.loads(lines[0])
-            if (report["source"]!=state["source"] or report["views"]!=["front","left","back","right"]
+            if pins:
+                if (report["source"] != state["source"] or report.get("guides") != pins
+                        or report["views"] != ["front"] or report["weights"] != omni_point.OMNI_WEIGHTS
+                        or report.get("model_revision") != omni_point.OMNI_REV or report.get("code") != omni_point.OMNI_CODE):
+                    raise ValueError("Omni model or input mismatch")
+            elif (report["source"]!=state["source"] or report["views"]!=["front","left","back","right"]
                     or report["weights"]!="d36f5881bcdc56726b73e517cd444c13c60732431622da7268145355c8d38e9c"):
                 raise ValueError("Model or input mismatch")
             bundle = dest/"result.zip"

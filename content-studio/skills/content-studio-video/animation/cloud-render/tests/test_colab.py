@@ -94,6 +94,75 @@ class Cloud(unittest.TestCase):
         with patch.object(app,"clearance",return_value=self.cfg):
             return app.run(self.root,sim)
 
+    def test_omni_requires_both_inputs_and_refuses_wrong_backend(self):
+        self.cfg["method"] = "hunyuan-omni-point"
+        payload = app.job_bytes(self.cfg)
+        compile(payload, "pilot.py", "exec")
+        self.cfg["job_sha256"] = hashlib.sha256(payload).hexdigest()
+        sim = Sim()
+        with self.assertRaisesRegex(ValueError, "point controls"):
+            app.guides(self.root, self.cfg)
+        self.cfg["guides"] = {}
+        for name in ("source.glb", "control.npy"):
+            (self.root/name).write_bytes(name.encode())
+            self.cfg["guides"][name] = app.sha(self.root/name)
+        with self.assertRaisesRegex(ValueError, "Omni model"):
+            self.dispatch(sim)
+        self.assertFalse(sim.active)
+        self.assertEqual([args[3] for verb,args in sim.calls if verb=="upload"],
+                         ["source.glb","control.npy","views.png"])
+        (self.root/"control.npy").write_bytes(b"stale")
+        with self.assertRaisesRegex(ValueError, "point controls"):
+            app.guides(self.root, self.cfg)
+
+    def test_point_preflight_rejects_nonfinite_control(self):
+        import numpy as np
+        self.cfg["method"] = "hunyuan-omni-point"
+        (self.root/"source.glb").write_bytes(b"fixture")
+        np.save(self.root/"control.npy", np.full((4096, 3), np.nan))
+        self.cfg["guides"] = {n:app.sha(self.root/n) for n in ("source.glb", "control.npy")}
+        with self.assertRaisesRegex(ValueError, "finite"):
+            app.check_controls(self.root, self.cfg)
+        with self.assertRaisesRegex(ValueError, "Unknown"):
+            app.job_bytes(dict(method="other"))
+
+    def test_point_success_and_resume(self):
+        self.cfg["method"] = "hunyuan-omni-point"
+        self.cfg["job_sha256"] = hashlib.sha256(app.job_bytes(self.cfg)).hexdigest()
+        self.cfg["guides"] = {}
+        for filename in ("source.glb", "control.npy"):
+            (self.root/filename).write_bytes(filename.encode())
+            self.cfg["guides"][filename] = app.sha(self.root/filename)
+        sim = Sim()
+
+        def point_cli(action, *args, **kwargs):
+            output = sim(action, *args, **kwargs)
+            if action != "exec":
+                return output
+            record = json.loads(output.removeprefix("STUDIO_RESULT "))
+            record.update(guides=self.cfg["guides"], views=["front"], code=app.omni_point.OMNI_CODE,
+                          weights=app.omni_point.OMNI_WEIGHTS, model_revision=app.omni_point.OMNI_REV)
+            return "STUDIO_RESULT " + json.dumps(record)
+
+        result = self.dispatch(point_cli)
+        self.assertTrue(result["released"])
+        self.assertEqual(self.dispatch(point_cli), result)
+        self.assertEqual(sum(action=="exec" for action, _ in sim.calls), 1)
+
+    def test_included_credit_window(self):
+        sim = Sim()
+        self.cfg["seconds"] = "included"
+        self.assertTrue(self.dispatch(sim)["released"])
+        self.assertEqual(len([a for a, _ in sim.calls if a == "exec"]), 1)
+        state = dict(started=time.time()-3700, before=dict(balance=10))
+        sample = dict(rate=1.32, count=1, balance=8)
+        self.assertGreater(app.credit_window(state, 2, 6, sample), 3600)
+        for change in (dict(rate=3), dict(count=2), dict(balance=.05)):
+            with self.assertRaises(ValueError):
+                app.credit_window(state, 2, 6, dict(sample, **change))
+        with self.assertRaises(ValueError):
+            app.credit_window(dict(state, started=time.time()-11000), 2, 6, sample)
+
     def test_success(self):
         sim=Sim()
         result=self.dispatch(sim)
