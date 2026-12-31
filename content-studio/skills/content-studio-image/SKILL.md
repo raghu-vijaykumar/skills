@@ -7,6 +7,8 @@ Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for di
 
 # Content Studio image
 
+During planning, use the [asset library](../content-studio-asset-library/SKILL.md) before creating visual assets. Search local versions first, then free sources. Reuse a verified fit or adapt it. Require 4.5/5 per applicable criterion and a documented search miss before any new generation.
+
 Follow the [identity and render gates](../content-studio-workflow/references/identity-review.md). Approve every character design at intake and compare the first asset before rigging. Require 4.5/5 on every applicable prerequisite before full rendering or resume. Use only affected views and ranges for evaluation and repairs.
 
 Open the [visual catalog](README.md) when choosing a look. UI themes and character illustration styles are separate:

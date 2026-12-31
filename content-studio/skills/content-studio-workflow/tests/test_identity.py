@@ -3,6 +3,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import preflight
@@ -10,6 +11,19 @@ import preflight
 ar = preflight.AUTHORED["engine"]()
 identity = ar.identity
 inc = ar.incremental
+
+
+def asset_fixture(root, plan):
+    # No network or production credit. Exercise real immutable pins against an empty test provider.
+    api = preflight.ASSETS
+    plan["asset_library"] = {}
+    with patch.dict(api["search"].__globals__, external=lambda _: dict(providers=["Poly Haven"], matches={})):
+        for subject in api["subjects"](plan):
+            kind = "character" if any(s.get("cloud", {}).get("character") == subject for s in plan["steps"]) else "image"
+            request = dict(subject=subject, query="synthetic-asset-abc", use="fixture", style="test", kind=kind)
+            decision = dict(select="generate", reviewer="fixture", reason="test only",
+                            reject={}, why_not_adapt="No matching fixture")
+            plan["asset_library"][subject] = api["lock"](root, request, decision)["pin"]
 
 
 def fixture(root, species="human"):
@@ -1095,12 +1109,24 @@ print(json.dumps([dict(key=c['key'],token=c['token'],location=p['context']['loca
                     designs=dict(x=dict(data, guide="asset", brief="asset",
                         guide_sha256=inc.fingerprint(root/"asset"), brief_sha256=inc.fingerprint(root/"asset"))))
         data.update(plan["designs"]["x"])
+        asset_fixture(root, plan)
         preflight.write_json(root/preflight.PLAN_DIR/"plan.json",plan)
         def run(*args):
             return preflight.main(["--folder",str(root),*args])
         def finish(key):
             run("set","--id",key,"--status","done","--evidence","fixture")
+        preflight.write_json(root/preflight.PLAN_DIR/"plan.json", dict(plan, asset_library={}))
+        for action in (["review"], ["approve","--note","fixture"]):
+            with self.assertRaisesRegex(ValueError, "Missing asset-library search"):
+                run(*action)
+        preflight.write_json(root/preflight.PLAN_DIR/"plan.json", plan)
         run("approve","--note","fixture")
+        receipt = root/".content-studio/assets"/(plan["asset_library"]["x"]+".json")
+        saved = receipt.read_bytes()
+        receipt.write_text("{}")
+        with self.assertRaisesRegex(ValueError,"Changed asset search"):
+            preflight.approved(root)
+        receipt.write_bytes(saved)
         with self.assertRaises(ValueError):
             dispatch(root,"proof")
         with self.assertRaisesRegex(ValueError,"Complete I01"):

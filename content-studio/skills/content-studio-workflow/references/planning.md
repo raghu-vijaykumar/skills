@@ -1,5 +1,7 @@
 # Workflow precheck plan and benchmarks
 
+Before plan review, run [asset discovery](../../content-studio-asset-library/README.md) for the top-level visual inventory, named designs and each extra sourced asset. Declare `reuse_assets` and `generate_assets` per step. Pin choices in `asset_library`. Require the weakest applicable rating to reach 4.5/5. A generation pin authorizes sourcing only within the approved plan. Recheck the result before using it as a library asset.
+
 For authored videos, run the [mandatory scene review](scene-review.md) before recording or production. Use separate writing and image passes. Run `storyboard-review --prepare`, fill in evidence and run `storyboard-review`. Require 4.5/5 per applicable rating on the current illustrated PDF, then obtain the creator decision. Repeat after changes. Playback and first-viewer evidence are separate proof and master requirements.
 
 For every authored animation, including direct calls, use the [mandatory authored review](authored-review.md). Before approval, inventory each assembly, part, joint and movement and generate the rubric with preflight's `rubric` command. At proof and master, submit the raw evidence through the checklist. Every applicable rating must reach 4.5/5 independently. Resolve defects through bounded approved repairs or leave the review open. Never close a step with a summary note.

@@ -21,6 +21,8 @@ from fractions import Fraction
 from pathlib import Path
 
 PLAN_DIR = Path(".content-studio/preflight")
+ASSETS = runpy.run_path(str(Path(__file__).resolve().parents[2] /
+                            "content-studio-asset-library/scripts/assets.py"))
 AUTHORED = runpy.run_path(str(Path(__file__).with_name("authored_gate.py")))
 SCENES = runpy.run_path(str(Path(__file__).with_name("scene_review.py")))
 # Resolve beside this script even when a caller imports it by absolute file path.
@@ -445,7 +447,7 @@ def default_steps(kind: str, stage: str | None = None) -> list[dict]:
                  estimated_time="Inspect each design", output="Hashed guides and briefs",
                  acceptance="All named source files match the approved plan"),
             dict(id="I02", title="Review exact design sheets", method_id="character-prompt", required=True,
-                 route="Generate bounded studies. Review matched views, expressions and calibration with the creator.",
+                 route="Reuse matching designs first. Generate only for declared misses. Review matched views and calibration with the creator.",
                  estimated_time="Benchmark one design", output="references.json and explicit sheet decisions",
                  acceptance="Each sheet is complete, calibrated and approved separately by a person")]
     if kind == "linkedin":
@@ -747,6 +749,9 @@ def approved(draft: Path, *, check_media: bool = True) -> tuple[dict, dict, dict
         raise ValueError("Missing review gates")
     if check_media:
         HDR_POLICY["check"](draft, plan)
+    # Legacy approvals stay intact. Replay new sourcing decisions even on resume.
+    if approval.get("asset_policy") or "asset_library" in plan:
+        ASSETS["gate"](draft, plan)
     AUTHORED["scope"](draft, plan)
     return plan, approval, checklist
 
@@ -820,6 +825,8 @@ def main(argv: list[str] | None = None) -> int:
                 "published_video_insights": published_video_insights(draft),
                 "steps": default_steps(args.kind, args.stage),
                 "notes": "Edit routes, steps, estimates and review criteria before asking for approval."}
+        if args.kind in ("design", "remotion"):
+            plan["asset_library"] = {}
         if args.kind == "design":
             plan.update(designs={}, reference_record="references.json")
         if args.kind == "remotion":
@@ -888,7 +895,11 @@ def main(argv: list[str] | None = None) -> int:
         validate_plan(plan)
         AUTHORED["validate_steps"](draft, plan)
         AUTHORED["scope"](draft, plan)
+        choices = ASSETS["gate"](draft, plan)
         print(json.dumps(plan, indent=2, ensure_ascii=False))
+        if choices:
+            print("Reviewed asset choices")
+            print(json.dumps(choices, indent=2, ensure_ascii=False))
         print("Await explicit human review before approve; plan edits invalidate prior approval.")
         return 0
     if args.command == "approve":
@@ -905,7 +916,9 @@ def main(argv: list[str] | None = None) -> int:
         if not note:
             raise ValueError("Human review note is required")
         digest = plan_hash(plan_file)
-        write_json(approval_file, {"approved_at": timestamp(), "review_note": note, "plan_sha256": digest, "gate_version": 1})
+        ASSETS["gate"](draft, plan)
+        write_json(approval_file, {"approved_at": timestamp(), "review_note": note, "plan_sha256": digest,
+                                   "gate_version": 1, "asset_policy": ASSETS["POLICY"]})
         # A changed plan starts a fresh checklist so old completion evidence cannot carry across revisions.
         phases = AUTHORED["phase_plan"](plan)
         write_json(checklist_file, {"plan_sha256": digest, "evaluation_version": 2, "gate_version": 1, "items": [

@@ -79,6 +79,17 @@ class Sim:
 
 
 class Cloud(unittest.TestCase):
+    def test_asset_gate_precedes_allocation(self):
+        (self.root/"shape-study.json").write_text("{}")
+        with patch.object(app, "study_clearance", return_value=self.cfg), patch.object(app, "inspect") as inspect:
+            with self.assertRaisesRegex(ValueError, "Missing asset search pin"):
+                app.run(self.root)
+            for kind, action in (("model", "reuse"), ("image", "generate")):
+                with patch.dict(app.ASSETS, resolve=lambda *_: dict(kind=kind, action=action)):
+                    with self.assertRaises(ValueError):
+                        app.run(self.root)
+            inspect.assert_not_called()
+
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)

@@ -72,7 +72,8 @@ class Authored(unittest.TestCase):
         return preflight.main(["--folder", str(self.root), *args])
 
     def plan_gates(self, cast=None):
-        from test_identity import evidence
+        from test_identity import evidence, asset_fixture
+        asset_fixture(self.root, self.plan)
         # Synthetic files exercise dependency replay without touching a production draft.
         self.plan["render_policy"] = dict(frames=3, sources=["check.dat"])
         source = self.root/"check.dat"

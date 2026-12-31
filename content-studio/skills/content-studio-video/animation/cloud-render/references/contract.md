@@ -1,5 +1,7 @@
 # Windows Colab T4 contract
 
+Before authorization, [search the asset library](../../../../content-studio-asset-library/README.md) for a model or character. An isolated study needs the generation pin in `shape-study.json` as `asset_search`, bound to the `character` ID (default literal `character`). In production set `asset_library[step.cloud.character]` in the approved plan. A reuse decision blocks allocation. Existing isolated leases remain recoverable without a new allocation.
+
 ## Before spending
 
 Use [CLI version 0.8.1](https://pypi.org/project/google-colab-cli/0.8.1/) through native Windows with Pillow. Authentication is interactive outside the runner. Only the CLI submits jobs. Neither WSL nor a notebook browser is used. An active account balance cannot establish its origin, subscription terms or T4 capacity. Google describes [resource limits and free-tier fallback](https://research.google.com/colaboratory/intl/en-GB/faq.html). Never enable purchases. Do not assert an unverified personal billing setting.

@@ -8,6 +8,8 @@
 
 ## 1. Research and plan
 
+- Before creating each visual asset, run [asset discovery](../skills/content-studio-asset-library/SKILL.md). Reuse eligible local versions first, then check free sources and adaptation. Pin each choice or justified generation request. Require every applicable rating to reach 4.5/5.
+
 - Follow [Content Studio](../skills/content-studio/SKILL.md) and [Video](../skills/content-studio-video/SKILL.md). Run the [precheck](../skills/content-studio-workflow/SKILL.md) for channel settings, prior decisions, media, tools and storage. Start or resume the [checklist](../skills/content-studio/references/lifecycle-checklist.md).
 - Read primary sources. Compare independent scholarship, local accounts and conflicting evidence. For sacred texts, check original wording and multiple translations where available.
 - Map claims and scenes to links, editions and pages or verses. Separate fact, tradition, interpretation and invention. Flag uncertainty, verify cultural details and clear asset rights.

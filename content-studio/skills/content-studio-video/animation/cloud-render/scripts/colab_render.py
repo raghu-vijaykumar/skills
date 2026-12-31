@@ -60,7 +60,7 @@ sys.path[:0] = [str(HERE.parents[3]/"content-studio-workflow/scripts"),
 import drive_handoff as drive
 import model_review
 from task_temp import scratch
-from preflight import approved, check_storyboard, AUTHORED, write_json
+from preflight import approved, check_storyboard, ASSETS, AUTHORED, write_json
 
 
 def sha(p):
@@ -208,7 +208,15 @@ def study_clearance(root):
 
 def clearance(root):
     if (root/"shape-study.json").exists():
-        return study_clearance(root)
+        cfg = study_clearance(root)
+        # A completed isolated job may still be recovered without allocating a new GPU.
+        if cfg.get("asset_search") or not (root/".content-studio"/"cloud-render"/cfg["plan"]/"lease.json").exists():
+            choice = ASSETS["resolve"](root, cfg.get("asset_search"), cfg.get("character", "character"))
+            if choice["kind"] not in ("character", "model"):
+                raise ValueError("Search character geometry before a new cloud study")
+            if choice["action"] != "generate":
+                raise ValueError("Reuse the reviewed asset instead of starting a new cloud job")
+        return cfg
     plan, signature, checklist = approved(root)
     target = plan.get("phase_steps",{}).get("S02A","S02A")
     stages = {row["id"]:row.get("gates",{}).get("identity") for row in checklist["items"]}
@@ -218,6 +226,7 @@ def clearance(root):
     check_storyboard(root,plan,checklist)
     AUTHORED["prerequisites"](root,plan,checklist,write_json,target)
     cfg = next(x for x in plan["steps"] if x["id"]==target)["cloud"]
+    ASSETS["gate"](root, plan)
     cast = plan["authored_review"]["inventory"]["cast"]["characters"]
     actor = cast[cfg["character"]]
     sheet = local(root,cfg["sheet"])

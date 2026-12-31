@@ -7,6 +7,8 @@ Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for di
 
 # Cinematic documentary
 
+Search the [asset library](../../../content-studio-asset-library/SKILL.md) before creating reconstructions, props and environments. Reuse verified fits first, with every applicable rating at least 4.5/5.
+
 Author one complete thought per natural take before assigning visual windows. Keep related sentences together across cuts. Give split cues the same contiguous `paragraph` ID. Start a new ID only for a completed topic. Never space sentences evenly over footage. Listen to the actual joins. Allow up to 0.9 s within a thought and at least 1 s between topics. Move cuts or revise the paragraph if it cannot fit at natural speed.
 
 Use this route when an evidence-led or chronological STEM story benefits from a continuous camera through original diagrams, archival material, and spatial visual metaphors. This is the canonical Content Studio entrypoint. It vendors the MIT-licensed [cinematic-skill](https://github.com/Moh4696/cinematic-skill) at commit `bf435561c6203f90f971300efe952b68b5ec3417`; keep [LICENSE](LICENSE), [source notes](references/source.md), and upstream documentation with the code.

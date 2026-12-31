@@ -5,6 +5,8 @@ description: Run a bounded, approved multiview character shape study on a Colab 
 
 # Cloud character study
 
+During planning, use the [asset library](../../../content-studio-asset-library/SKILL.md) before creating visual assets. Search local versions first, then free sources. Reuse a verified fit or adapt it. Require 4.5/5 per applicable criterion and a documented search miss before any new generation.
+
 Use [Content Studio preflight](../../../content-studio-workflow/SKILL.md) and the [identity workflow](../../../content-studio-workflow/references/identity-review.md). This skill covers one isolated shape candidate or an S02A diagnostic asset. Never dispatch a movie, rig, paid top-up or substitute GPU. Keep paused local builds paused.
 
 1. Inspect native Windows with `uv tool install google-colab-cli==0.8.1` if missing. Run `python -B scripts/colab_render.py inspect`. Sign in separately with `colab usage` if required. Never paste tokens or authorization codes. Verify usage, zero other assignments, access rights and source eligibility. Do not infer available hardware or credit origin from a positive balance.

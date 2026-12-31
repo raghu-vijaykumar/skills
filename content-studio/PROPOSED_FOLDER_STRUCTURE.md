@@ -5,6 +5,7 @@ This is the editable map for the migrated bundle. Every directory below with `SK
 ```text
 content-studio/skills/
   content-studio/                    lifecycle router
+  content-studio-asset-library/      search, verify and reuse visual assets before generation
   content-studio-workflow/           mandatory precheck and checklist
   content-studio-social/
     SKILL.md                         platform and operation router

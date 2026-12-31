@@ -7,6 +7,8 @@ Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for di
 
 # content-studio-video-engineering-3d
 
+During planning, use the [asset library](../../../content-studio-asset-library/SKILL.md) before creating visual assets. Search local versions first, then free sources. Reuse a verified fit or adapt it. Require 4.5/5 per applicable criterion and a documented search miss before any new generation.
+
 Use the [code-first 3D workflow](references/code-first-explainer.md) for a mechanism explainer that starts from an idea or a reference video. Carry stable IDs from the timed storyboard into the model sources, scene code, and critique evidence.
 
 Before creating a reusable model for a channel, search that channel's `assets/3d/library/catalog.py` when it exists. Verify the candidate's exact ID and version, rights, source hashes, per-part review, motion proof, and known video uses. Pin the version in the draft asset lock; an experimental asset may be used only in a held proof, and a rejected asset must not enter a master. Keep the editable mesh, rig, textures and motion evidence in the channel asset library rather than this skill repository. A verified hash or passing mesh audit does not replace the narrated-shot and exact-master visual gates.

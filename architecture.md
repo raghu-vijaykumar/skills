@@ -1,5 +1,24 @@
 # Content Studio architecture
 
+## Visual asset sourcing
+
+```mermaid
+flowchart LR
+  Need[Inventory and intended use] --> Local[Channel versions and indexes]
+  Local -->|eligible| Verify[Rights, hashes and individual ratings]
+  Local -->|no fit| Search[Free provider search]
+  Search -->|candidate| Review[Inspect or adapt in isolation]
+  Review -->|register version| Verify
+  Search -->|all rejected with reasons| Miss[Generation request]
+  Verify -->|each at least 4.5| Pin[Plan plus search receipt]
+  Miss --> Pin
+  Pin --> Replay[Recheck on approval and execution]
+  Replay -->|stale| Local
+  Replay -->|current| Stage[Normal production and quality gates]
+```
+
+The [asset library](content-studio/skills/content-studio-asset-library/README.md) runs during planning, ahead of creation. The channel owns immutable version directories. The draft owns decision receipts. Preflight checks authored inventory, design IDs, declared step assets and cloud generation. The runner gives consumers reviewed file paths and hashes. Independent render, identity, animation and delivery gates still apply. Direct tools outside these runners rely on skill instructions. Legacy approval records stay unchanged.
+
 **Production review gates**   [Editable draw.io](content-studio/architecture.drawio) · [Open SVG](content-studio/architecture.svg) · [Character spec](specs/044-character-production/spec.md) · [Decision guide](specs/044-character-production/quickstart.md)
 
 ![Evidence, character and render gates](content-studio/architecture.svg)

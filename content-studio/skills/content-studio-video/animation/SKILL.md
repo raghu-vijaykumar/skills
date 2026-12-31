@@ -7,6 +7,8 @@ Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for di
 
 # content-studio-video-animation
 
+During planning, use the [asset library](../../content-studio-asset-library/SKILL.md) before creating visual assets. Search local versions first, then free sources. Reuse a verified fit or adapt it. Require 4.5/5 per applicable criterion and a documented search miss before any new generation.
+
 For every authored animation, including direct calls, use the [mandatory authored review](../../content-studio-workflow/references/authored-review.md). Before approval, inventory each assembly, part, joint and movement and generate the rubric with preflight's `rubric` command. At proof and master, submit the raw evidence through the checklist. Every applicable rating must reach 4.5/5 independently. Resolve defects through bounded approved repairs or leave the review open. Never close a step with a summary note.
 
 For evidence-led STEM stories with a continuous camera world, use the [cinematic documentary](cinematic-documentary/SKILL.md) route. Its new projects generate measured word cues; use those onsets for visual changes and review the full rendered film.

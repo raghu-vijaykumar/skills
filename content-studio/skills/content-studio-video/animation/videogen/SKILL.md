@@ -7,6 +7,8 @@ Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for di
 
 # Content Studio Animate
 
+Use the [asset library](../../../content-studio-asset-library/SKILL.md) during planning. Reuse approved versions before creating new assets. Pin the reviewed choice and require 4.5/5 per individual criterion.
+
 Author one complete thought per natural take before assigning visual windows. Keep related sentences together across cuts. Give split cues the same contiguous `paragraph` ID. Start a new ID only for a completed topic. Never space sentences evenly over footage. Listen to the actual joins. Allow up to 0.9 s within a thought and at least 1 s between topics. Move cuts or revise the paragraph if it cannot fit at natural speed.
 
 For a general-audience explainer, show a familiar object or consequence in the opening shot and ask a curiosity question about it. Explain through visible cause and effect. On the measured timing of meaningful spoken words, introduce objects or make them move, connect, transform, or reveal a state change. Let connective words carry the action. Keep each action readable at playback speed and phone size.

@@ -3,7 +3,7 @@
 import argparse, hashlib, json, os, subprocess, sys, time
 from pathlib import Path
 from render_guard import dispatch
-from preflight import AUTHORED, approved, check_storyboard, write_json
+from preflight import ASSETS, AUTHORED, approved, check_storyboard, write_json
 
 def digest(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
@@ -149,10 +149,15 @@ def main():
                 return "inspect interrupted operation before resetting"
             budget = 1 + max(0, min(int(step.get("retries", 1)), 5))
             for attempt in range(old.get("attempt", 0), budget):
+                # Revalidate prior to retries too. Never substitute a generator for a stale file.
+                env = os.environ.copy()
+                if signed.get("asset_policy") or "asset_library" in live:
+                    assets = ASSETS["gate"](root, live)
+                    env["CONTENT_STUDIO_ASSETS"] = json.dumps(assets, separators=(",", ":"))
                 if job:
                     dispatch(root, job)
                 record("running", fingerprint=fingerprint, attempt=attempt+1)
-                result = subprocess.run(cmd, cwd=root, check=False,
+                result = subprocess.run(cmd, cwd=root, check=False, env=env,
                                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
                 if result.returncode == 0 and all(p.is_file() for p in outputs):
                     break

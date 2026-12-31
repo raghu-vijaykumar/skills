@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "methods": [
+    {
+      "id": "asset-subjects",
+      "script": "scripts/assets.py",
+      "status": "supported",
+      "review": "List required planning IDs."
+    },
+    {
+      "id": "asset-search",
+      "script": "scripts/assets.py",
+      "status": "supported",
+      "review": "Search local assets first and inspect external leads if needed."
+    },
+    {
+      "id": "asset-fetch",
+      "script": "scripts/assets.py",
+      "status": "supported",
+      "review": "Stage a bounded Poly Haven package with transfer checks."
+    },
+    {
+      "id": "asset-template",
+      "script": "scripts/assets.py",
+      "status": "supported",
+      "review": "Prepare independent ratings for the selected kind."
+    },
+    {
+      "id": "asset-register",
+      "script": "scripts/assets.py",
+      "status": "supported",
+      "review": "Verify exact files, rights, evidence and the weakest score."
+    },
+    {
+      "id": "asset-lock",
+      "script": "scripts/assets.py",
+      "status": "supported",
+      "review": "Pin a reviewed choice or documented search miss."
+    },
+    {
+      "id": "asset-resolve",
+      "script": "scripts/assets.py",
+      "status": "supported",
+      "review": "Revalidate a receipt offline before consuming it."
+    }
+  ]
+}
