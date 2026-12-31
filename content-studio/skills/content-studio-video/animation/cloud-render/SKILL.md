@@ -14,3 +14,7 @@ Use [Content Studio preflight](../../../content-studio-workflow/SKILL.md) and th
 5. Compare the downloaded GLB and six body and face projections against the approved design, including both held-out views. Check camera orientation and scale first. Route specific defects through bounded correction, dependency retest and rollback. No automatic approval or promotion. Require independent rig, action and final output checks downstream.
 
 Keep disposable files in a unique run under Windows `%TEMP%\content-studio`. In `finally`, release owned compute and clean only that run after consumers exit. Preserve the durable lease and results. Run temporary work via [task_temp.py](../../shared/task_temp.py). See [limitations and evidence](references/contract.md) before claiming cloud success.
+
+## Reusable characters
+
+Follow the [component workflow](../../../content-studio-workflow/references/identity-review.md#editable-characters) for every character. Start from an existing version, template or one isolated reconstruction. Inspect the underlying body, separate movable pieces and test the assembled likeness and every applicable component at S02A before rigging. Keep diagnostic candidates out of the production library until reviewed.

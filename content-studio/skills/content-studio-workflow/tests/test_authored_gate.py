@@ -92,6 +92,10 @@ class Authored(unittest.TestCase):
                 for key, family in cells.get(name, {}).items():
                     spec["requirements"][key] = dict(next(iter(spec["requirements"].values())),
                                                       family=family, criterion=key)
+                if stage == "asset" and cast:
+                    for key, actor, sources in gate["component_cells"](cast):
+                        spec["inputs"].update({s:dict(path=s) for s in sources})
+                        spec["requirements"][key].update(subject=actor, scope="asset", inputs=["e", *sources])
                 request = review.incremental.evaluate(self.root, spec, {})
                 preflight.write_json(self.root/spec["observations"], {
                     k: dict(token=v["token"], reviewer="fixture", location="frame one",
@@ -182,6 +186,25 @@ class Authored(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Duplicate"):
             run()
 
+    def test_component_readiness(self):
+        from test_identity import fixture
+        cast = fixture(self.root, "cattle")
+        row = cast["instances"][0]
+        row.update(representation="3d", model_sources={"animal.blend":"fixture"})
+        with self.assertRaisesRegex(ValueError, "inventory components"):
+            list(gate["component_cells"](cast))
+        parts = dict(body=["trunk"], face=["muzzle"], eyes=["left", "right"], mouth=["jaw"],
+                     feet=["hooves"], hair=["coat"], horns=["horn-L","horn-R"])
+        omitted = dict(hands="Hooves instead", garment="Unclothed cow", accessories="No collar")
+        cast["construction"] = dict(x=dict(components=parts, omissions=omitted))
+        cells = list(gate["component_cells"](cast))
+        self.assertIn(("build/x/horns/horn-R/clearance","x",{"animal.blend"}), cells)
+        with self.assertRaisesRegex(ValueError, "independent asset"):
+            gate["validate_components"]({}, cast)
+        omitted["hands"] = ""
+        with self.assertRaisesRegex(ValueError, "inventory components"):
+            list(gate["component_cells"](cast))
+
     def test_fk_candidate_replays_model_before_and_after_build(self):
         import os
         import subprocess
@@ -215,6 +238,7 @@ bpy.ops.wm.save_as_mainfile(filepath={str(model)!r})"""
             row["representation"] = "3d"
             if row["stage"] == "asset":
                 row["model_sources"] = {model.name: fk.digest(model)}
+        cast["construction"] = dict(x=dict(components={key:[key] for key in gate["COMPONENTS"]}))
         self.plan_gates(cast)
         rig = next(s for s in self.plan["steps"] if s["id"]=="S02R")
         output = self.root/"rig.blend"
@@ -230,6 +254,14 @@ bpy.ops.wm.save_as_mainfile(filepath={str(model)!r})"""
                 worker.assert_not_called()
             self.call("set", "--id", "S02A", "--status", "done", "--evidence", "checked")
             self.assertTrue(fk.build(self.root,"x",blender,True)["eligible"])
+            scores = self.root/"S02A-answers.json"
+            original_scores = scores.read_bytes()
+            changed = preflight.read_json(scores)
+            changed["build/x/hair/hair/clearance"]["score"] = 4.49
+            preflight.write_json(scores, changed)
+            with self.assertRaises(ValueError):
+                fk.build(self.root, "x", blender, True)
+            scores.write_bytes(original_scores)
             answer = self.root/"S02A-character.json"
             valid = answer.read_bytes()
             wrong = preflight.read_json(answer)

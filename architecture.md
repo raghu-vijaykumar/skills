@@ -74,3 +74,7 @@ After S01I, the [Windows cloud-render skill](content-studio/skills/content-studi
 ### Reference readiness and model promotion
 
 An [isolated study](content-studio/skills/content-studio-video/animation/cloud-render/references/contract.md#isolated-shape-study) may run before production clearance. Its output is a candidate and a list of unresolved corrections. Source suitability and model geometry are separate judgments. The S02A gate reconstructs the model obligations, checks the bound revision, replays the individual findings and requires matched comparisons before S02R. Rig and performance reviews still judge each action independently.
+
+## Reusable characters
+
+Follow the [component workflow](content-studio/skills/content-studio-workflow/references/identity-review.md#editable-characters) for every character. Start from an existing version, template or one isolated reconstruction. Inspect the underlying body, separate movable pieces and test the assembled likeness and every applicable component at S02A before rigging. Keep diagnostic candidates out of the production library until reviewed.

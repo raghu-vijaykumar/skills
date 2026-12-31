@@ -38,3 +38,7 @@ For 2D, 2.5D, 3D and hybrid work with authored heroes, use the [per-part and per
 For approved multiview shape tests, use [cloud render](cloud-render/SKILL.md) after reference clearance and before rigging. Recheck every angle before promotion.
 
 Separate [reference readiness, model quality and motion](../../content-studio-workflow/references/identity-review.md#reference-readiness-before-shape-generation). Revisit every tracked issue on the assembled 3D model at 4.5 before rigging.
+
+## Reusable characters
+
+Follow the [component workflow](../../content-studio-workflow/references/identity-review.md#editable-characters) for every character. Start from an existing version, template or one isolated reconstruction. Inspect the underlying body, separate movable pieces and test the assembled likeness and every applicable component at S02A before rigging. Keep diagnostic candidates out of the production library until reviewed.

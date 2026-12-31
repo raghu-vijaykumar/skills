@@ -414,6 +414,8 @@ def character_step(root, step, write, prior=None, plan_hash=None):
     """Direct still-image jobs and isolated asset approvals use the same gate."""
     settings = step["identity"]
     stage = settings["stage"]
+    if stage == "asset":
+        validate_components(step, settings["cast"])
     module = engine().identity
     file = local(root, settings["evidence"])
     observations = module.inc.parse(file.read_bytes()) if file.is_file() else {}
@@ -451,7 +453,7 @@ def character_step(root, step, write, prior=None, plan_hash=None):
 PHASES = {
     "S01I": ("Approve design references", "design", ""),
     "S02V": ("Lock the voice and cue clock", None, "performance"),
-    "S02A": ("Match the isolated redraw or blockout", "asset", "geometry materials"),
+    "S02A": ("Verify likeness and editable components before rigging", "asset", "geometry materials"),
     "S02R": ("Prove deformation and expression", "rig", "rigging"),
     "S02B": ("Review blocking before animation", "blocking", "motion acting contact"),
     "S03P": ("Inspect animated shots before assembly", "shot",
@@ -476,10 +478,66 @@ def ordered_steps(steps):
     return result
 
 
+# Bind the editable assembly once per character revision. Poses and individual
+# appearance checks remain in the existing identity and movement ledgers.
+COMPONENTS = ("body", "face", "eyes", "mouth", "hands", "feet", "hair", "garment", "accessories")
+
+
+def component_cells(cast):
+    for name, actor in cast.get("characters", {}).items():
+        assets = [r for r in cast["instances"] if r["character"] == name and r["stage"] == "asset"]
+        sources = {path for r in assets for path in r.get("model_sources", {})}
+        volume = any("3d" in r["representation"].lower() for r in assets) or any(
+            Path(path).suffix.lower() in {".blend", ".glb", ".gltf", ".fbx", ".obj", ".usd"} for path in sources)
+        # Drawings still need an assembly review. The construction requirements
+        # below apply to editable models, including creatures and background cast.
+        base = f"build/{name}/"
+        if not volume and not sources and not cast.get("construction", {}).get(name):
+            continue
+        yield base+"assembly", name, sources
+        if not volume and not cast.get("construction", {}).get(name):
+            continue
+        if not sources or any(not r.get("model_sources") for r in assets):
+            raise ValueError(f"{name}: pin the editable model for each asset view")
+        construction = cast.get("construction", {}).get(name, {})
+        parts = construction.get("components", {})
+        omissions = construction.get("omissions", {})
+        if (not isinstance(parts, dict) or not parts or not isinstance(omissions, dict)
+                or parts.keys() & omissions.keys() or not set(COMPONENTS) <= parts.keys() | omissions.keys()
+                or not all(engine().TEXT(reason) for reason in omissions.values())):
+            raise ValueError(f"{name}: inventory components or explain each omission")
+        yield base+"topology", name, sources
+        yield base+"materials", name, sources
+        seen = set()
+        for group, members in parts.items():
+            if not isinstance(members, list) or not members or not engine().TEXT(group) or "/" in group:
+                raise ValueError(f"{name}: empty component group")
+            for part in members:
+                if not engine().TEXT(part) or "/" in part or part in seen:
+                    raise ValueError(f"{name}: duplicate or invalid component")
+                seen.add(part)
+                for check in ("integrity", "attachment", "editability", "clearance"):
+                    yield base+group+"/"+part+"/"+check, name, sources
+
+
+def validate_components(step, cast):
+    graph = step.get("evaluation", {})
+    for key, name, sources in component_cells(cast):
+        row = graph.get("requirements", {}).get(key, {})
+        paths = {graph["inputs"][i]["path"] for i in row.get("inputs", [])}
+        if (row.get("subject") != name or row.get("scope") != "asset"
+                or row.get("criterion") != key or row.get("applicable") is not True
+                or row.get("family") != ("materials" if key.endswith("/materials") else "geometry")
+                or not sources <= paths or not paths - sources):
+            raise ValueError(f"{key}: bind independent asset evidence and the model sources")
+
+
 def required_cells(inv):
     """Map every planned observation to the first usable evidence, never a family sample."""
     ar = engine()
     result = {}
+    for key, _, _ in component_cells(inv.get("cast") or {}):
+        result.setdefault("S02A", {})[key] = "materials" if key.endswith("/materials") else "geometry"
     matrix = ar.coverage(dict(inv, evaluation_version=2))
     for key in matrix["properties"]["requirements"]:
         family = key.split("/")[2].split(".")[0]
@@ -782,6 +840,15 @@ def validate_steps(root, plan):
             if settings["stage"] not in ("asset", "image", "rig", "blocking", "shot") or not step.get("required"):
                 raise ValueError("Require a character review step")
             engine().identity.inventory(settings["cast"])
+            if settings["stage"] == "asset":
+                validate_components(step, settings["cast"])
+            elif not phase and settings["stage"] in ("rig", "blocking", "shot") and any(component_cells(settings["cast"])):
+                # A standalone downstream command must have a replayable predecessor.
+                earlier = plan["steps"][:plan["steps"].index(step)]
+                if not any(s.get("required") and s.get("identity", {}).get("stage") == "asset"
+                           and s["identity"]["cast"] == settings["cast"]
+                           and s["identity"]["evidence"] == settings.get("model_evidence") for s in earlier):
+                    raise ValueError("Require the matching asset gate before direct character work")
             validate_adapter(settings)
             repairs = settings.get("repairs", [])
             if (type(settings.get("auto_repair", False)) is not bool or len(repairs) > 2

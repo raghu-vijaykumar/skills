@@ -76,3 +76,7 @@ For shot-aware sound selection, an approved workflow plan may bind a `shot-sfx-s
 At S02A a [T4 cloud study](../content-studio-video/animation/cloud-render/SKILL.md) requires approved views, individual 4.5 scores, private upload authorization, a full-job included-unit budget and an owned release receipt. It cannot authorize rigging or film output.
 
 An [isolated shape study](references/identity-review.md#reference-readiness-before-shape-generation) may track repairable reference defects for S02A. No open correction can pass into rigging.
+
+## Reusable characters
+
+Follow the [component workflow](references/identity-review.md#editable-characters) for every character. Start from an existing version, template or one isolated reconstruction. Inspect the underlying body, separate movable pieces and test the assembled likeness and every applicable component at S02A before rigging. Keep diagnostic candidates out of the production library until reviewed.
