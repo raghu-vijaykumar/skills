@@ -3,6 +3,8 @@ name: content-studio
 description: Route a Content Studio idea or supplied media through approved production, review, publication, and archive.
 ---
 
+Every new reel, Short and long-form video includes music by default. For each new video or audio production, search the live [YouTube Studio Audio Library](https://www.youtube.com/audiolibrary) for music and relevant sound effects. Use only this library for added tracks and effects. Follow the creator’s explicit sound direction, including silence, and preserve existing approved mixes. Keep isolated stems clean. Follow the [music and SFX workflow](../content-studio-video/audio/music/SKILL.md) at intake, on the timeline and during exact-master review.
+
 For every video, load channel defaults and run [preflight](../content-studio-workflow/SKILL.md) first. [Shorts](../content-studio-video/review/critique/references/artifact-scoring.md#shorts) require all three gates.
 
 Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for disposable files, including helper scripts, downloaded candidates, frames, logs and caches. Pass absolute scratch paths to tools. Keep deliverables and required evidence outside it. In `finally`, after all workers finish, remove only this run on success or failure. Preserve and report pending review or resume dependencies. For synchronous commands use [the task runner](../content-studio-video/shared/task_temp.py) with `python <runner> <task> -- <command> ...` and `{temp}` in scratch arguments.

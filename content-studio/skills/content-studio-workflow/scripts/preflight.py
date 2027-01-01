@@ -419,6 +419,19 @@ def profile(draft: Path, sample: Path | None, planned_minutes: float | None,
     return report
 
 
+# Keep the audio policy on existing plan steps so approved revisions and IDs stay stable.
+AUDIO_DISCOVERY = (
+    "Search the live YouTube Studio Audio Library for each new video. "
+    "Use only YouTube Audio Library music and relevant SFX for reels, Shorts and long-form videos. "
+    "Plan a music bed by default and map effects to meaningful actions or sounds. "
+    "Record source, credits, hashes and cue times, or the creator's explicit exception. "
+)
+AUDIO_CHECK = (
+    "Listen to the full master. Check music under speech, smooth rises in pauses, "
+    "SFX timing and tails, loudness, peak and attribution. Document any omitted cues."
+)
+
+
 def default_steps(kind: str, stage: str | None = None) -> list[dict]:
     if kind == "album":
         # Keep selection and proof review separate from final page inspection.
@@ -472,16 +485,16 @@ def default_steps(kind: str, stage: str | None = None) -> list[dict]:
         # The approved plan is followed by a separately reviewed timeline.
         return [
             {"id": "S01", "title": "Review sources and rights", "route": "Inspect the supplied manual render, source hash, channel rules, and requested post-edit stages", "estimated_time": "Estimate after intake", "output": "render and rights notes", "acceptance": "Manual render and constraints recorded", "required": True},
-            {"id": "S02", "title": "Plan requested operations", "route": "Name requested picture, voice, music, audio, transition, and graphic methods; benchmark bounded candidates and select only timeline-ready adapters", "estimated_time": "Estimate from bounded samples", "output": "approved methods, costs, fallbacks, and review criteria", "acceptance": "Every method has timeline support or is marked unsupported before export", "required": True},
+            {"id": "S02", "title": "Plan requested operations", "route": AUDIO_DISCOVERY + "Name requested picture, voice, music, audio, transition, and graphic methods; benchmark bounded candidates and select only timeline-ready adapters", "estimated_time": "Estimate from bounded samples", "output": "approved methods, costs, fallbacks, and review criteria", "acceptance": "Every method has timeline support or is marked unsupported before export", "required": True},
             {"id": "S03", "title": "Create delivery timeline", "route": "Record source ranges, approved cuts, timed picture and audio operations, voice assets, transitions, graphics, and output settings in an immutable timeline revision", "estimated_time": "Estimate from edit and cue count", "output": ".content-studio/timeline/timeline-v001.json and review summary", "acceptance": "Resolved duration, timing, asset hashes, and supported methods validate", "required": True},
             {"id": "S04", "title": "Review and approve timeline", "route": "Show the exact revision, voice and effect previews, timing and output settings; obtain separate human approval of its fingerprint", "estimated_time": "At least affected ranges plus voice listening", "output": "human timeline approval record", "acceptance": "Approval matches the plan, timeline, assets, and render settings", "required": True},
             {"id": "S05", "title": "Render approved timeline once", "route": "Compile all supported approved picture and audio operations into one delivery export; refuse unsupported operations before encode", "estimated_time": "Estimate from used frames, inference pilot, and one encode", "output": "final master and render record", "acceptance": "One delivery encode with all approved operations and no full intermediate master", "required": True},
-            {"id": "S06", "title": "Review exact final render", "route": "Watch affected ranges and full delivered picture and audio; check timing, sync, quality, and side effects", "estimated_time": "At least full runtime plus inspection", "output": "reviewed master and evidence", "acceptance": "Delivered master matches approval and has no unchecked side effects", "required": True},
+            {"id": "S06", "title": "Review exact final render", "route": "Watch affected ranges and full delivered picture and audio; check timing, sync, quality, and side effects", "estimated_time": "At least full runtime plus inspection", "output": "reviewed master and evidence", "acceptance": AUDIO_CHECK + " Confirm the approved picture and audio.", "required": True},
         ]
     # Decide what belongs in the film before spending time refining individual objects.
     # Keep this in new authored plans only. Approved checklists and manual edits keep their own order.
     return AUTHORED["ordered_steps"]([
-        {"id": "S01", "title": "Review sources and rights", "route": "Inspect source, channel rules, existing work and approvals", "estimated_time": "Estimate after intake", "output": "source and rights notes", "acceptance": "Source and usage constraints recorded", "required": True},
+        {"id": "S01", "title": "Review sources and rights", "route": AUDIO_DISCOVERY + "Inspect source, channel rules, existing work and approvals", "estimated_time": "Estimate after intake", "output": "source and rights notes", "acceptance": "Source and usage constraints recorded", "required": True},
         {"id": "S02", "title": "Approve illustrated storyboard",
          "route": "Generate draft storyboard sheets by default, three panels per scene and up to four related scenes per image. Review each timed panel with dialogue and sound cues in the same PDF after every revision.",
          "estimated_time": "Estimate after outline", "output": "storyboard.pdf",
@@ -503,7 +516,7 @@ def default_steps(kind: str, stage: str | None = None) -> list[dict]:
          "estimated_time": "Estimate from changed shots and comparison renders", "output": "updated cut, proof scores and retests",
          "acceptance": "All applicable object and scene axes meet 4.5/5 with no unresolved defects", "required": True},
         {"id": "S07", "title": "Diagnose upscale and color", "route": "Use system profile and short source-linked previews; choose SKIP/FIX/REVIEW per issue; favor used timeline ranges", "estimated_time": "See system profile; AI unknown until pilot", "output": "comparison frames/clips and decision report", "acceptance": "Measured gains and side effects reviewed; HDR/DV handled explicitly", "required": True},
-        {"id": "S08", "title": "Review audio and music", "route": "Diagnose, compare bounded candidates, verify selected mix", "estimated_time": "Estimate after audio diagnosis", "output": "audio review evidence", "acceptance": "Listening and loudness checks complete", "required": True},
+        {"id": "S08", "title": "Review audio and music", "route": AUDIO_CHECK, "estimated_time": "Estimate after audio diagnosis", "output": "audio review evidence", "acceptance": "Music, relevant SFX, speech ducking and rights evidence reviewed", "required": True},
         {"id": "S09", "title": "Review exact final render", "route": "Render the revised master, watch and listen at normal speed, rescore the inventory and check affected ranges", "estimated_time": "Render estimate plus full runtime and inspection", "output": "final master and review note", "acceptance": "Human reviewed delivered frames and audio", "required": True},
         {"id": "S10", "title": "Prepare publication package", "route": "Derive metadata from evidence; review thumbnail, rights, credits and package", "estimated_time": "Estimate after metadata review", "output": "title, description, thumbnail and package review", "acceptance": "Publication candidate reviewed; publishing separately authorized", "required": True},
     ])

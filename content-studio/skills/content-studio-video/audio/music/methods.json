@@ -2,6 +2,12 @@
   "schema_version": 1,
   "methods": [
     {
+      "id": "attach",
+      "script": "scripts/music.py",
+      "status": "supported",
+      "review": "Verify the Studio search, exact download, license, credit and audible cue against the current timeline"
+    },
+    {
       "id": "select",
       "script": "scripts/music.py",
       "status": "supported",

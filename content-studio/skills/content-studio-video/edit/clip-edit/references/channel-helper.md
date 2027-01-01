@@ -440,27 +440,7 @@ exposes the same flags when it builds its timeline.
 
 ## Music selection
 
-Use [content-studio-video-music](../../../audio/music/SKILL.md) to shortlist and
-approve background music from YouTube Audio Library or Pixabay Music. Tracks are
-cataloged locally under [assets/music](../../../../../assets/music/README.md); the MP3s
-stay in the gitignored `local/` folder because neither license allows
-redistribution in this public repository. The manifest, credits, and selection
-record are committed.
-
-```powershell
-node content-studio/scripts/music-library.mjs init
-node content-studio/scripts/music-library.mjs open
-node content-studio/scripts/music-library.mjs open --source pixabay
-node content-studio/scripts/music-library.mjs add "C:\path\track.mp3" --category cinematic --title "Track" --artist "Artist" --license youtube-audio-library
-python content-studio/skills/content-studio-video/audio/music/scripts/music.py review --channel out-of-office --draft <id> --category cinematic --count 5
-python content-studio/skills/content-studio-video/audio/music/scripts/music.py select --channel out-of-office --draft <id> --track "Track"
-```
-
-Download manually from the selected source, then use `add` or `scan`. Use
-`--license pixabay` for Pixabay and `--license youtube-audio-library-cc-by
---attribution "..."` when a track requires credit. Neither script scrapes or
-downloads from the source sites. The approved selection is written to
-`music-selection.json`; `music-credits.txt` holds the exact description credit.
+Every new reel, Short and long-form video includes music by default. For each new video or audio production, search the live [YouTube Studio Audio Library](https://www.youtube.com/audiolibrary) for music and relevant sound effects. Use only this library for added tracks and effects. Follow the creator’s explicit sound direction, including silence, and preserve existing approved mixes. Keep isolated stems clean. See [music and SFX](../../../audio/music/SKILL.md).
 
 ## From dataset to the next video
 

@@ -1,109 +1,17 @@
 ---
 name: content-studio-video-music
-description: Choose, review, mix, and save background music from YouTube Audio Library or Pixabay Music for one draft, with license and attribution tracking. Use after the edit and before publication.
+description: Find YouTube Audio Library music and sound effects for each production, verify local downloads, plan speech ducking and review the delivered mix.
 ---
 
+# Music and sound effects
+
+Every new reel, Short and long-form video includes music by default. For each new video or audio production, search the live [YouTube Studio Audio Library](https://www.youtube.com/audiolibrary) for music and relevant sound effects. Use only this library for added tracks and effects. Follow the creator’s explicit sound direction, including silence, and preserve existing approved mixes. Keep isolated stems clean.
+
+1. During [workflow precheck](../../../content-studio-workflow/SKILL.md), inspect the story, duration, voice, existing sounds, platforms and channel requirements. For each episode search the Music and Sound effects tabs in signed-in YouTube Studio. Use live metadata, never a saved shortlist or a general web search. Start with mood, genre, instrument, duration and attribution. Search effects by action, location or material. Record the query, date and actual results. If access is unavailable, provide the Studio link and precise queries, request the missing downloads and credits, and continue independent work. Never invent results or scrape the library.
+2. Include the proposed tracks and relevant effects in the editable plan. Obtain creator approval before selection or mixing. Use only user-provided or authorized local files. Check the Studio license and attribution for each. Keep downloads in place and out of Git. Preserve prior selections, credits and explicit exclusions. See the [selection guide](references/music-guide.md).
+3. Audition the strongest sections against the opening, a narration transition and the ending. Prefer instrumental passages under speech. Align tempo and changes with the actual cut. On long edits vary sections when the story changes and check every loop and seam.
+4. Use [SFX](../sfx/SKILL.md) to mark audible actions and off-screen events, including audio-only cues. Review the original sound first. Use a relevant library effect when it clarifies a beat. Set start, gain, fade, tail and source hash. Avoid duplicate sounds, automatic whooshes and effects over key words. Record why if no effect fits.
+5. Start the bed about 18 dB below active speech. Lower it 150 ms before each line, hold for 450 ms and ease up by up to 10 dB over 600 ms in genuine pauses. Keep short breaths steady. Fade the edges. Compare at least two levels. Apply timed gain to the bed alone. Use the approved voice clock or measured speech intervals even without a transcript.
+6. Put the approved music, effects, speech and automation on the [delivery timeline](../../timeline/SKILL.md) before one export. Check renderer support. The standalone mix command provides a sidechain preview only. Do not claim exact envelope support from that command. Preserve the picture stream for audio-only changes. Listen through the exact master. Check speech onsets, quiet phrases, SFX tails, sync, gaps, clipping, [loudness](../mastering/SKILL.md) and credits. Hold missing rights or failed checks for review. Publication requires separate permission.
+
 Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for disposable files, including helper scripts, downloaded candidates, frames, logs and caches. Pass absolute scratch paths to tools. Keep deliverables and required evidence outside it. In `finally`, after all workers finish, remove only this run on success or failure. Preserve and report pending review or resume dependencies. For synchronous commands use [the task runner](../../../content-studio-video/shared/task_temp.py) with `python <runner> <task> -- <command> ...` and `{temp}` in scratch arguments.
-
-# Content Studio Music
-
-Before mixing or selecting music for a draft, complete the mandatory human-reviewed precheck in `content-studio-workflow` and follow its approved step checklist.
-
-Read the channel rules and the draft. Confirm the master duration, the intended mood, and whether the channel is monetized. Check for an existing `music-selection.json` before choosing.
-
-## Choose a source
-
-**YouTube Audio Library** is the default for YouTube videos. Tracks are free to use in videos, including monetized ones, but some require attribution. The Audio Library cannot be redistributed, and downloads must be made manually in YouTube Studio.
-
-**Pixabay Music** is the default when the video also goes to Instagram, TikTok, or another non-YouTube platform. Pixabay's Content License allows commercial use without attribution and has no music API; download manually and check the Content ID shield on the track page.
-
-Never scrape or automate either site. Never commit the MP3s to the public skills repository.
-
-## Build the catalog
-
-The local catalog lives at `<bundle>/assets/music`. Its `local/` folder is gitignored. If the skill is installed globally, point at the source checkout:
-
-```powershell
-$env:CONTENT_STUDIO_MUSIC = "C:\workspace\skills\content-studio\assets\music"
-```
-
-Initialize and record a track for discovery without an MP3:
-
-```powershell
-node <bundle>/scripts/music-library.mjs init
-node <bundle>/scripts/music-library.mjs candidate `
-  --title "Beat Your Competition" --artist "Vibe Tracks" `
-  --category "Dance & Electronic" --mood "funky, energetic" `
-  --preview-url "https://www.youtube.com/watch?v=ijjNFvZ-u90"
-```
-
-Candidate entries have no local audio, duration, hash, or confirmed license. They may appear in lists and review pages, but **cannot be selected or mixed**. Confirm the exact track and license in Studio when a video needs it, manually download the MP3, then attach it with `add` using the same title and artist; `add` promotes the candidate rather than duplicating it. If Studio says Creative Commons, include its exact `--attribution` text.
-
-Import manually downloaded files:
-
-```powershell
-node <bundle>/scripts/music-library.mjs init
-node <bundle>/scripts/music-library.mjs open
-node <bundle>/scripts/music-library.mjs add "C:\Users\you\Downloads\track.mp3" `
-  --title "Track" --artist "Artist" --category cinematic `
-  --license youtube-audio-library
-node <bundle>/scripts/music-library.mjs scan
-node <bundle>/scripts/music-library.mjs list
-```
-
-Use `--license pixabay` for Pixabay tracks. Use `--license youtube-audio-library-cc-by` and `--attribution "..."` for Creative Commons tracks that require credit.
-
-## Build a shortlist
-
-```powershell
-python <this-skill>/scripts/music.py review `
-  --channel <slug> --draft <id> `
-  --category cinematic --mood calm --max-duration 240 --count 5
-```
-
-This writes `.content-studio/analysis/music-review.html` with audio players for local tracks and reference links for candidates. Show that page to the user and ask them to approve one track by exact title. For a candidate, obtain its manual Studio download and license details before writing the selection. Do not write a selection before approval.
-
-Useful filters:
-
-```powershell
-python <this-skill>/scripts/music.py list --category ambient
-python <this-skill>/scripts/music.py list --query "piano" --json
-python <this-skill>/scripts/music.py list --min-duration 120 --max-duration 300
-```
-
-## Record the approved selection
-
-```powershell
-python <this-skill>/scripts/music.py select `
-  --channel <slug> --draft <id> --track "Exact Track Title"
-```
-
-This writes:
-
-- `music-selection.json` — the catalog reference, license, hash, and chosen metadata
-- `music-credits.txt` — the exact attribution line, or “No attribution required.”
-
-No audio is copied into the draft. The selection references the local catalog file.
-
-Confirm with:
-
-```powershell
-python <this-skill>/scripts/music.py show --channel <slug> --draft <id>
-```
-
-## Mix the approved track
-
-```powershell
-python <this-skill>/scripts/music.py mix `
-  --channel <slug> --draft <id>
-```
-
-It writes `<id>-final-with-music.mp4` and `music-mix.json` without changing the approved master. Music is looped or trimmed to the master duration, faded at the edges, and ducked under speech only when an optional transcript contains speech. Review the mixed master, then replace `<id>-final.mp4` only after approval and repeat package approval because the master hash changed.
-
-The mixer sets `amix normalize=0` to preserve narration gain. Compare source and mixed loudness, true peak, and exact output after every mix; reject a candidate that weakens speech or clips.
-
-## Handoff
-
-Give `music-selection.json`, `music-mix.json`, and `<id>-final-with-music.mp4` to `content-studio-video-clip-edit` when assembling the final master. When publishing, copy `music-credits.txt` into the video description if the track requires attribution. Publishing still needs the user's explicit request.
-
-Read [the music guide](references/music-guide.md) for license details, Pixabay Content ID handling, and catalog troubleshooting.

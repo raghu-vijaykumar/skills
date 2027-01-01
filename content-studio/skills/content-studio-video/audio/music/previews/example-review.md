@@ -1,11 +1,3 @@
-# Music shortlist example
+# Audio review example
 
-Illustrative shortlist, not a licensed track recommendation. No music file is committed.
-
-```powershell
-python content-studio/skills/content-studio-video/audio/music/scripts/music.py review --channel <slug> --draft <id> --category cinematic --mood calm --max-duration 240 --count 5
-```
-
-The real command writes `.content-studio/analysis/music-review.html` with local audio
-players. Approval is by exact title. A later `select` writes `music-selection.json` and
-`music-credits.txt`; `mix` writes `<id>-final-with-music.mp4` and `music-mix.json`.
+For a morning walk, search Studio for calm acoustic music and quiet footsteps. Record the search date and licensing fields for each result. If the recording already contains natural footsteps, keep them. Compare the selected music at two levels during the first pause, then listen to the return of speech. Use [attach](../references/music-guide.md) for the approved files.

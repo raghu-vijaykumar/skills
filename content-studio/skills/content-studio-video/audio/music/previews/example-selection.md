@@ -12,5 +12,4 @@ Illustrative record; no catalog reference or audio is committed.
 }
 ```
 
-Sources must be downloaded manually from YouTube Audio Library or Pixabay. Never scrape
-or automate either site, never commit MP3s, and check the Pixabay Content ID shield.
+Use a verified local YouTube Studio Audio Library download. Keep licensed audio outside Git.

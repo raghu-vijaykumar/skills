@@ -17,6 +17,17 @@ import preflight
 import compiler
 
 
+class DefaultSoundTests(unittest.TestCase):
+    def test_delivery_plans_search_studio_and_review_the_mix(self):
+        for kind, stage in [("edited", "edited-render"), ("remotion", None)]:
+            steps = preflight.default_steps(kind, stage)
+            self.assertTrue(any("YouTube Audio Library music and relevant SFX" in x["route"]
+                                and x["required"] for x in steps))
+            self.assertIn("smooth rises", json.dumps(steps))
+        for kind in ["album", "linkedin", "design", "edited"]:
+            self.assertNotIn("YouTube Audio Library music", json.dumps(preflight.default_steps(kind)))
+
+
 class PreflightTest(unittest.TestCase):
     def test_album_requires_final_page_review(self):
         plan = dict(schema_version=1, kind="album", goal="Trip", inputs=["photos"],

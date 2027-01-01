@@ -1,5 +1,7 @@
 # Workflow precheck plan and benchmarks
 
+Every new reel, Short and long-form video includes music by default. For each new video or audio production, search the live [YouTube Studio Audio Library](https://www.youtube.com/audiolibrary) for music and relevant sound effects. Use only this library for added tracks and effects. Follow the creator’s explicit sound direction, including silence, and preserve existing approved mixes. Keep isolated stems clean. Include the search terms, Studio license evidence, verified local file hashes, exact credits, music and timed SFX choices, speech ducking and final listening in the plan. Record an explicit reason if no event benefits from an effect.
+
 Before plan review, run [asset discovery](../../content-studio-asset-library/README.md) for the top-level visual inventory, named designs and each extra sourced asset. Declare `reuse_assets` and `generate_assets` per step. Pin choices in `asset_library`. Require the weakest applicable rating to reach 4.5/5. A generation pin authorizes sourcing only within the approved plan. Recheck the result before using it as a library asset.
 
 For authored videos, run the [mandatory scene review](scene-review.md) before recording or production. Use separate writing and image passes. Run `storyboard-review --prepare`, fill in evidence and run `storyboard-review`. Require 4.5/5 per applicable rating on the current illustrated PDF, then obtain the creator decision. Repeat after changes. Playback and first-viewer evidence are separate proof and master requirements.

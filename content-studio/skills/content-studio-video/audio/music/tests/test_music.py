@@ -51,7 +51,7 @@ class MusicSelectionTest(unittest.TestCase):
         return tracks
 
     def test_filters_accept_genre_labels_and_duration(self):
-        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as scratch:
+        with tempfile.TemporaryDirectory() as scratch:
             root = Path(scratch)
             self.make_catalog(root)
             _, tracks = music.load_catalog(root)
@@ -65,7 +65,7 @@ class MusicSelectionTest(unittest.TestCase):
             self.assertEqual([track["title"] for track in selected], ["Night Drive"])
 
     def test_missing_audio_is_hidden_unless_requested(self):
-        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as scratch:
+        with tempfile.TemporaryDirectory() as scratch:
             root = Path(scratch)
             self.make_catalog(root)
             (root / "local" / "cinematic" / "night.mp3").unlink()
@@ -76,7 +76,7 @@ class MusicSelectionTest(unittest.TestCase):
             self.assertIn("Night Drive", [track["title"] for track in all_tracks])
 
     def test_candidate_is_discoverable_but_cannot_be_selected_or_mixed(self):
-        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as scratch:
+        with tempfile.TemporaryDirectory() as scratch:
             root = Path(scratch)
             draft = root / "draft"
             draft.mkdir()
@@ -110,7 +110,7 @@ class MusicSelectionTest(unittest.TestCase):
             self.assertFalse((draft / "music-selection.json").exists())
 
     def test_resolve_track_handles_exact_and_ambiguous_titles(self):
-        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as scratch:
+        with tempfile.TemporaryDirectory() as scratch:
             root = Path(scratch)
             self.make_catalog(root)
             _, tracks = music.load_catalog(root)
@@ -121,7 +121,7 @@ class MusicSelectionTest(unittest.TestCase):
                 music.resolve_track(tracks, "i")
 
     def test_review_writes_audio_players_and_selection_records_credits(self):
-        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as scratch:
+        with tempfile.TemporaryDirectory() as scratch:
             root = Path(scratch)
             draft = root / "draft"
             draft.mkdir()
@@ -146,7 +146,7 @@ class MusicSelectionTest(unittest.TestCase):
             self.assertIn("License: YouTube Audio Library (CC BY 4.0)", text)
 
     def test_mix_music_writes_a_new_master_with_ducking(self):
-        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as scratch:
+        with tempfile.TemporaryDirectory() as scratch:
             root = Path(scratch)
             video = root / "video.mp4"
             track = root / "music.wav"
@@ -180,6 +180,49 @@ class MusicSelectionTest(unittest.TestCase):
                                        capture_output=True, text=True, check=True)
                 return float(re.search(r"mean_volume:\s*(-?[\d.]+) dB", check.stderr).group(1))
             self.assertAlmostEqual(mean_volume(quiet), mean_volume(video), delta=0.8)
+
+
+class StudioDownloadTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.file = self.root / "fixture.mp3"
+        self.file.write_bytes(b"fixture")
+        self.args = ["attach", "--channel", "channel", "--draft", "day",
+                     "--title", "Test", "--query", "quiet", "--file", str(self.file)]
+
+    def attach(self, *args):
+        with mock.patch.object(music, "draft_for", return_value=("channel", self.root)), \
+             mock.patch.object(music, "probe_media", return_value=(2.0, True)), \
+             mock.patch.object(music, "load_catalog", side_effect=AssertionError):
+            return music.run(self.args + list(args))
+
+    def test_direct_music_selection_and_changed_file(self):
+        self.assertEqual(self.attach("--artist", "Test", "--credit", "Studio line"), 0)
+        saved = json.loads((self.root / "music-selection.json").read_text())
+        self.assertIsNone(saved["catalog"])
+        self.assertEqual(saved["credits"], "Studio line")
+        self.assertEqual(saved["track"]["absolute_path"], str(self.file.resolve()))
+        with self.assertRaisesRegex(SystemExit, "Preserve"):
+            self.attach("--artist", "Other", "--no-attribution")
+        self.file.write_bytes(b"different")
+        with mock.patch.object(music, "draft_for", return_value=("channel", self.root)):
+            with self.assertRaisesRegex(SystemExit, "changed"):
+                music.run(["mix", "--channel", "channel", "--draft", "day"])
+
+    def test_effects_need_time_event_and_terms(self):
+        with self.assertRaisesRegex(SystemExit, "credit"):
+            self.attach("--kind", "sfx", "--credit", " ")
+        for bad in ("nan", "-1"):
+            with self.assertRaisesRegex(SystemExit, "event"):
+                self.attach("--kind", "sfx", "--at", bad, "--event", "door", "--no-attribution")
+        for at in ("3", "1", "3"):
+            self.attach("--kind", "sfx", "--at", at, "--event", "door", "--no-attribution")
+        cues = json.loads((self.root / "sfx-cues.json").read_text())
+        self.assertEqual([row["at"] for row in cues], [1, 3])
+        self.assertEqual(cues[0]["asset"]["source"], "YouTube Audio Library")
+        self.assertFalse((self.root / "music-selection.json").exists())
 
 
 if __name__ == "__main__":

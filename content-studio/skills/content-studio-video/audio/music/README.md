@@ -8,9 +8,10 @@ selection-record shape.
 
 ## Capability matrix
 
-| Capability | Status | Input → Output | Delivery timeline | Evidence | Limits |
+| Capability | Status | Input â†’ Output | Delivery timeline | Evidence | Limits |
 | --- | --- | --- | --- | --- | --- |
-| `select` | Supported | Channel + draft + local licensed catalog → music-selection.json + music-credits.txt + mixed master | Specialist only | [Illustrative shortlist](previews/example-review.md) and [selection record](previews/example-selection.md) | Manual downloads only; no scraping; no MP3s in Git; attribution tracked; Instagram/multi-platform prefers Pixabay. |
+| `attach` | Supported | Studio download + verified terms → draft selection or timed SFX record | Specialist only | [Selection record](previews/example-selection.md) | Supply downloaded files and check credits in Studio. |
+| `select` | Supported | Explicit legacy YouTube Audio Library catalog → selection and credits | Specialist only | [Review procedure](previews/example-review.md) | Historical projects only. Search Studio for every new production. |
 
 ## Evidence note
 

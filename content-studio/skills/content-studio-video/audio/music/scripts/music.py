@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import argparse
 import html
+import hashlib
+import math
 import json
 import os
 import re
@@ -76,7 +78,7 @@ def load_catalog(root: Path) -> tuple[dict, list[dict]]:
     if not manifest_path.is_file():
         raise SystemExit(
             f"music catalog not found: {manifest_path}\n"
-            "Run: node content-studio/scripts/music-library.mjs init"
+            "Search YouTube Studio and use attach. Supply --catalog only for legacy projects."
         )
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     tracks = []
@@ -200,7 +202,7 @@ def write_review(draft: Path, tracks: list[dict], catalog: Path, output: Path) -
     return output
 
 
-def write_selection(draft: Path, track: dict, catalog: Path, channel: str,
+def write_selection(draft: Path, track: dict, catalog: Path | None, channel: str,
                     draft_name: str) -> tuple[Path, Path]:
     if track.get("status") == "candidate" or not track.get("available"):
         raise SystemExit("music candidate needs a verified local Studio download before selection")
@@ -212,7 +214,7 @@ def write_selection(draft: Path, track: dict, catalog: Path, channel: str,
         "channel": channel,
         "draft": draft_name,
         "selected_at": selected_at,
-        "catalog": str(catalog),
+        "catalog": str(catalog) if catalog else None,
         "track": track,
         "credits": attribution_line(track),
     }
@@ -256,7 +258,7 @@ def mix_music(video: Path, track: Path, output: Path, *, volume: float = 0.18,
         raise SystemExit(f"output already exists: {output}")
     if duck is None:
         transcript = (video.parent.parent if video.parent.name == "video" else video.parent) / "transcript.json"
-        duck = False
+        duck = True  # Narrated vlogs often have no transcript.
         if transcript.is_file():
             data = json.loads(transcript.read_text(encoding="utf-8"))
             duck = data.get("speech") is not False
@@ -317,7 +319,7 @@ def add_filters(parser: argparse.ArgumentParser) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Choose and record background music from the local catalog.")
+        description="Record a verified Studio download or mix an existing selection.")
     parser.add_argument("--config", default=str(DEFAULT_CONFIG))
     parser.add_argument("--catalog", default=os.environ.get("CONTENT_STUDIO_MUSIC",
                                                            str(DEFAULT_CATALOG)))
@@ -325,6 +327,18 @@ def build_parser() -> argparse.ArgumentParser:
     shared.add_argument("--config", default=argparse.SUPPRESS)
     shared.add_argument("--catalog", default=argparse.SUPPRESS)
     sub = parser.add_subparsers(dest="command", required=True)
+
+    # New productions reference signed-in Studio downloads directly. No shared index.
+    attach = sub.add_parser("attach", parents=[shared], help="record a verified YouTube Audio Library download")
+    for name in ("channel", "draft", "title", "file", "query"):
+        attach.add_argument("--" + name, required=True)
+    attach.add_argument("--kind", choices=["music", "sfx"], default="music")
+    attach.add_argument("--artist")
+    attach.add_argument("--at", type=float, help="SFX time in seconds")
+    attach.add_argument("--event", help="action or audible event that motivates the effect")
+    rights = attach.add_mutually_exclusive_group(required=True)
+    rights.add_argument("--no-attribution", action="store_true", help="confirmed in Studio")
+    rights.add_argument("--credit", help="exact attribution from Studio")
 
     listing = sub.add_parser("list", parents=[shared],
                              help="list catalog tracks with filters")
@@ -360,7 +374,7 @@ def build_parser() -> argparse.ArgumentParser:
     mix.add_argument("--fade", type=float, default=1.0,
                      help="fade in/out seconds (default 1.0)")
     mix.add_argument("--duck", action=argparse.BooleanOptionalAction, default=None,
-                     help="duck music under speech; default: auto from transcript.speech")
+                     help="duck music under speech; default: on unless speech is explicitly absent")
     mix.add_argument("--force", action="store_true", help="replace an existing output")
 
     show = sub.add_parser("show", parents=[shared],
@@ -368,6 +382,43 @@ def build_parser() -> argparse.ArgumentParser:
     show.add_argument("--channel", required=True)
     show.add_argument("--draft", required=True)
     return parser
+
+
+def studio_asset(args, draft: Path, slug: str) -> None:
+    """Record the exact downloaded file. Never infer license from its name."""
+    path = Path(args.file).expanduser().resolve()
+    if not path.is_file() or not args.title.strip() or not args.query.strip():
+        raise SystemExit("Supply a local Studio file, title and search query")
+    credit = (args.credit or "").strip()
+    if not args.no_attribution and not credit:
+        raise SystemExit("Copy the complete Studio credit")
+    if args.kind == "music" and not (args.artist or "").strip():
+        raise SystemExit("Music requires an artist")
+    if args.kind == "sfx" and (not (args.event or "").strip() or args.at is None
+                              or not math.isfinite(args.at) or args.at < 0):
+        raise SystemExit("An effect needs an event and nonnegative cue time")
+    duration, _ = probe_media(path)
+    with path.open("rb") as handle:
+        digest = hashlib.file_digest(handle, "sha256").hexdigest()
+    track = dict(title=args.title.strip(), artist=(args.artist or "").strip(),
+                 file=path.name, absolute_path=str(path), sha256=digest, available=True,
+                 duration_seconds=duration, source="YouTube Audio Library",
+                 source_url="https://www.youtube.com/audiolibrary", search_query=args.query.strip(),
+                 license="youtube-audio-library-cc-by" if credit else "youtube-audio-library",
+                 attribution_required=bool(credit), attribution_text=credit)
+    if args.kind == "music":
+        if (draft / "music-selection.json").exists() or (draft / "music-credits.txt").exists():
+            raise SystemExit("Preserve the existing music selection and use a new draft revision")
+        write_selection(draft, track, None, slug, args.draft)
+        return
+    # Keep effect credits attached to their event, even for repeated uses.
+    cues = draft / "sfx-cues.json"
+    rows = json.loads(cues.read_text(encoding="utf-8")) if cues.exists() else []
+    cue = dict(at=args.at, event=args.event.strip(), asset=track, credits=attribution_line(track))
+    if cue not in rows:
+        rows.append(cue)
+        rows.sort(key=lambda row: row["at"])
+        cues.write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
 
 
 def run(argv: list[str] | None = None) -> int:
@@ -387,7 +438,14 @@ def run(argv: list[str] | None = None) -> int:
         print(f"file: {track.get('file')}")
         return 0
 
-    _manifest, tracks = load_catalog(catalog)
+    if args.command == "attach":
+        slug, draft = draft_for(args)
+        studio_asset(args, draft, slug)
+        return 0
+
+    # Existing project selections remain usable after retiring the shipped catalog.
+    if args.command != "mix" or args.track:
+        _manifest, tracks = load_catalog(catalog)
 
     if args.command == "list":
         selected = filter_tracks(
@@ -421,9 +479,11 @@ def run(argv: list[str] | None = None) -> int:
         track = resolve_track(tracks, args.track)
         if track.get("status") == "candidate":
             raise SystemExit(f"{track.get('title')} is a candidate: download it in YouTube Studio "
-                             "and attach it with music-library.mjs add before selection")
+                             "and use attach with the confirmed license")
         if not track.get("available"):
             raise SystemExit(f"audio file is missing: {track.get('absolute_path')}")
+        if track.get("license") not in {"youtube-audio-library", "youtube-audio-library-cc-by"}:
+            raise SystemExit("Choose a verified YouTube Audio Library download")
         selection, credits = write_selection(draft, track, catalog, slug, args.draft)
         print(f"selected: {track.get('title')} — {track.get('artist')}")
         print(f"selection: {selection}")
@@ -434,6 +494,8 @@ def run(argv: list[str] | None = None) -> int:
         slug, draft = draft_for(args)
         if args.track:
             track = resolve_track(tracks, args.track)
+            if track.get("license") not in {"youtube-audio-library", "youtube-audio-library-cc-by"}:
+                raise SystemExit("Choose a verified YouTube Audio Library download")
             selection_note = None
         else:
             selection = draft / "music-selection.json"
@@ -451,6 +513,10 @@ def run(argv: list[str] | None = None) -> int:
         track_path = Path(str(track.get("absolute_path", "")))
         if not track_path.is_file():
             raise SystemExit(f"selected audio file is missing: {track_path}")
+        if track.get("sha256"):
+            with track_path.open("rb") as handle:
+                if hashlib.file_digest(handle, "sha256").hexdigest() != track["sha256"]:
+                    raise SystemExit("Selected music changed since approval")
         current = draft / "final-video.mp4"
         legacy_video = draft / "video" / "with-audio.mp4"
         legacy = draft / "video.mp4"
