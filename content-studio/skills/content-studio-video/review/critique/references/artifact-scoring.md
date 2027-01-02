@@ -31,6 +31,10 @@ Run `python scripts/score_artifacts.py --ledger artifact-review.json --out artif
 
 ## Shorts
 
+**1080p HDR Shorts** (1080×1920 or 1920×1080) · Default new encodes to 12–15 Mbps average video bitrate with variable peaks. Start at 15 Mbps. Preserve 10-bit HDR, transfer, color metadata, cadence and audio. Leave stream copies and approved masters intact.
+
+Compare challenging motion, fine detail and gradients at playback speed and 100% against the same graded frames before compression. Check text edges, banding, blocking and smearing. If quality drops, raise the target above 15 Mbps as needed and retest from source. Hold for review if unresolved. Record the measured video-only rate, comparison ranges and any exception on the exact master. Keep every existing quality gate.
+
 Use the [picture and research evidence contract](short-quality.md) before recording, before export and on the exact master.
 
 For every Short in every channel run the following command per episode before recording or rendering, then again before accepting the delivered master. Use fresh paths for each run.

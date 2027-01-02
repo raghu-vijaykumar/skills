@@ -3,7 +3,7 @@ name: content-studio-video-final-render
 description: Verify the exact delivered video and audio before package approval.
 ---
 
-Shorts · [Gate](../critique/references/artifact-scoring.md#shorts) narration, virality and video quality at ≥4.5 each before recording/rendering and on the exact master.
+Shorts · [Gate](../critique/references/artifact-scoring.md#shorts) narration, virality and video quality at ≥4.5 each before recording/rendering and on the exact master. For new 1080p HDR Shorts, target 12–15 Mbps average video bitrate and raise it if quality drops.
 
 Use a unique directory under Windows `%TEMP%\content-studio\<task>\<run>` for disposable files, including helper scripts, downloaded candidates, frames, logs and caches. Pass absolute scratch paths to tools. Keep deliverables and required evidence outside it. In `finally`, after all workers finish, remove only this run on success or failure. Preserve and report pending review or resume dependencies. For synchronous commands use [the task runner](../../../content-studio-video/shared/task_temp.py) with `python <runner> <task> -- <command> ...` and `{temp}` in scratch arguments.
 
